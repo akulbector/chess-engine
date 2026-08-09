@@ -1,0 +1,27 @@
+{
+  "name": "chess-engine",
+  "module": "index.ts",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "build:rust": "cd chess-engine && mise exec -- cargo build --release",
+    "dev": "bun run build:rust && bun --hot src/interface/server.ts",
+    "start": "bun run build:rust && bun src/interface/server.ts",
+    "cli": "bun index.ts",
+    "benchmark": "bun src/benchmark.ts",
+    "typecheck": "bunx tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "latest"
+  },
+  "peerDependencies": {
+    "typescript": "^5"
+  },
+  "dependencies": {
+    "@chrisoakman/chessboardjs": "^1.0.0",
+    "chess-movegen-js": "^1.0.4",
+    "chess.js": "^1.4.0",
+    "fp-ts": "^2.16.11"
+  }
+}
