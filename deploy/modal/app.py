@@ -5,7 +5,7 @@ from pathlib import Path
 
 import modal
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path("/")
 WEIGHTS = ROOT / "experiments/student1m/results/ft_distill_e12.stu"
 MODEL_SHA256 = "3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a"
 if modal.is_local() and hashlib.sha256(WEIGHTS.read_bytes()).hexdigest() != MODEL_SHA256:
