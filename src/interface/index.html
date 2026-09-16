@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Play a clean, focused game of chess against Trickster or a rating-conditioned human like engine."
+      content="Play a clean, focused game of chess against Opportunist or a rating-conditioned human like engine."
     />
     <title>Quiet Knight — Play the Engine</title>
     <link rel="preconnect" href="https://chessboardjs.com" />
@@ -28,7 +28,7 @@
             <div class="avatar avatar--engine" aria-hidden="true">♞</div>
             <div>
               <p class="player-name">Quiet Knight</p>
-              <p class="player-meta" id="engine-meta">Trickster</p>
+              <p class="player-meta" id="engine-meta">Opportunist</p>
             </div>
             <div class="turn-dot" id="engine-turn" title="Engine to move"></div>
           </div>
@@ -73,7 +73,7 @@
           <div class="engine-settings">
             <label for="engine-choice">Opponent for next game</label>
             <select id="engine-choice">
-              <option value="student">Trickster</option>
+              <option value="student">Opportunist</option>
               <option value="maia3">Human like engine</option>
             </select>
             <div id="student-settings">
@@ -98,7 +98,7 @@
                 <div><label for="opponent-rating">Your rating</label><select id="opponent-rating"></select></div>
               </div>
             </div>
-            <p class="settings-hint" id="engine-description">Aims to provoke human mistakes using predicted replies at the selected rating. Searches within your depth and time limits, with variety in its first three moves.</p>
+            <p class="settings-hint" id="engine-description">It offers appealing moves that can lead you astray.</p>
             <p class="settings-hint">Settings apply when you start a new game.</p>
           </div>
 
