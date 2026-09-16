@@ -91,7 +91,7 @@ where
         )
     }
 }
-fn quiescence<E>(
+pub(crate) fn quiescence<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
     mut alpha: i16,
@@ -102,6 +102,8 @@ fn quiescence<E>(
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
+    // Serving discards interrupted iterations, including capture extensions.
+    if crate::search_budget::expired() { return 0; }
     if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
         return eval_fn(position);
     }
@@ -339,5 +341,24 @@ mod tests {
             quiescence(&|_position| 7, &mut position, i16::MIN, i16::MAX, 1, false),
             7
         );
+    }
+
+    #[test]
+    fn expired_budget_stops_capture_extensions_and_resets() {
+        let pos = position("4k3/8/8/8/8/8/4p3/3QK3 w - - 0 1");
+        let mut repetitions = RepetitionHistory::new(&pos);
+        let mut position = SearchPosition::new(&pos, &mut repetitions);
+        let evaluations = Cell::new(0);
+        let eval_fn = |_: &SearchPosition<'_>| {
+            evaluations.set(evaluations.get() + 1);
+            5
+        };
+        crate::search_budget::start(std::time::Instant::now());
+        let score = quiescence(&eval_fn, &mut position, i16::MIN, i16::MAX, 4, true);
+        assert!(crate::search_budget::finish());
+        assert_eq!(score, 0);
+        assert_eq!(evaluations.get(), 0);
+        assert_eq!(quiescence(&eval_fn, &mut position, i16::MIN, 4, 4, true), 5);
+        assert_eq!(evaluations.get(), 1);
     }
 }

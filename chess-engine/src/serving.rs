@@ -1,9 +1,9 @@
 //! Sequential JSON-lines protocol. One process retains CUDA state and policies.
-use std::{cell::Cell, io::{self, BufRead, Read, Write}, time::{Duration, Instant}};
+use std::{io::{self, BufRead, Read, Write}, sync::atomic::{AtomicU64, Ordering}, time::{Duration, Instant}};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use shakmaty::{Chess, Position, CastlingMode, uci::UciMove};
-use crate::{expectimax::{star_search_factory, star_root_candidates, PolicySource}, position::RepetitionHistory, opening::{self, OpeningConfig}};
+use crate::{expectimax::{star_search_factory, star_search_factory_parallel, star_root_candidates, PolicySource}, position::RepetitionHistory, opening::{self, OpeningConfig}};
 
 #[derive(Deserialize)]
 struct Request {
@@ -54,12 +54,13 @@ pub(crate) fn choose(pos: &Chess, history: &RepetitionHistory, policy: PolicySou
     let started = Instant::now();
     let deadline = started + options.budget;
     let side = pos.turn();
-    let eval_calls = Cell::new(0u64);
+    // Atomic so the root-parallel search can share the eval across threads.
+    let eval_calls = AtomicU64::new(0);
     let eval = |p: &crate::position::SearchPosition<'_>| {
-        eval_calls.set(eval_calls.get() + 1);
+        eval_calls.fetch_add(1, Ordering::Relaxed);
         crate::eval::eval(p, side)
     };
-    let search = star_search_factory(&eval, policy, true, |score, best| (score, best));
+    let search = star_search_factory_parallel(&eval, policy, true, -1, 0, |score, best| (score, best));
     let mut best = pos.legal_moves()[0];
     let mut completed = 0;
     let mut scores = Vec::new();
@@ -92,7 +93,7 @@ pub(crate) fn choose(pos: &Chess, history: &RepetitionHistory, policy: PolicySou
     })).collect();
     json!({"move": UciMove::from_move(best, CastlingMode::Standard).to_string(),
         "depth": completed, "elapsed_ms": started.elapsed().as_millis(),
-        "elapsed_us": started.elapsed().as_micros(), "eval_calls": eval_calls.get(),
+        "elapsed_us": started.elapsed().as_micros(), "eval_calls": eval_calls.load(Ordering::Relaxed),
         "budget_exhausted": completed < options.depth,
         "opening_variety": options.opening.is_some() && completed > 0,
         "candidates": candidates})

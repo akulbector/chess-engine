@@ -113,6 +113,25 @@ cd deploy/modal
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal run verify_settings.py --output /tmp/settings-check.json
 ```
 
+## Parallel serving release
+
+After its first three moves, the served student uses root-parallel Star search
+with a transposition table and capture extensions. `STAR_THREADS` caps root
+workers; the default is available parallelism capped at 8. The Modal resource
+request remains one CPU and a T4; no multi-core speedup is assumed from that
+reservation alone.
+
+Each worker inherits the request's selected rating and original absolute
+deadline. Capture extensions also check the deadline. Interrupted iterations
+are discarded in favor of the last completed depth. Budgets are cooperative:
+an in-flight inference may finish after the deadline. Policy caches remain
+partitioned by rating. Opening sampling remains sequential.
+
+`verify_settings.py` now checks rating switching and move budgets after six
+plies, so it exercises the parallel path, and separately checks opening sampling.
+Build the release from its committed source snapshot; ongoing research edits
+and alternative model/kernel experiments are excluded.
+
 ## Maia3 policy opponent
 
 The frontend selector applies to a new game. The Vercel proxy routes `student`

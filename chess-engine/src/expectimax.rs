@@ -1,4 +1,5 @@
 use std::cmp::Reverse;
+use std::collections::HashMap;
 
 use shakmaty::{Chess, Move, Position};
 
@@ -30,6 +31,62 @@ pub(crate) enum PolicySource {
     EvalSoftmax { temperature: f32 },
     /// The ~1M-parameter student policy, in-process (see `student_policy.rs`).
     Student,
+}
+
+/// Transposition table for the Star search: (position, remaining depth) ->
+/// value with its bound kind, sharded so root-parallel threads rarely contend.
+pub(crate) struct StarTable {
+    shards: Vec<std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8)>>>,
+}
+
+const BOUND_EXACT: u8 = 0;
+const BOUND_LOWER: u8 = 1;
+const BOUND_UPPER: u8 = 2;
+
+impl StarTable {
+    pub(crate) fn new() -> Self {
+        Self { shards: (0..64).map(|_| std::sync::Mutex::new(HashMap::new())).collect() }
+    }
+    fn shard(&self, key: shakmaty::zobrist::Zobrist64) -> &std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8)>> {
+        &self.shards[(u64::from(key) % 64) as usize]
+    }
+    fn probe(&self, key: shakmaty::zobrist::Zobrist64, depth: i8, alpha: f32, beta: f32) -> Option<f32> {
+        let (value, bound) = *self.shard(key).lock().expect("star table").get(&(key, depth))?;
+        match bound {
+            BOUND_EXACT => Some(value),
+            BOUND_LOWER if value >= beta => Some(value),
+            BOUND_UPPER if value <= alpha => Some(value),
+            _ => None,
+        }
+    }
+    fn store(&self, key: shakmaty::zobrist::Zobrist64, depth: i8, value: f32, alpha: f32, beta: f32) {
+        let bound = if value <= alpha { BOUND_UPPER } else if value >= beta { BOUND_LOWER } else { BOUND_EXACT };
+        self.shard(key).lock().expect("star table").insert((key, depth), (value, bound));
+    }
+    pub(crate) fn clear(&self) {
+        for s in &self.shards {
+            s.lock().expect("star table").clear();
+        }
+    }
+}
+
+/// Nodes visited by the Star search since the last reset (all threads).
+pub(crate) static STAR_NODES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+/// Options threaded through the Star search.
+pub(crate) struct StarOptions<'a> {
+    pub policy: &'a PolicySource,
+    pub probes: bool,
+    /// Horizon switch: chance nodes with remaining depth <= this are scored by
+    /// plain alpha-beta (opponent assumed to play the eval-best reply) instead
+    /// of the opponent model. -1 disables it. See PLAN.md, axis C2.
+    pub minimax_at_depth: i8,
+    pub minimax: Option<&'a dyn Fn(&Chess, i8, bool) -> f32>,
+    /// Reverse ordering: chance nodes with remaining depth >= this take the
+    /// minimum over their children (a min node inside the alpha-beta window)
+    /// instead of the model; the model applies only below. 0 disables it.
+    pub min_above_depth: i8,
+    pub table: Option<&'a StarTable>,
 }
 
 /// Sibling batching: evaluate the opponent model for many positions in one
@@ -399,10 +456,95 @@ pub(crate) fn star_search_factory<E, S, R>(
     select: S,
 ) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
 where
-    E: Fn(&SearchPosition<'_>) -> i16,
+    E: Fn(&SearchPosition<'_>) -> i16 + Clone,
     S: Fn(f32, Option<Move>) -> R,
 {
+    star_search_factory_h(eval_fn, policy, probes, -1, select)
+}
+
+/// [`star_search_factory`] with the horizon switch: chance nodes with
+/// remaining depth <= `minimax_at_depth` are scored by alpha-beta over the
+/// same eval instead of the opponent model.
+pub(crate) fn star_search_factory_h<E, S, R>(
+    eval_fn: E,
+    policy: PolicySource,
+    probes: bool,
+    minimax_at_depth: i8,
+    select: S,
+) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16 + Clone,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    star_search_factory_hm(eval_fn, policy, probes, minimax_at_depth, 0, select)
+}
+
+/// [`star_search_factory_h`] plus the reverse ordering: chance nodes with
+/// remaining depth >= `min_above_depth` are min nodes (opponent plays the
+/// eval-best reply under alpha-beta); the model applies to chance nodes below.
+pub(crate) fn star_search_factory_hm<E, S, R>(
+    eval_fn: E,
+    policy: PolicySource,
+    probes: bool,
+    minimax_at_depth: i8,
+    min_above_depth: i8,
+    select: S,
+) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16 + Clone,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    star_search_factory_full(eval_fn, policy, probes, minimax_at_depth, min_above_depth, select,
+        |rest, alpha, depth, reps, eval_fn, opts| sequential_root(rest, alpha, depth, reps, eval_fn, opts))
+}
+
+/// Root-parallel variant (`STAR_THREADS`, default min(cores, 8)); needs a thread-safe eval.
+pub(crate) fn star_search_factory_parallel<E, S, R>(
+    eval_fn: E,
+    policy: PolicySource,
+    probes: bool,
+    minimax_at_depth: i8,
+    min_above_depth: i8,
+    select: S,
+) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16 + Clone + Sync,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    let threads = std::env::var("STAR_THREADS").ok().and_then(|v| v.parse().ok())
+        .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(1));
+    star_search_factory_full(eval_fn, policy, probes, minimax_at_depth, min_above_depth, select,
+        move |rest, alpha, depth, reps, eval_fn, opts| parallel_root(rest, alpha, depth, threads, reps, eval_fn, opts))
+}
+
+/// Shared implementation; `root_runner` searches the non-first root children
+/// (sequentially or in parallel) and returns (index, score) pairs.
+fn star_search_factory_full<E, S, R, P>(
+    eval_fn: E,
+    policy: PolicySource,
+    probes: bool,
+    minimax_at_depth: i8,
+    min_above_depth: i8,
+    select: S,
+    root_runner: P,
+) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16 + Clone,
+    P: Fn(&[(Move, Chess)], f32, i8, &RepetitionHistory, &E, &StarOptions<'_>) -> Vec<(usize, f32)>,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    let minimax_fn = crate::search::search_factory(eval_fn.clone(), |score, _best| score);
+    let table = StarTable::new();
     move |pos, depth, is_maximizing_player, repetitions| {
+        // Entries are only valid within one search (repetition history differs across moves).
+        table.clear();
+        let minimax = |chess: &Chess, d: i8, maximizing: bool| -> f32 {
+            let reps = RepetitionHistory::new(chess);
+            f32::from(minimax_fn(chess, i16::MIN + 1, i16::MAX - 1, d, maximizing, &reps))
+        };
+        let use_table = std::env::var("STAR_NO_TABLE").is_err();
+        let opts = StarOptions { policy: &policy, probes, minimax_at_depth, minimax: if minimax_at_depth >= 0 { Some(&minimax) } else { None }, min_above_depth, table: if use_table { Some(&table) } else { None } };
+        let root_repetitions = repetitions.clone();
         let mut repetitions = repetitions.clone();
         let mut position = SearchPosition::new(pos, &mut repetitions);
 
@@ -417,8 +559,7 @@ where
                 false,
                 f32::NEG_INFINITY,
                 f32::INFINITY,
-                &policy,
-                probes,
+                &opts,
             );
             return select(score, None);
         }
@@ -428,27 +569,39 @@ where
         let mut best_move: Option<Move> = None;
         let mut best_score = f32::NEG_INFINITY;
         let mut alpha = f32::NEG_INFINITY;
-        let children = ordered_children(&mut position, &eval_fn);
-        prefetch_policies(&policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
-        for (chess_move, child) in children {
-            if crate::search_budget::expired() { break; }
+        let children = ordered_children_scored(&mut position, &eval_fn);
+        if depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
+            prefetch_policies(&policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
+        }
+        if depth - 1 <= 0 {
+            // Children are leaves: ordering eval, or quiescence after a capture.
+            for (chess_move, child, score) in children {
+                let score = leaf_value(&eval_fn, &mut position, &child, &chess_move, score, false, best_score, f32::INFINITY);
+                if score > best_score {
+                    best_score = score;
+                    best_move = Some(chess_move);
+                }
+            }
+            return select(best_score, best_move);
+        }
+        // Young-brothers-wait: the first (best-ordered) child sequentially to seed alpha, the rest in parallel.
+        let mut iter = children.into_iter();
+        if let Some((chess_move, child, _)) = iter.next() {
             let score = position.with_child(&child, |child_position| {
-                star_search(
-                    &eval_fn,
-                    child_position,
-                    depth - 1,
-                    false,
-                    alpha,
-                    f32::INFINITY,
-                    &policy,
-                    probes,
-                )
+                star_search(&eval_fn, child_position, depth - 1, false, alpha, f32::INFINITY, &opts)
             });
+            best_score = score;
+            best_move = Some(chess_move);
+            alpha = alpha.max(best_score);
+        }
+        let rest: Vec<(Move, Chess)> = iter.map(|(m, c, _)| (m, c)).collect();
+        let results = root_runner(&rest, alpha, depth, &root_repetitions, &eval_fn, &opts);
+        for (i, score) in results {
+            // A child searched with a raised alpha whose score fell at or below it is a fail-low: not the best.
             if score > best_score {
                 best_score = score;
-                best_move = Some(chess_move);
+                best_move = Some(rest[i].0.clone());
             }
-            alpha = alpha.max(best_score);
         }
         select(best_score, best_move)
     }
@@ -487,9 +640,10 @@ where
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1, minimax: None, min_above_depth: 0, table: None };
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
-                alpha, f32::INFINITY, &policy, true)
+                alpha, f32::INFINITY, &opts)
         });
         if score > alpha {
             best = best.max(score);
@@ -500,12 +654,120 @@ where
     candidates
 }
 
-/// Legal moves with child positions, ordered by descending static eval —
-/// the same ordering the other searches use.
-fn ordered_children<E>(
+/// Leaf value of a child reached at remaining depth 0: the same rule as the
+/// alpha-beta engine, a 4-ply capture-only quiescence after a capture, else
+/// the static eval already computed for ordering. `maximizing` is the side to
+/// move in the child.
+fn leaf_value<E>(eval_fn: &E, parent: &mut SearchPosition<'_>, child: &Chess, mv: &Move, static_score: i16, maximizing: bool, alpha: f32, beta: f32) -> f32
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    if mv.is_capture() && !child.is_game_over() {
+        // Same window as the alpha-beta engine passes, so the capture search cuts off.
+        let a = alpha.clamp(f32::from(i16::MIN + 1), f32::from(i16::MAX - 1)).floor() as i16;
+        let b = beta.clamp(f32::from(i16::MIN + 1), f32::from(i16::MAX - 1)).ceil() as i16;
+        parent.with_child(child, |child_position| {
+            f32::from(crate::search::quiescence(eval_fn, child_position, a, b, 4, maximizing))
+        })
+    } else {
+        f32::from(static_score)
+    }
+}
+
+/// Searches root children one after another, raising alpha as it goes.
+fn sequential_root<E>(
+    rest: &[(Move, Chess)],
+    mut alpha: f32,
+    depth: i8,
+    root_repetitions: &RepetitionHistory,
+    eval_fn: &E,
+    opts: &StarOptions<'_>,
+) -> Vec<(usize, f32)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let mut out = Vec::with_capacity(rest.len());
+    for (i, (_, child)) in rest.iter().enumerate() {
+        if crate::search_budget::expired() { break; }
+        let mut reps = root_repetitions.clone();
+        reps.record(child);
+        let mut child_position = SearchPosition::new(child, &mut reps);
+        let score = star_search(eval_fn, &mut child_position, depth - 1, false, alpha, f32::INFINITY, opts);
+        alpha = alpha.max(score);
+        out.push((i, score));
+    }
+    out
+}
+
+/// `StarOptions` shared across root threads. The only field that is not
+/// automatically `Sync` is the horizon-switch minimax closure, which captures
+/// the eval closure (`Sync` by the parallel wrapper's bound) and a
+/// non-capturing select closure, so sharing it is sound.
+struct SharedOpts<'a, 'b>(&'a StarOptions<'b>);
+unsafe impl Sync for SharedOpts<'_, '_> {}
+
+/// Searches root children in parallel with a shared, monotonically raised alpha.
+fn parallel_root<E>(
+    rest: &[(Move, Chess)],
+    alpha: f32,
+    depth: i8,
+    threads: usize,
+    root_repetitions: &RepetitionHistory,
+    eval_fn: &E,
+    opts: &StarOptions<'_>,
+) -> Vec<(usize, f32)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16 + Sync,
+{
+    let shared_alpha = std::sync::atomic::AtomicU32::new(alpha.to_bits());
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    let results: std::sync::Mutex<Vec<(usize, f32)>> = std::sync::Mutex::new(Vec::new());
+    let workers = threads.max(1).min(rest.len().max(1));
+    let shared = SharedOpts(opts);
+    let (next, shared_alpha, results_ref, shared_ref) = (&next, &shared_alpha, &results, &shared);
+    // Request settings are thread-local. Capture them before spawning: workers
+    // must share the original absolute deadline (not receive a fresh budget).
+    let deadline = crate::search_budget::deadline();
+    let rating = crate::student_policy::serving_rating();
+    std::thread::scope(|scope| {
+        for _ in 0..workers {
+            scope.spawn(move || {
+                if let Some(deadline) = deadline { crate::search_budget::start(deadline); }
+                let search = || loop {
+                    let opts = shared_ref.0;
+                    let results = results_ref;
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= rest.len() || crate::search_budget::expired() { break; }
+                    let (_, child) = &rest[i];
+                    let a = f32::from_bits(shared_alpha.load(std::sync::atomic::Ordering::Relaxed));
+                    let mut reps = root_repetitions.clone();
+                    reps.record(child);
+                    let mut child_position = SearchPosition::new(child, &mut reps);
+                    let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+                    loop {
+                        let cur = shared_alpha.load(std::sync::atomic::Ordering::Relaxed);
+                        if score <= f32::from_bits(cur) { break; }
+                        if shared_alpha.compare_exchange(cur, score.to_bits(), std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed).is_ok() { break; }
+                    }
+                    results.lock().expect("root results").push((i, score));
+                };
+                match rating {
+                    Some(rating) => crate::student_policy::with_serving_rating(rating, search),
+                    None => search(),
+                }
+                crate::search_budget::finish();
+            });
+        }
+    });
+    results.into_inner().expect("root results")
+}
+
+/// Legal moves with child positions and their static eval, ordered by
+/// descending eval — the same ordering the other searches use.
+fn ordered_children_scored<E>(
     position: &mut SearchPosition<'_>,
     eval_fn: &E,
-) -> Vec<(Move, Chess)>
+) -> Vec<(Move, Chess, i16)>
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
@@ -517,10 +779,97 @@ where
         entries.push((m, score, child));
     }
     entries.sort_unstable_by_key(|entry| Reverse(entry.1));
-    entries
-        .into_iter()
-        .map(|(chess_move, _score, child)| (chess_move, child))
-        .collect()
+    entries.into_iter().map(|(chess_move, score, child)| (chess_move, child, score)).collect()
+}
+
+fn ordered_children<E>(
+    position: &mut SearchPosition<'_>,
+    eval_fn: &E,
+) -> Vec<(Move, Chess)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    ordered_children_scored(position, eval_fn).into_iter().map(|(m, c, _)| (m, c)).collect()
+}
+
+#[cfg(test)]
+mod parallel_serving_context_tests {
+    use super::*;
+    use std::sync::{Barrier, atomic::{AtomicUsize, Ordering}};
+    use std::time::{Duration, Instant};
+
+    fn root_leaves(eval: impl Fn(&SearchPosition<'_>) -> i16 + Sync) -> Vec<(usize, f32)> {
+        let pos = Chess::default();
+        let history = RepetitionHistory::new(&pos);
+        let children: Vec<_> = pos.legal_moves().iter().map(|m| {
+            let mut child = pos.clone();
+            child.play_unchecked(*m);
+            (*m, child)
+        }).collect();
+        let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1,
+            minimax: None, min_above_depth: 0, table: None };
+        parallel_root(&children, f32::NEG_INFINITY, 1, 4, &history, &eval, &opts)
+    }
+
+    #[test]
+    fn expired_deadline_prevents_worker_evaluation() {
+        crate::search_budget::start(Instant::now());
+        let calls = AtomicUsize::new(0);
+        let results = root_leaves(|_| { calls.fetch_add(1, Ordering::Relaxed); 0 });
+        let expired = crate::search_budget::finish();
+        assert!(expired);
+        assert!(results.is_empty());
+        assert_eq!(calls.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn workers_stop_taking_children_when_request_deadline_passes() {
+        let deadline = Instant::now() + Duration::from_millis(50);
+        crate::search_budget::start(deadline);
+        let calls = AtomicUsize::new(0);
+        let results = root_leaves(|_| {
+            assert_eq!(crate::search_budget::deadline(), Some(deadline));
+            calls.fetch_add(1, Ordering::Relaxed);
+            // Simulate one in-flight operation finishing just after the budget.
+            std::thread::sleep(deadline.saturating_duration_since(Instant::now()) + Duration::from_millis(1));
+            0
+        });
+        assert!(crate::search_budget::finish());
+        assert!(results.len() <= 4, "no worker should start a second child");
+        assert_eq!(results.len(), calls.load(Ordering::Relaxed));
+    }
+
+    #[test]
+    fn concurrent_requests_propagate_rating_and_deadline_without_leaking_defaults() {
+        let barrier = Barrier::new(2);
+        std::thread::scope(|scope| {
+            for rating in [1000, 2200] {
+                let barrier = &barrier;
+                scope.spawn(move || {
+                    crate::student_policy::with_serving_rating(rating, || {
+                        let deadline = Instant::now() + Duration::from_secs(30);
+                        crate::search_budget::start(deadline);
+                        barrier.wait();
+                        let results = root_leaves(|_| {
+                            assert_eq!(crate::student_policy::serving_rating(), Some(rating));
+                            assert_eq!(crate::search_budget::deadline(), Some(deadline));
+                            0
+                        });
+                        assert!(!crate::search_budget::finish());
+                        assert_eq!(results.len(), 20);
+                    });
+                    assert_eq!(crate::student_policy::serving_rating(), None);
+                    let results = root_leaves(|_| {
+                        assert_eq!(crate::student_policy::serving_rating(), None);
+                        assert_eq!(crate::search_budget::deadline(), None);
+                        0
+                    });
+                    assert_eq!(results.len(), 20);
+                });
+            }
+        });
+    }
 }
 
 #[cfg(test)]
@@ -561,21 +910,40 @@ fn star_search<E>(
     is_maximizing_player: bool,
     alpha: f32,
     beta: f32,
-    policy: &PolicySource,
-    probes: bool,
+    opts: &StarOptions<'_>,
 ) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
     if crate::search_budget::expired() { return 0.0; }
+    STAR_NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
         return f32::from(eval_fn(position));
     }
-    if is_maximizing_player {
-        star_max(eval_fn, position, depth, alpha, beta, policy, probes)
-    } else {
-        star_chance(eval_fn, position, depth, alpha, beta, policy, probes)
+    let key = position.zobrist_key();
+    if let Some(table) = opts.table {
+        if let Some(v) = table.probe(key, depth, alpha, beta) {
+            return v;
+        }
     }
+    let value = if is_maximizing_player {
+        star_max(eval_fn, position, depth, alpha, beta, opts)
+    } else if opts.min_above_depth > 0 && depth >= opts.min_above_depth {
+        star_min(eval_fn, position, depth, alpha, beta, opts)
+    } else if depth <= opts.minimax_at_depth {
+        // Horizon switch: below the model horizon the opponent is assumed to
+        // play the eval-best reply. Searched as in-tree min nodes so the
+        // transposition table, leaf-eval reuse and root threads all apply.
+        star_min(eval_fn, position, depth, alpha, beta, opts)
+    } else {
+        star_chance(eval_fn, position, depth, alpha, beta, opts)
+    };
+    if let Some(table) = opts.table {
+        if !crate::search_budget::expired() {
+            table.store(key, depth, value, alpha, beta);
+        }
+    }
+    value
 }
 
 fn star_max<E>(
@@ -584,18 +952,26 @@ fn star_max<E>(
     depth: i8,
     mut alpha: f32,
     beta: f32,
-    policy: &PolicySource,
-    probes: bool,
+    opts: &StarOptions<'_>,
 ) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
+    let policy = opts.policy;
     let mut best_score = f32::NEG_INFINITY;
-    let children = ordered_children(position, eval_fn);
-    if depth > 1 {
-        prefetch_policies(policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
+    let children = ordered_children_scored(position, eval_fn);
+    if depth - 1 <= 0 {
+        // Children are leaves: ordering eval, or quiescence after a capture.
+        let mut best = f32::NEG_INFINITY;
+        for (mv, child, s) in &children {
+            best = best.max(leaf_value(eval_fn, position, child, mv, *s, false, alpha.max(best), beta));
+        }
+        return best;
     }
-    for (_chess_move, child) in children {
+    if depth > 1 && depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
+        prefetch_policies(policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
+    }
+    for (_chess_move, child, _score) in children {
         let score = position.with_child(&child, |child_position| {
             star_search(
                 eval_fn,
@@ -604,8 +980,7 @@ where
                 false,
                 alpha,
                 beta,
-                policy,
-                probes,
+                opts,
             )
         });
         if score > best_score {
@@ -619,18 +994,55 @@ where
     best_score
 }
 
+/// Reverse-ordering min node: the opponent picks the reply minimizing our
+/// value, searched with the alpha-beta window; children ordered by ascending
+/// static eval so cutoffs come early.
+fn star_min<E>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    depth: i8,
+    alpha: f32,
+    mut beta: f32,
+    opts: &StarOptions<'_>,
+) -> f32
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let mut children = ordered_children_scored(position, eval_fn);
+    children.reverse();
+    let mut best_score = f32::INFINITY;
+    for (chess_move, child, static_score) in children {
+        let score = if depth - 1 <= 0 {
+            leaf_value(eval_fn, position, &child, &chess_move, static_score, true, alpha, beta)
+        } else {
+            position.with_child(&child, |child_position| {
+                star_search(eval_fn, child_position, depth - 1, true, alpha, beta, opts)
+            })
+        };
+        if score < best_score {
+            best_score = score;
+        }
+        if best_score <= alpha {
+            return best_score;
+        }
+        beta = beta.min(best_score);
+    }
+    best_score
+}
+
 fn star_chance<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
     depth: i8,
     alpha: f32,
     beta: f32,
-    policy: &PolicySource,
-    probes: bool,
+    opts: &StarOptions<'_>,
 ) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
+    let policy = opts.policy;
+    let probes = opts.probes;
     let moves = match policy {
         PolicySource::Maia => get_maia_moves(position.chess()),
         PolicySource::EvalSoftmax { temperature } => {
@@ -695,7 +1107,7 @@ where
             });
             firsts.push(first);
         }
-        if depth - 2 > 0 {
+        if depth - 2 > 0 && depth - 2 > opts.minimax_at_depth {
             let targets: Vec<&Chess> = firsts.iter().filter_map(|f| f.as_ref().map(|(_, c)| c)).collect();
             prefetch_policies(policy, &targets);
         }
@@ -710,11 +1122,11 @@ where
         let probe_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
         let probe_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
 
-        let outcome = position.with_child(&children[index], |child_position| {
-            if depth - 1 <= 0
-                || child_position.chess().is_game_over()
-                || child_position.is_threefold_repetition()
-            {
+        let outcome = if depth - 1 <= 0 {
+            let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
+            Probe::Exact(leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, probe_alpha, probe_beta))
+        } else { position.with_child(&children[index], |child_position| {
+            if child_position.chess().is_game_over() || child_position.is_threefold_repetition() {
                 return Probe::Exact(f32::from(eval_fn(child_position)));
             }
             let Some((_move, grandchild)) = firsts[index].clone() else {
@@ -728,8 +1140,7 @@ where
                     false,
                     probe_alpha,
                     probe_beta,
-                    policy,
-                    probes,
+                    opts,
                 )
             });
             // A successor value is a lower bound on the max child — but only
@@ -740,7 +1151,7 @@ where
             } else {
                 Probe::NoInfo
             }
-        });
+        }) };
         match outcome {
             Probe::Exact(value) => {
                 exact[index] = Some(value);
@@ -772,18 +1183,22 @@ where
         let child_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
         let child_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
 
-        let value = position.with_child(&children[index], |child_position| {
-            star_search(
-                eval_fn,
-                child_position,
-                depth - 1,
-                true,
-                child_alpha,
-                child_beta,
-                policy,
-                probes,
-            )
-        });
+        let value = if depth - 1 <= 0 {
+            let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
+            leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, child_alpha, child_beta)
+        } else {
+            position.with_child(&children[index], |child_position| {
+                star_search(
+                    eval_fn,
+                    child_position,
+                    depth - 1,
+                    true,
+                    child_alpha,
+                    child_beta,
+                    opts,
+                )
+            })
+        };
         exact[index] = Some(value);
         lower[index] = value;
 

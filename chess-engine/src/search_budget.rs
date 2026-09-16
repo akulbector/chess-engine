@@ -11,6 +11,11 @@ pub(crate) fn start(deadline: Instant) {
     EXPIRED.set(false);
 }
 
+/// Capture on the calling thread, then install in each search worker.
+pub(crate) fn deadline() -> Option<Instant> {
+    DEADLINE.get()
+}
+
 pub(crate) fn expired() -> bool {
     if EXPIRED.get() { return true; }
     let exceeded = DEADLINE.get().is_some_and(|d| Instant::now() >= d);

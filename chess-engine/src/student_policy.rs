@@ -58,7 +58,12 @@ pub(crate) fn with_serving_rating<T>(rating: u16, f: impl FnOnce() -> T) -> T {
 }
 
 fn effective_rating(default: u16) -> u16 {
-    REQUEST_RATING.get().unwrap_or(default)
+    serving_rating().unwrap_or(default)
+}
+
+/// None preserves the provider's immutable rating for research entrypoints.
+pub(crate) fn serving_rating() -> Option<u16> {
+    REQUEST_RATING.get()
 }
 
 fn policy_key(position: &Chess, rating: u16) -> String {

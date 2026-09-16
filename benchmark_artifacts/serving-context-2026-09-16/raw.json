@@ -1,0 +1,282 @@
+[
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 1000,
+      "depth": 3,
+      "budget_ms": 10000
+    },
+    "response": {
+      "budget_exhausted": false,
+      "budget_ms": 10000,
+      "candidates": [
+        {
+          "move": "f3g5",
+          "probability": 1.0,
+          "score": 10.541006088256836
+        }
+      ],
+      "depth": 3,
+      "elapsed_ms": 177,
+      "elapsed_us": 177292,
+      "eval_calls": 16212,
+      "move": "f3g5",
+      "opening_variety": false,
+      "requested_depth": 3,
+      "student_rating": 1000
+    },
+    "wall_ms": 177.44
+  },
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 2200,
+      "depth": 3,
+      "budget_ms": 10000
+    },
+    "response": {
+      "budget_exhausted": false,
+      "budget_ms": 10000,
+      "candidates": [
+        {
+          "move": "b1c3",
+          "probability": 1.0,
+          "score": 14.609537124633789
+        }
+      ],
+      "depth": 3,
+      "elapsed_ms": 177,
+      "elapsed_us": 177058,
+      "eval_calls": 15776,
+      "move": "b1c3",
+      "opening_variety": false,
+      "requested_depth": 3,
+      "student_rating": 2200
+    },
+    "wall_ms": 177.14
+  },
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 1000,
+      "depth": 3,
+      "budget_ms": 10000
+    },
+    "response": {
+      "budget_exhausted": false,
+      "budget_ms": 10000,
+      "candidates": [
+        {
+          "move": "f3g5",
+          "probability": 1.0,
+          "score": 10.541006088256836
+        }
+      ],
+      "depth": 3,
+      "elapsed_ms": 1,
+      "elapsed_us": 1874,
+      "eval_calls": 16212,
+      "move": "f3g5",
+      "opening_variety": false,
+      "requested_depth": 3,
+      "student_rating": 1000
+    },
+    "wall_ms": 1.92
+  },
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 2200,
+      "depth": 7,
+      "budget_ms": 50
+    },
+    "response": {
+      "budget_exhausted": true,
+      "budget_ms": 50,
+      "candidates": [
+        {
+          "move": "b1c3",
+          "probability": 1.0,
+          "score": 14.609537124633789
+        }
+      ],
+      "depth": 3,
+      "elapsed_ms": 198,
+      "elapsed_us": 198518,
+      "eval_calls": 16293,
+      "move": "b1c3",
+      "opening_variety": false,
+      "requested_depth": 7,
+      "student_rating": 2200
+    },
+    "wall_ms": 198.57
+  },
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 1000,
+      "depth": 7,
+      "budget_ms": 1500
+    },
+    "response": {
+      "budget_exhausted": true,
+      "budget_ms": 1500,
+      "candidates": [
+        {
+          "move": "f3g5",
+          "probability": 1.0,
+          "score": 10.541006088256836
+        }
+      ],
+      "depth": 3,
+      "elapsed_ms": 1637,
+      "elapsed_us": 1637275,
+      "eval_calls": 27651,
+      "move": "f3g5",
+      "opening_variety": false,
+      "requested_depth": 7,
+      "student_rating": 1000
+    },
+    "wall_ms": 1637.36
+  },
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 1500,
+      "depth": 2,
+      "budget_ms": 10000
+    },
+    "response": {
+      "budget_exhausted": false,
+      "budget_ms": 10000,
+      "candidates": [
+        {
+          "move": "b1c3",
+          "probability": 1.0,
+          "score": 4.8436479568481445
+        }
+      ],
+      "depth": 2,
+      "elapsed_ms": 186,
+      "elapsed_us": 186948,
+      "eval_calls": 1197,
+      "move": "b1c3",
+      "opening_variety": false,
+      "requested_depth": 2,
+      "student_rating": 1500
+    },
+    "wall_ms": 187.02
+  },
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 2200,
+      "depth": 7,
+      "budget_ms": 10000
+    },
+    "response": {
+      "budget_exhausted": true,
+      "budget_ms": 10000,
+      "candidates": [
+        {
+          "move": "f3g5",
+          "probability": 1.0,
+          "score": 530.8448486328125
+        }
+      ],
+      "depth": 5,
+      "elapsed_ms": 10001,
+      "elapsed_us": 10001861,
+      "eval_calls": 1437876,
+      "move": "f3g5",
+      "opening_variety": false,
+      "requested_depth": 7,
+      "student_rating": 2200
+    },
+    "wall_ms": 10001.97
+  },
+  {
+    "request": {
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "student_rating": 1500,
+      "depth": 2,
+      "budget_ms": 10000
+    },
+    "response": {
+      "budget_exhausted": false,
+      "budget_ms": 10000,
+      "candidates": [
+        {
+          "move": "b1c3",
+          "probability": 1.0,
+          "score": 4.8436479568481445
+        }
+      ],
+      "depth": 2,
+      "elapsed_ms": 0,
+      "elapsed_us": 351,
+      "eval_calls": 1197,
+      "move": "b1c3",
+      "opening_variety": false,
+      "requested_depth": 2,
+      "student_rating": 1500
+    },
+    "wall_ms": 0.41
+  }
+]
