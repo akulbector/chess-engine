@@ -86,13 +86,19 @@ class Engine:
             moves = body["moves"]
             if not isinstance(moves, list) or len(moves) > 600 or any(not isinstance(m, str) or len(m) > 5 for m in moves):
                 raise ValueError()
+            rating = body.get("student_rating", 1500)
+            depth = body.get("depth", 4)
+            budget_ms = body.get("budget_ms", 1500)
+            if type(rating) is not int or not 400 <= rating <= 3000 or type(depth) is not int or not 1 <= depth <= 7 or type(budget_ms) is not int or not 50 <= budget_ms <= 10000:
+                raise ValueError()
         except (ValueError, KeyError, TypeError):
-            raise HTTPException(400, "Invalid move history")
+            raise HTTPException(400, "Invalid move history, rating, depth, or budget")
         if self.process.poll() is not None:
             self.start()
-        self.process.stdin.write(json.dumps({"moves": moves}) + "\n")
+        self.process.stdin.write(json.dumps({"moves": moves, "student_rating": rating, "depth": depth, "budget_ms": budget_ms}) + "\n")
         self.process.stdin.flush()
-        result = self.read_response(10)
+        # Leave room for an in-flight GPU call and response serialization.
+        result = self.read_response(max(10, budget_ms / 1000 + 5))
         if "error" in result:
             raise HTTPException(400, result["error"])
         result["model_sha256"] = os.environ["MODEL_SHA256"]

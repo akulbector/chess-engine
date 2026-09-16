@@ -11,6 +11,10 @@ let activeEngine = { engine: "student" };
 
 const elements = {
   engineChoice: document.querySelector("#engine-choice"),
+  studentSettings: document.querySelector("#student-settings"),
+  studentRating: document.querySelector("#student-rating"),
+  studentDepth: document.querySelector("#student-depth"),
+  studentBudget: document.querySelector("#student-budget"),
   maiaSettings: document.querySelector("#maia-settings"),
   maiaRating: document.querySelector("#maia-rating"),
   opponentRating: document.querySelector("#opponent-rating"),
@@ -90,6 +94,9 @@ async function requestEngineMove() {
 
     game.move({ from: result.move.slice(0, 2), to: result.move.slice(2, 4), promotion: result.move[4] });
     board.position(game.fen());
+    if (activeEngine.engine === "student") {
+      elements.engineMeta.textContent = `Student · model ${result.student_rating} · depth ${result.depth}/${result.requested_depth}${result.budget_exhausted ? " (time limit)" : ""}`;
+    }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Please start a new game.";
     if (version === gameVersion) engineError = message;
@@ -164,13 +171,20 @@ function renderMoves() {
 }
 
 function newGame() {
-  activeEngine = {
-    engine: elements.engineChoice.value,
+  const engine = elements.engineChoice.value;
+  activeEngine = engine === "maia3" ? {
+    engine,
     maia_rating: Number(elements.maiaRating.value),
     opponent_rating: Number(elements.opponentRating.value),
+  } : {
+    engine,
+    student_rating: Number(elements.studentRating.value),
+    depth: Number(elements.studentDepth.value),
+    budget_ms: Number(elements.studentBudget.value),
   };
   elements.engineMeta.textContent = activeEngine.engine === "maia3"
-    ? `Maia3 · ${activeEngine.maia_rating} rating` : "Student expectimax";
+    ? `Maia3 · ${activeEngine.maia_rating} rating`
+    : `Student · model ${activeEngine.student_rating} · max depth ${activeEngine.depth}`;
   gameVersion += 1;
   engineError = null;
   playerColor = Math.random() < 0.5 ? "w" : "b";
@@ -258,7 +272,7 @@ window.addEventListener("pointercancel", () => {
   pointerStart = null;
 });
 
-for (const select of [elements.maiaRating, elements.opponentRating]) {
+for (const select of [elements.maiaRating, elements.opponentRating, elements.studentRating]) {
   for (let rating = 400; rating <= 3000; rating += 100) {
     const option = document.createElement("option");
     option.value = String(rating);
@@ -270,9 +284,10 @@ for (const select of [elements.maiaRating, elements.opponentRating]) {
 elements.engineChoice.addEventListener("change", () => {
   const maia = elements.engineChoice.value === "maia3";
   elements.maiaSettings.hidden = !maia;
+  elements.studentSettings.hidden = maia;
   elements.engineDescription.textContent = maia
     ? "Chooses human-like moves directly, without search, using both ratings and game history. Rating is a style condition, not a measured playing strength."
-    : "Searches ahead, with variety in its first three moves.";
+    : "Models opponent replies at the selected rating. Searches up to the chosen depth within the chosen move budget, with variety in its first three moves.";
 });
 
 elements.newGame.addEventListener("click", newGame);

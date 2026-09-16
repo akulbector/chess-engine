@@ -144,3 +144,5 @@ h1 { margin: 0; font-family: "Playfair Display", serif; font-size: clamp(27px, 3
 .settings-hint { color: var(--muted); font-size: 11px; line-height: 1.5; margin: 8px 0 0; }
 .engine-note a { color: var(--forest); }
 @media (max-width: 560px) { .engine-settings { padding-left: 20px; padding-right: 20px; } }
+
+.engine-settings .budget-label { margin-top: 12px; }

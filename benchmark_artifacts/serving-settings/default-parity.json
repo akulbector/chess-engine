@@ -1,0 +1,44 @@
+{
+  "matched": true,
+  "maia_elo": 1800,
+  "depth": 2,
+  "positions": 3,
+  "results": [
+    {
+      "move": "b1c3",
+      "depth": 2,
+      "candidates": [
+        {
+          "move": "b1c3",
+          "probability": 1.0,
+          "score": 5.645366668701172
+        }
+      ],
+      "eval_calls": 160
+    },
+    {
+      "move": "g8f6",
+      "depth": 2,
+      "candidates": [
+        {
+          "move": "g8f6",
+          "probability": 1.0,
+          "score": 5.052879333496094
+        }
+      ],
+      "eval_calls": 160
+    },
+    {
+      "move": "b8c6",
+      "depth": 2,
+      "candidates": [
+        {
+          "move": "b8c6",
+          "probability": 1.0,
+          "score": -3.930450439453125
+        }
+      ],
+      "eval_calls": 230
+    }
+  ]
+}

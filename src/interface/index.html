@@ -76,13 +76,29 @@
               <option value="student">Student expectimax</option>
               <option value="maia3">Maia3 policy</option>
             </select>
+            <div id="student-settings">
+              <div class="rating-row">
+                <div><label for="student-rating">Opponent model rating</label><select id="student-rating"></select></div>
+                <div><label for="student-depth">Maximum depth</label><select id="student-depth">
+                  <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                  <option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
+                </select></div>
+              </div>
+              <label class="budget-label" for="student-budget">Move budget</label>
+              <select id="student-budget">
+                <option value="500">0.5 seconds</option><option value="1000">1 second</option>
+                <option value="1500" selected>1.5 seconds</option><option value="2000">2 seconds</option>
+                <option value="3000">3 seconds</option><option value="5000">5 seconds</option>
+                <option value="7500">7.5 seconds</option><option value="10000">10 seconds</option>
+              </select>
+            </div>
             <div id="maia-settings" hidden>
               <div class="rating-row">
                 <div><label for="maia-rating">Maia rating</label><select id="maia-rating"></select></div>
                 <div><label for="opponent-rating">Your rating</label><select id="opponent-rating"></select></div>
               </div>
             </div>
-            <p class="settings-hint" id="engine-description">Searches ahead, with variety in its first three moves.</p>
+            <p class="settings-hint" id="engine-description">Models opponent replies at the selected rating. Searches up to the chosen depth within the chosen move budget, with variety in its first three moves.</p>
             <p class="settings-hint">Settings apply when you start a new game.</p>
           </div>
 

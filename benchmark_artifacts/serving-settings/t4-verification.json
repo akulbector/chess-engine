@@ -1,0 +1,202 @@
+{
+  "validated": true,
+  "rating_changes_scores": true,
+  "cache_isolation": true,
+  "default_restored": true,
+  "depth_one": {
+    "budget_exhausted": false,
+    "budget_ms": 500,
+    "candidates": [
+      {
+        "move": "b1c3",
+        "probability": 0.25033406412705517,
+        "score": 4.0
+      },
+      {
+        "move": "g1f3",
+        "probability": 0.25033406412705517,
+        "score": 4.0
+      },
+      {
+        "move": "a2a4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "b2b4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "c2c4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "g2g4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "h2h4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "a2a3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "b2b3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "c2c3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "g2g3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "h2h3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      }
+    ],
+    "depth": 1,
+    "elapsed_ms": 6,
+    "elapsed_us": 6273,
+    "eval_calls": 40,
+    "move": "b1c3",
+    "opening_variety": true,
+    "requested_depth": 1,
+    "student_rating": 400
+  },
+  "short_budget": {
+    "budget_exhausted": true,
+    "budget_ms": 1500,
+    "candidates": [
+      {
+        "move": "c2c4",
+        "probability": 0.20200665072592586,
+        "score": 25.79156494140625
+      },
+      {
+        "move": "c2c3",
+        "probability": 0.7979933492740742,
+        "score": 27.852264404296875
+      }
+    ],
+    "depth": 5,
+    "elapsed_ms": 1502,
+    "elapsed_us": 1502830,
+    "eval_calls": 888816,
+    "move": "c2c3",
+    "opening_variety": true,
+    "requested_depth": 7,
+    "student_rating": 1500
+  },
+  "long_budget": {
+    "budget_exhausted": true,
+    "budget_ms": 10000,
+    "candidates": [
+      {
+        "move": "c2c4",
+        "probability": 0.20200665072592586,
+        "score": 25.79156494140625
+      },
+      {
+        "move": "c2c3",
+        "probability": 0.7979933492740742,
+        "score": 27.852264404296875
+      }
+    ],
+    "depth": 5,
+    "elapsed_ms": 10001,
+    "elapsed_us": 10001953,
+    "eval_calls": 1627355,
+    "move": "c2c3",
+    "opening_variety": true,
+    "requested_depth": 7,
+    "student_rating": 1500
+  },
+  "recovery": {
+    "budget_exhausted": false,
+    "budget_ms": 1500,
+    "candidates": [
+      {
+        "move": "b1c3",
+        "probability": 0.25033406412705517,
+        "score": 4.0
+      },
+      {
+        "move": "g1f3",
+        "probability": 0.25033406412705517,
+        "score": 4.0
+      },
+      {
+        "move": "a2a4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "b2b4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "c2c4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "g2g4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "h2h4",
+        "probability": 0.06598734287677055,
+        "score": 2.0
+      },
+      {
+        "move": "a2a3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "b2b3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "c2c3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "g2g3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      },
+      {
+        "move": "h2h3",
+        "probability": 0.033879031472407374,
+        "score": 1.0
+      }
+    ],
+    "depth": 1,
+    "elapsed_ms": 0,
+    "elapsed_us": 156,
+    "eval_calls": 40,
+    "move": "a2a4",
+    "opening_variety": true,
+    "requested_depth": 1,
+    "student_rating": 1500
+  }
+}

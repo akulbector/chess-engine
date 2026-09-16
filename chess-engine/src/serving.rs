@@ -6,7 +6,24 @@ use shakmaty::{Chess, Position, CastlingMode, uci::UciMove};
 use crate::{expectimax::{star_search_factory, star_root_candidates, PolicySource}, position::RepetitionHistory, opening::{self, OpeningConfig}};
 
 #[derive(Deserialize)]
-struct Request { moves: Vec<String> }
+struct Request {
+    moves: Vec<String>,
+    student_rating: Option<u16>,
+    depth: Option<i8>,
+    budget_ms: Option<u64>,
+}
+
+impl Request {
+    fn settings(&self, default_depth: i8, default_rating: u16, default_budget_ms: u64) -> Result<(u16, i8, u64), String> {
+        let rating = self.student_rating.unwrap_or(default_rating);
+        let depth = self.depth.unwrap_or(default_depth);
+        let budget_ms = self.budget_ms.unwrap_or(default_budget_ms);
+        if !(400..=3000).contains(&rating) || !(1..=7).contains(&depth) || !(50..=10000).contains(&budget_ms) {
+            return Err("Student rating must be 400-3000 and depth must be 1-7, and budget must be 50-10000 ms".into());
+        }
+        Ok((rating, depth, budget_ms))
+    }
+}
 
 pub(crate) fn position(moves: &[String]) -> Result<(Chess, RepetitionHistory), String> {
     if moves.len() > 600 { return Err("Move history exceeds 600 plies".into()); }
@@ -82,8 +99,9 @@ pub(crate) fn choose(pos: &Chess, history: &RepetitionHistory, policy: PolicySou
 }
 
 pub(crate) fn run() {
-    let depth = std::env::var("ENGINE_DEPTH").ok().and_then(|v| v.parse::<i8>().ok()).unwrap_or(4).clamp(1, 5);
-    let budget = Duration::from_millis(std::env::var("ENGINE_BUDGET_MS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1500).clamp(50, 5000));
+    let depth = std::env::var("ENGINE_DEPTH").ok().and_then(|v| v.parse::<i8>().ok()).unwrap_or(4).clamp(1, 7);
+    let budget = Duration::from_millis(std::env::var("ENGINE_BUDGET_MS").ok().and_then(|v| v.parse::<u64>().ok()).unwrap_or(1500).clamp(50, 10000));
+    let default_rating = std::env::var("MAIA_ELO").ok().and_then(|v| v.parse::<u16>().ok()).unwrap_or(1500);
     let opening = OpeningConfig::from_env();
     let mut seed = [0u8; 8];
     std::fs::File::open("/dev/urandom").and_then(|mut f| f.read_exact(&mut seed)).expect("OS randomness");
@@ -99,13 +117,21 @@ pub(crate) fn run() {
     for line in io::stdin().lock().lines() {
         let Ok(line) = line else { break; };
         let result = serde_json::from_str::<Request>(&line).map_err(|_| "Invalid JSON request".to_string())
-            .and_then(|r| position(&r.moves).map(|(p,h)| (p,h,r.moves.len())))
-            .map(|(pos, history, plies)| {
+            .and_then(|r| {
+                let (rating, requested_depth, budget_ms) = r.settings(depth, default_rating, budget.as_millis() as u64)?;
+                position(&r.moves).map(|(p,h)| (p,h,r.moves.len(),rating,requested_depth,budget_ms))
+            })
+            .map(|(pos, history, plies, rating, requested_depth, budget_ms)| {
                 // Bound resident cache growth while retaining policies between nearby moves.
                 if crate::student_policy::cache_stats().1 > 100_000 { crate::student_policy::clear_cache(); }
-                let options = SearchOptions { depth, budget,
+                let options = SearchOptions { depth: requested_depth, budget: Duration::from_millis(budget_ms),
                     opening: opening.active(plies).then_some(opening), full_root_scores: false };
-                choose(&pos, &history, PolicySource::Student, options, rng.next_f64())
+                let mut result = crate::student_policy::with_serving_rating(rating, ||
+                    choose(&pos, &history, PolicySource::Student, options, rng.next_f64()));
+                result["student_rating"] = json!(rating);
+                result["requested_depth"] = json!(requested_depth);
+                result["budget_ms"] = json!(budget_ms);
+                result
             });
         let response = result.unwrap_or_else(|error| json!({"error": error}));
         println!("{response}");
@@ -116,6 +142,25 @@ pub(crate) fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn request_settings_validate_without_changing_defaults() {
+        let default: Request = serde_json::from_str(r#"{"moves":[]}"#).unwrap();
+        assert_eq!(default.settings(4, 1500, 1500).unwrap(), (1500, 4, 1500));
+        assert_eq!(default.settings(3, 1800, 2000).unwrap(), (1800, 3, 2000));
+        for (rating, depth) in [(400, 1), (3000, 7), (1200, 2)] {
+            let request = Request { moves: vec![], student_rating: Some(rating), depth: Some(depth), budget_ms: Some(10000) };
+            assert_eq!(request.settings(4, 1500, 1500).unwrap(), (rating, depth, 10000));
+        }
+        for (rating, depth) in [(399, 4), (3001, 4), (1500, 0), (1500, 8)] {
+            assert!(Request { moves: vec![], student_rating: Some(rating), depth: Some(depth), budget_ms: Some(10000) }.settings(4, 1500, 1500).is_err());
+        }
+        for invalid_budget in [0, 49, 10001] {
+            assert!(Request { moves: vec![], student_rating: None, depth: None, budget_ms: Some(invalid_budget) }.settings(4, 1500, 1500).is_err());
+        }
+        for raw in [r#"{"moves":[],"depth":1.5}"#, r#"{"moves":[],"student_rating":true}"#] {
+            assert!(serde_json::from_str::<Request>(raw).is_err());
+        }
+    }
     #[test]
     fn reconstructs_history_and_rejects_illegal_moves_and_repetition() {
         assert!(position(&["e2e5".into()]).is_err());

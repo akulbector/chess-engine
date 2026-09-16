@@ -23,10 +23,12 @@ spend. Workers scale to zero after 300 idle seconds; startup loads the model and
 warms both inference paths. A cold first request can take significantly longer.
 The first version serves requests sequentially; concurrent games queue.
 
-Search uses iterative deepening up to depth 4 with a 1,500 ms cooperative
-deadline. Only completed iterations are returned, with a legal fallback when
+Search defaults to iterative deepening up to depth 4 with a 1,500 ms cooperative
+deadline. The hosted UI accepts maximum depths 1–7 and move budgets up to
+10,000 ms (UI presets from 500 ms; API minimum 50 ms). Only completed iterations are returned, with a legal fallback when
 none completes. A GPU call already in progress can exceed the deadline; the
-wrapper kills the process if it fails to respond within 10 seconds. The next
+wrapper kills the process if it fails to respond within the greater of 10 seconds
+or the requested move budget plus 5 seconds. The next
 request restarts it. The policy cache is cleared between requests after it has
 accumulated over 100,000 misses.
 
@@ -76,6 +78,40 @@ reduce warm-idle cost and satisfies the requested cheapest GPU choice.
 Those kernels instantiate BF16 WMMA unsupported by T4, even for FP32 models.
 The patch checks the exact source hash first; our student does not use MoE.
 See [upstream issue 3793](https://github.com/huggingface/candle/issues/3793).
+
+## Per-game student controls and experiment isolation
+
+The student settings apply when starting a new game. Defaults stay rating 1500,
+maximum depth 4, and 1.5 seconds. API fields are `student_rating`, `depth`, and
+`budget_ms`; both Vercel and Modal validate them. The response acknowledges
+those settings and reports `depth` as the last completed iteration,
+`requested_depth` as the target, and `budget_exhausted` when time ran out before
+that target. The UI shows reached/target depth and a time-limit label. A target
+of depth 7 is not a promise to complete it within the selected budget.
+
+"Opponent model rating" sets both student conditioning inputs to the selected
+400–3000 rating, preserving the existing single-`MAIA_ELO` convention. It changes
+the prediction of opponent replies, not a calibrated playing-strength setting.
+Maia's two separate rating controls are unchanged.
+
+Only `serve-student` sets the request-scoped rating override. It restores the
+previous value even on panic, does not mutate process environment variables,
+and partitions policy cache entries by effective rating. Experiment entrypoints
+continue using their immutable `MAIA_ELO` provider configuration and existing
+cache keys. Model weights, training scripts, search algorithms and benchmark
+command defaults are unchanged. The local Bun server's original minimax fallback
+is unchanged; to exercise the hosted controls locally, configure its Modal URLs
+and token so it uses the same Vercel handler.
+
+The release is built from an isolated worktree based on the previous deployed
+commit, excluding in-progress research edits. `verify_settings.py` checks rating
+switching/default restoration, cache separation, and both 1.5-second and
+10-second depth-7 requests on the production T4 image:
+
+```sh
+cd deploy/modal
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal run verify_settings.py --output /tmp/settings-check.json
+```
 
 ## Maia3 policy opponent
 

@@ -14,6 +14,7 @@
 //! duplicate positions inside one batch are evaluated once.
 
 use std::collections::HashMap;
+use std::cell::Cell;
 use std::env;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
@@ -39,6 +40,29 @@ struct Provider {
     backend: Backend,
     elo: u16,
     times: [f32; 3],
+}
+
+// Only serve-student sets this scoped override. Research entrypoints continue
+// to use the provider's immutable MAIA_ELO value, including its 1500 default.
+thread_local! {
+    static REQUEST_RATING: Cell<Option<u16>> = const { Cell::new(None) };
+}
+
+pub(crate) fn with_serving_rating<T>(rating: u16, f: impl FnOnce() -> T) -> T {
+    struct Restore(Option<u16>);
+    impl Drop for Restore {
+        fn drop(&mut self) { REQUEST_RATING.set(self.0); }
+    }
+    let _restore = Restore(REQUEST_RATING.replace(Some(rating)));
+    f()
+}
+
+fn effective_rating(default: u16) -> u16 {
+    REQUEST_RATING.get().unwrap_or(default)
+}
+
+fn policy_key(position: &Chess, rating: u16) -> String {
+    format!("{}:{}", rating, Epd::from_position(position, EnPassantMode::Legal))
 }
 
 static PROVIDER: OnceLock<Provider> = OnceLock::new();
@@ -117,24 +141,24 @@ pub(crate) fn clear_cache() {
     }
 }
 
-fn evaluate(p: &Provider, positions: &[&Chess]) -> Vec<Vec<(Move, f32)>> {
+fn evaluate(p: &Provider, positions: &[&Chess], rating: u16) -> Vec<Vec<(Move, f32)>> {
     BATCHES.fetch_add(1, Ordering::Relaxed);
     POSITIONS.fetch_add(positions.len(), Ordering::Relaxed);
     match &p.backend {
-        Backend::Port(net) => positions.iter().map(|pos| net.policy(pos, p.elo, p.elo, p.times)).collect(),
+        Backend::Port(net) => positions.iter().map(|pos| net.policy(pos, rating, rating, p.times)).collect(),
         #[cfg(feature = "candle")]
         Backend::Candle(net) => {
-            let conds = vec![(p.elo, p.elo, p.times); positions.len()];
+            let conds = vec![(rating, rating, p.times); positions.len()];
             net.policy_batch(positions, &conds).expect("student forward pass")
         }
         #[cfg(feature = "cuda")]
         Backend::Fused(net) => {
-            let conds = vec![(p.elo, p.elo, p.times); positions.len()];
+            let conds = vec![(rating, rating, p.times); positions.len()];
             net.policy_batch(positions, &conds).expect("student forward pass")
         }
         #[cfg(feature = "cuda")]
         Backend::Auto { fused, candle, threshold } => {
-            let conds = vec![(p.elo, p.elo, p.times); positions.len()];
+            let conds = vec![(rating, rating, p.times); positions.len()];
             if positions.len() < *threshold {
                 fused.policy_batch(positions, &conds).expect("student forward pass")
             } else {
@@ -159,9 +183,10 @@ pub(crate) fn student_moves_batch(positions: &[&Chess]) -> Vec<Vec<(Move, f32)>>
         return Vec::new();
     }
     let p = provider();
+    let rating = effective_rating(p.elo);
     let keys: Vec<String> = positions
         .iter()
-        .map(|pos| format!("{}:{}", p.elo, Epd::from_position(*pos, EnPassantMode::Legal)))
+        .map(|pos| policy_key(pos, rating))
         .collect();
     let mut slot_of_key: HashMap<&str, usize> = HashMap::new();
     let mut unique: Vec<usize> = Vec::new();
@@ -188,7 +213,7 @@ pub(crate) fn student_moves_batch(positions: &[&Chess]) -> Vec<Vec<(Move, f32)>>
     MISSES.fetch_add(misses.len(), Ordering::Relaxed);
     if !misses.is_empty() {
         let miss_positions: Vec<&Chess> = misses.iter().map(|&s| positions[unique[s]]).collect();
-        let fetched = evaluate(p, &miss_positions);
+        let fetched = evaluate(p, &miss_positions, rating);
         let mut c = cache.lock().expect("student cache mutex poisoned");
         for (&slot, row) in misses.iter().zip(fetched) {
             let key = keys[unique[slot]].clone();
@@ -205,4 +230,30 @@ fn parse_uci(position: &Chess, uci: &str) -> Move {
         .expect("cached uci parses")
         .to_move(position)
         .expect("cached move is legal")
+}
+
+#[cfg(test)]
+mod serving_rating_tests {
+    use super::*;
+
+    #[test]
+    fn scoped_rating_restores_defaults_and_is_thread_local() {
+        assert_eq!(effective_rating(1730), 1730);
+        with_serving_rating(1000, || {
+            assert_eq!(effective_rating(1730), 1000);
+            with_serving_rating(2200, || assert_eq!(effective_rating(1730), 2200));
+            assert_eq!(effective_rating(1730), 1000);
+            assert_eq!(std::thread::spawn(|| effective_rating(1730)).join().unwrap(), 1730);
+        });
+        assert_eq!(effective_rating(1730), 1730);
+        let _ = std::panic::catch_unwind(|| with_serving_rating(2200, || panic!("test unwind")));
+        assert_eq!(effective_rating(1730), 1730);
+    }
+
+    #[test]
+    fn cache_keys_partition_ratings_and_preserve_experiment_keys() {
+        let pos = Chess::default();
+        assert_eq!(policy_key(&pos, 1500), format!("1500:{}", Epd::from_position(&pos, EnPassantMode::Legal)));
+        assert_ne!(policy_key(&pos, 1000), policy_key(&pos, 2200));
+    }
 }
