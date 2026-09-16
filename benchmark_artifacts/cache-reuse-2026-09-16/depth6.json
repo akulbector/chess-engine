@@ -1,0 +1,188 @@
+{
+  "setup": {
+    "available_parallelism": 17,
+    "backend": "auto: fused below batch 8, candle cuda above elo 1500",
+    "ready": true,
+    "selected_threads": 8
+  },
+  "rows": [
+    {
+      "case": "italian",
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3122,
+      "forward_calls": 1869,
+      "policy_positions": 38252,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 419.20068359375
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10068,
+        "elapsed_us": 10068691,
+        "eval_calls": 2191539,
+        "move": "f3g5",
+        "opening_variety": false
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "cache": "repeat",
+      "budget_ms": 10000,
+      "cpu_ticks": 3954,
+      "forward_calls": 1930,
+      "policy_positions": 33556,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 419.20068359375
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10019,
+        "elapsed_us": 10019428,
+        "eval_calls": 3422618,
+        "move": "f3g5",
+        "opening_variety": false
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3344,
+      "forward_calls": 2252,
+      "policy_positions": 37098,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 6.721114158630371
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10011,
+        "elapsed_us": 10011344,
+        "eval_calls": 1525159,
+        "move": "a4b3",
+        "opening_variety": false
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "cache": "repeat",
+      "budget_ms": 10000,
+      "cpu_ticks": 3740,
+      "forward_calls": 2150,
+      "policy_positions": 29302,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 6.721114158630371
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10020,
+        "elapsed_us": 10020409,
+        "eval_calls": 2731447,
+        "move": "a4b3",
+        "opening_variety": false
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3235,
+      "forward_calls": 2470,
+      "policy_positions": 43526,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 8.217756271362305
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10017,
+        "elapsed_us": 10017579,
+        "eval_calls": 1663513,
+        "move": "b1c3",
+        "opening_variety": false
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "cache": "repeat",
+      "budget_ms": 10000,
+      "cpu_ticks": 3796,
+      "forward_calls": 2062,
+      "policy_positions": 36273,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 8.217756271362305
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10033,
+        "elapsed_us": 10033835,
+        "eval_calls": 2746511,
+        "move": "b1c3",
+        "opening_variety": false
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "cache": "empty",
+      "budget_ms": 60000,
+      "cpu_ticks": 18250,
+      "forward_calls": 11629,
+      "policy_positions": 191622,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 434.960693359375
+          }
+        ],
+        "depth": 6,
+        "elapsed_ms": 50880,
+        "elapsed_us": 50880133,
+        "eval_calls": 7633760,
+        "move": "f3g5",
+        "opening_variety": false
+      },
+      "selected_threads": 8
+    }
+  ],
+  "cpu": 1,
+  "gpu": "T4",
+  "production_budget_unchanged": true
+}

@@ -1,0 +1,182 @@
+[
+  {
+    "request": {
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "engine": "student",
+      "student_rating": 1000,
+      "depth": 3,
+      "budget_ms": 1500
+    },
+    "response": {
+      "move": "f3g5",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 3,
+      "elapsed_ms": 17,
+      "opening_variety": false,
+      "student_rating": 1000,
+      "requested_depth": 3,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    },
+    "wall_ms": 16714
+  },
+  {
+    "request": {
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "engine": "student",
+      "student_rating": 2200,
+      "depth": 3,
+      "budget_ms": 1500
+    },
+    "response": {
+      "move": "b1c3",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 3,
+      "elapsed_ms": 14,
+      "opening_variety": false,
+      "student_rating": 2200,
+      "requested_depth": 3,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    },
+    "wall_ms": 151
+  },
+  {
+    "request": {
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "engine": "student",
+      "student_rating": 1000,
+      "depth": 3,
+      "budget_ms": 1500
+    },
+    "response": {
+      "move": "f3g5",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 3,
+      "elapsed_ms": 6,
+      "opening_variety": false,
+      "student_rating": 1000,
+      "requested_depth": 3,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    },
+    "wall_ms": 115
+  },
+  {
+    "request": {
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "engine": "student",
+      "student_rating": 1500,
+      "depth": 6,
+      "budget_ms": 1500
+    },
+    "response": {
+      "move": "f3g5",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 5,
+      "elapsed_ms": 1507,
+      "opening_variety": false,
+      "student_rating": 1500,
+      "requested_depth": 6,
+      "budget_exhausted": true,
+      "budget_ms": 1500
+    },
+    "wall_ms": 1624
+  },
+  {
+    "request": {
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "engine": "student",
+      "student_rating": 2200,
+      "depth": 6,
+      "budget_ms": 10000
+    },
+    "response": {
+      "move": "f3g5",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 5,
+      "elapsed_ms": 10047,
+      "opening_variety": false,
+      "student_rating": 2200,
+      "requested_depth": 6,
+      "budget_exhausted": true,
+      "budget_ms": 10000
+    },
+    "wall_ms": 10138
+  },
+  {
+    "request": {
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R w KQkq - 4 4",
+      "moves": [
+        "e2e4",
+        "e7e5",
+        "g1f3",
+        "b8c6",
+        "f1c4",
+        "g8f6"
+      ],
+      "engine": "student",
+      "student_rating": 1500,
+      "depth": 2,
+      "budget_ms": 1500
+    },
+    "response": {
+      "move": "b1c3",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 2,
+      "elapsed_ms": 3,
+      "opening_variety": false,
+      "student_rating": 1500,
+      "requested_depth": 2,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    },
+    "wall_ms": 123
+  }
+]
