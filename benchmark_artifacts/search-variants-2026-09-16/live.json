@@ -1,0 +1,310 @@
+[
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "search_variant": "star",
+      "depth": 4,
+      "student_rating": 1800
+    },
+    "status": 200,
+    "http_ms": 1430.27275,
+    "result": {
+      "move": "f3g5",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 4,
+      "elapsed_ms": 1156,
+      "opening_variety": false,
+      "search_variant": "star",
+      "student_rating": 1800,
+      "requested_depth": 4,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    }
+  },
+  {
+    "history": [],
+    "options": {
+      "search_variant": "star",
+      "depth": 2,
+      "student_rating": 1200
+    },
+    "status": 200,
+    "http_ms": 147.8587500000001,
+    "result": {
+      "move": "b1c3",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/2N5/PPPPPPPP/R1BQKBNR b KQkq - 1 1",
+      "engine": "student",
+      "depth": 2,
+      "elapsed_ms": 4,
+      "opening_variety": true,
+      "search_variant": "star",
+      "student_rating": 1200,
+      "requested_depth": 2,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "search_variant": "model_first",
+      "depth": 4,
+      "student_rating": 1800
+    },
+    "status": 200,
+    "http_ms": 172.50049999999987,
+    "result": {
+      "move": "b1c3",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 4,
+      "elapsed_ms": 42,
+      "opening_variety": false,
+      "search_variant": "model_first",
+      "student_rating": 1800,
+      "requested_depth": 4,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    }
+  },
+  {
+    "history": [],
+    "options": {
+      "search_variant": "model_first",
+      "depth": 2,
+      "student_rating": 1200
+    },
+    "status": 200,
+    "http_ms": 155.24641600000018,
+    "result": {
+      "move": "g2g4",
+      "fen": "rnbqkbnr/pppppppp/8/8/6P1/8/PPPPPP1P/RNBQKBNR b KQkq - 0 1",
+      "engine": "student",
+      "depth": 2,
+      "elapsed_ms": 1,
+      "opening_variety": true,
+      "search_variant": "model_first",
+      "student_rating": 1200,
+      "requested_depth": 2,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "search_variant": "alpha_beta_first",
+      "depth": 4,
+      "student_rating": 1800
+    },
+    "status": 200,
+    "http_ms": 1622.3839160000002,
+    "result": {
+      "move": "f3g5",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 3,
+      "elapsed_ms": 1512,
+      "opening_variety": false,
+      "search_variant": "alpha_beta_first",
+      "student_rating": 1800,
+      "requested_depth": 4,
+      "budget_exhausted": true,
+      "budget_ms": 1500
+    }
+  },
+  {
+    "history": [],
+    "options": {
+      "search_variant": "alpha_beta_first",
+      "depth": 2,
+      "student_rating": 1200
+    },
+    "status": 200,
+    "http_ms": 106.6840830000001,
+    "result": {
+      "move": "g1f3",
+      "fen": "rnbqkbnr/pppppppp/8/8/8/5N2/PPPPPPPP/RNBQKB1R b KQkq - 1 1",
+      "engine": "student",
+      "depth": 2,
+      "elapsed_ms": 1,
+      "opening_variety": true,
+      "search_variant": "alpha_beta_first",
+      "student_rating": 1200,
+      "requested_depth": 2,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "search_variant": "model_first",
+      "depth": 6,
+      "budget_ms": 10000
+    },
+    "status": 200,
+    "http_ms": 1232.7558749999998,
+    "result": {
+      "move": "b1c3",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 6,
+      "elapsed_ms": 1121,
+      "opening_variety": false,
+      "search_variant": "model_first",
+      "student_rating": 1500,
+      "requested_depth": 6,
+      "budget_exhausted": false,
+      "budget_ms": 10000
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "search_variant": "alpha_beta_first",
+      "depth": 6,
+      "budget_ms": 50
+    },
+    "status": 200,
+    "http_ms": 160.0696250000001,
+    "result": {
+      "move": "f3g5",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p1N1/2B1P3/8/PPPP1PPP/RNBQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 3,
+      "elapsed_ms": 56,
+      "opening_variety": false,
+      "search_variant": "alpha_beta_first",
+      "student_rating": 1500,
+      "requested_depth": 6,
+      "budget_exhausted": true,
+      "budget_ms": 50
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "depth": 2
+    },
+    "status": 200,
+    "http_ms": 92.84249999999975,
+    "result": {
+      "move": "b1c3",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2N2N2/PPPP1PPP/R1BQK2R b KQkq - 5 4",
+      "engine": "student",
+      "depth": 2,
+      "elapsed_ms": 3,
+      "opening_variety": false,
+      "search_variant": "star",
+      "student_rating": 1500,
+      "requested_depth": 2,
+      "budget_exhausted": false,
+      "budget_ms": 1500
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "engine": "maia3",
+      "maia_rating": 1200,
+      "opponent_rating": 1800
+    },
+    "status": 200,
+    "http_ms": 8127.639415999999,
+    "result": {
+      "move": "c2c3",
+      "fen": "r1bqkb1r/pppp1ppp/2n2n2/4p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R b KQkq - 0 4",
+      "engine": "maia3",
+      "elapsed_ms": 21.628156999999426,
+      "maia_rating": 1200,
+      "opponent_rating": 1800
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "depth": 7
+    },
+    "status": 400,
+    "http_ms": 41.73608400000012,
+    "result": {
+      "error": "A valid position, move history, engine, ratings (400–3000), and search variant, student depth (1–6), and budget (50–10000 ms) are required."
+    }
+  },
+  {
+    "history": [
+      "e2e4",
+      "e7e5",
+      "g1f3",
+      "b8c6",
+      "f1c4",
+      "g8f6"
+    ],
+    "options": {
+      "search_variant": "unknown"
+    },
+    "status": 400,
+    "http_ms": 72.80812499999956,
+    "result": {
+      "error": "A valid position, move history, engine, ratings (400–3000), and search variant, student depth (1–6), and budget (50–10000 ms) are required."
+    }
+  }
+]
