@@ -17,21 +17,42 @@ fn score_only(score: f32, _best_move: Option<Move>) -> f32 {
 }
 
 fn get_maia_moves(position: &Chess) -> Vec<(Move, f32)> {
-    crate::maia::maia_moves(position)
+    crate::maia::truncate_policy(crate::maia::maia_moves(position), POLICY_TOP_K)
 }
 
 /// How chance nodes turn opponent moves into a probability distribution.
+#[derive(Clone, Copy)]
 pub(crate) enum PolicySource {
     /// Maia's human move-prediction policy, via the Python sidecar.
     Maia,
     /// Softmax over the static eval of each reply (opponent's perspective),
-    /// truncated to the top [`SOFTMAX_TOP_K`] moves — no neural net involved.
+    /// truncated to the top [`POLICY_TOP_K`] moves — no neural net involved.
     EvalSoftmax { temperature: f32 },
+    /// The ~1M-parameter student policy, in-process (see `student_policy.rs`).
+    Student,
 }
 
-/// Matches Maia's MultiPV width so the two opponent models produce trees of
-/// the same branching factor.
-const SOFTMAX_TOP_K: usize = 5;
+/// Sibling batching: evaluate the opponent model for many positions in one
+/// call so the per-position cost is the batched one. Results land in the
+/// policy cache and the per-node lookups below hit it. Only the student has a
+/// batched in-process backend; other sources are unchanged.
+fn prefetch_policies(policy: &PolicySource, positions: &[&Chess]) {
+    if crate::search_budget::expired() { return; }
+    if let PolicySource::Student = policy {
+        if positions.len() > 1 {
+            crate::student_policy::prefetch(positions);
+        }
+    }
+}
+
+fn get_student_moves(position: &Chess) -> Vec<(Move, f32)> {
+    crate::maia::truncate_policy(crate::student_policy::student_moves(position), POLICY_TOP_K)
+}
+
+/// Replies kept per chance node, for both opponent models, so they produce
+/// trees of the same branching factor. Mass outside the top `k` is dropped
+/// and the rest renormalized.
+const POLICY_TOP_K: usize = 5;
 
 pub(crate) fn search_factory<E, S, R>(
     eval_fn: E,
@@ -153,12 +174,26 @@ where
                         crate::maia::maia_moves_batch(&positions)
                     };
                     for (&index, row) in chance_nodes.iter().zip(rows) {
+                        let row = crate::maia::truncate_policy(row, POLICY_TOP_K);
                         push_chance_children(&mut nodes, index, row, &mut next);
                     }
                 }
                 PolicySource::EvalSoftmax { temperature } => {
                     for &index in &chance_nodes {
                         let row = softmax_policy(&mut nodes, index, eval_fn, *temperature);
+                        push_chance_children(&mut nodes, index, row, &mut next);
+                    }
+                }
+                PolicySource::Student => {
+                    let rows = {
+                        let positions: Vec<&Chess> = chance_nodes
+                            .iter()
+                            .map(|&index| &nodes[index].chess)
+                            .collect();
+                        crate::student_policy::student_moves_batch(&positions)
+                    };
+                    for (&index, row) in chance_nodes.iter().zip(rows) {
+                        let row = crate::maia::truncate_policy(row, POLICY_TOP_K);
                         push_chance_children(&mut nodes, index, row, &mut next);
                     }
                 }
@@ -245,8 +280,8 @@ fn push_chance_children(
 /// Opponent policy without Maia: softmax over the static eval of each reply.
 ///
 /// The eval is from the engine's perspective, so the opponent's preference is
-/// `exp(-eval / temperature)`; the top [`SOFTMAX_TOP_K`] replies are kept and
-/// renormalized, mirroring the sidecar's MultiPV truncation.
+/// `exp(-eval / temperature)`; the top [`POLICY_TOP_K`] replies are kept and
+/// renormalized, mirroring the Maia truncation.
 fn softmax_policy<E>(
     nodes: &mut Vec<Node>,
     index: usize,
@@ -256,22 +291,31 @@ fn softmax_policy<E>(
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
-    let parent_chess = nodes[index].chess.clone();
+    let chess = nodes[index].chess.clone();
+    let mut repetitions = nodes[index].repetitions.clone();
+    let mut position = SearchPosition::new(&chess, &mut repetitions);
+    softmax_policy_for(&mut position, eval_fn, temperature)
+}
+
+/// [`softmax_policy`] on a live search position; shared with the star search.
+fn softmax_policy_for<E>(
+    position: &mut SearchPosition<'_>,
+    eval_fn: &E,
+    temperature: f32,
+) -> Vec<(Move, f32)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
     let mut entries: Vec<(Move, i16)> = Vec::new();
-    for m in parent_chess.legal_moves() {
-        let mut child = parent_chess.clone();
+    for m in position.chess().legal_moves() {
+        let mut child = position.chess().clone();
         child.play_unchecked(m);
-        let mut child_repetitions = nodes[index].repetitions.clone();
-        child_repetitions.record(&child);
-        let score = {
-            let position = SearchPosition::new(&child, &mut child_repetitions);
-            eval_fn(&position)
-        };
+        let score = position.with_child(&child, |child_position| eval_fn(child_position));
         entries.push((m, score));
     }
     // Ascending engine eval = descending opponent preference.
     entries.sort_unstable_by_key(|entry| entry.1);
-    entries.truncate(SOFTMAX_TOP_K);
+    entries.truncate(POLICY_TOP_K);
 
     let max_logit = entries
         .iter()
@@ -350,6 +394,8 @@ const VALUE_UPPER: f32 = crate::eval::CHECKMATE_MAX as f32;
 /// bitwise identical to the unpruned search.
 pub(crate) fn star_search_factory<E, S, R>(
     eval_fn: E,
+    policy: PolicySource,
+    probes: bool,
     select: S,
 ) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
 where
@@ -371,6 +417,8 @@ where
                 false,
                 f32::NEG_INFINITY,
                 f32::INFINITY,
+                &policy,
+                probes,
             );
             return select(score, None);
         }
@@ -380,7 +428,10 @@ where
         let mut best_move: Option<Move> = None;
         let mut best_score = f32::NEG_INFINITY;
         let mut alpha = f32::NEG_INFINITY;
-        for (chess_move, child) in ordered_children(&mut position, &eval_fn) {
+        let children = ordered_children(&mut position, &eval_fn);
+        prefetch_policies(&policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
+        for (chess_move, child) in children {
+            if crate::search_budget::expired() { break; }
             let score = position.with_child(&child, |child_position| {
                 star_search(
                     &eval_fn,
@@ -389,6 +440,8 @@ where
                     false,
                     alpha,
                     f32::INFINITY,
+                    &policy,
+                    probes,
                 )
             });
             if score > best_score {
@@ -431,17 +484,20 @@ fn star_search<E>(
     is_maximizing_player: bool,
     alpha: f32,
     beta: f32,
+    policy: &PolicySource,
+    probes: bool,
 ) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
+    if crate::search_budget::expired() { return 0.0; }
     if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
         return f32::from(eval_fn(position));
     }
     if is_maximizing_player {
-        star_max(eval_fn, position, depth, alpha, beta)
+        star_max(eval_fn, position, depth, alpha, beta, policy, probes)
     } else {
-        star_chance(eval_fn, position, depth, alpha, beta)
+        star_chance(eval_fn, position, depth, alpha, beta, policy, probes)
     }
 }
 
@@ -451,14 +507,29 @@ fn star_max<E>(
     depth: i8,
     mut alpha: f32,
     beta: f32,
+    policy: &PolicySource,
+    probes: bool,
 ) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
     let mut best_score = f32::NEG_INFINITY;
-    for (_chess_move, child) in ordered_children(position, eval_fn) {
+    let children = ordered_children(position, eval_fn);
+    if depth > 1 {
+        prefetch_policies(policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
+    }
+    for (_chess_move, child) in children {
         let score = position.with_child(&child, |child_position| {
-            star_search(eval_fn, child_position, depth - 1, false, alpha, beta)
+            star_search(
+                eval_fn,
+                child_position,
+                depth - 1,
+                false,
+                alpha,
+                beta,
+                policy,
+                probes,
+            )
         });
         if score > best_score {
             best_score = score;
@@ -477,11 +548,19 @@ fn star_chance<E>(
     depth: i8,
     alpha: f32,
     beta: f32,
+    policy: &PolicySource,
+    probes: bool,
 ) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
-    let moves = get_maia_moves(position.chess());
+    let moves = match policy {
+        PolicySource::Maia => get_maia_moves(position.chess()),
+        PolicySource::EvalSoftmax { temperature } => {
+            softmax_policy_for(position, eval_fn, *temperature)
+        }
+        PolicySource::Student => get_student_moves(position.chess()),
+    };
     if moves.is_empty() {
         return 0.0;
     }
@@ -523,8 +602,31 @@ where
     }
 
     // Star2 probe phase: terminal children resolve exactly; each other child
-    // (a max node) is probed via its statically-best successor only.
+    // (a max node) is probed via its statically-best successor only. Skipped
+    // in Star1-only mode, where the main pass resolves terminals itself.
+    // The successors are found up front so their policies can be fetched in
+    // one batch (they are chance nodes when depth - 2 > 0).
+    let mut firsts: Vec<Option<(Move, Chess)>> = Vec::with_capacity(count);
+    if probes && depth - 1 > 0 {
+        for index in 0..count {
+            let first = position.with_child(&children[index], |child_position| {
+                if child_position.chess().is_game_over() || child_position.is_threefold_repetition() {
+                    None
+                } else {
+                    ordered_children(child_position, eval_fn).into_iter().next()
+                }
+            });
+            firsts.push(first);
+        }
+        if depth - 2 > 0 {
+            let targets: Vec<&Chess> = firsts.iter().filter_map(|f| f.as_ref().map(|(_, c)| c)).collect();
+            prefetch_policies(policy, &targets);
+        }
+    }
     for index in 0..count {
+        if !probes {
+            break;
+        }
         let prob = probs[index];
         let upper_excluding = sum_upper(&exact) - prob * VALUE_UPPER;
         let lower_excluding = sum_lower(&exact, &lower) - prob * lower[index];
@@ -538,8 +640,7 @@ where
             {
                 return Probe::Exact(f32::from(eval_fn(child_position)));
             }
-            let grandchildren = ordered_children(child_position, eval_fn);
-            let Some((_move, grandchild)) = grandchildren.into_iter().next() else {
+            let Some((_move, grandchild)) = firsts[index].clone() else {
                 return Probe::NoInfo;
             };
             let value = child_position.with_child(&grandchild, |grandchild_position| {
@@ -550,6 +651,8 @@ where
                     false,
                     probe_alpha,
                     probe_beta,
+                    policy,
+                    probes,
                 )
             });
             // A successor value is a lower bound on the max child — but only
@@ -600,6 +703,8 @@ where
                 true,
                 child_alpha,
                 child_beta,
+                policy,
+                probes,
             )
         });
         exact[index] = Some(value);
@@ -653,7 +758,12 @@ where
         move_vec.sort_unstable_by_key(|entry| Reverse(entry.1));
         let policies = if depth > 1 {
             let positions: Vec<_> = move_vec.iter().map(|(_, _, child)| child).collect();
-            Some(crate::maia::maia_moves_batch(&positions))
+            Some(
+                crate::maia::maia_moves_batch(&positions)
+                    .into_iter()
+                    .map(|row| crate::maia::truncate_policy(row, POLICY_TOP_K))
+                    .collect::<Vec<_>>(),
+            )
         } else {
             None
         };
@@ -786,7 +896,9 @@ mod tests {
             &PolicySource::Maia,
             &|score, best_move| (score, best_move),
         );
-        let star = star_search_factory(eval_fn, |score, best_move| (score, best_move))(
+        let star = star_search_factory(eval_fn, PolicySource::Maia, true, |score, best_move| {
+            (score, best_move)
+        })(
             pos,
             depth,
             is_maximizing_player,

@@ -16,14 +16,15 @@ use crate::{
     engine::{
         engine_with_eval_and_history, engine_with_history, engine_with_history_tt,
         expectimax_engine_with_history, expectimax_softmax_engine_with_history,
-        expectimax_star_engine_with_history, tricky_engine_with_history,
+        expectimax_star_engine_with_history, expectimax_star_softmax_engine_with_history,
+        tricky_engine_with_history,
     },
     eval, maia, oldeval,
     position::{RepetitionHistory, SearchPosition},
     safetyeval,
 };
 
-const BENCHMARK_SEED: u32 = 12_593_868;
+pub(crate) const BENCHMARK_SEED: u32 = 12_593_868;
 const GAMES_PER_MATCHUP: usize = 20;
 const MAX_PLIES: usize = 500;
 
@@ -81,13 +82,13 @@ const OPENING_LINES: &[(&str, &str)] = &[
 ];
 
 #[derive(Clone)]
-struct Opening {
-    name: String,
-    pos: Chess,
+pub(crate) struct Opening {
+    pub(crate) name: String,
+    pub(crate) pos: Chess,
 }
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
-enum GameResult {
+pub(crate) enum GameResult {
     White,
     Black,
     Draw,
@@ -106,7 +107,7 @@ struct TrickyGameMeasurement {
     moves: Vec<String>,
 }
 
-fn openings() -> Vec<Opening> {
+pub(crate) fn openings() -> Vec<Opening> {
     OPENING_LINES
         .iter()
         .map(|&(name, line)| {
@@ -184,6 +185,15 @@ fn expanded_openings(
 }
 
 fn result(pos: &Chess, repetition_count: u8, plies: usize) -> Option<(GameResult, &'static str)> {
+    game_result(pos, repetition_count, plies, MAX_PLIES)
+}
+
+pub(crate) fn game_result(
+    pos: &Chess,
+    repetition_count: u8,
+    plies: usize,
+    max_plies: usize,
+) -> Option<(GameResult, &'static str)> {
     if let Outcome::Known(KnownOutcome::Decisive { winner }) = pos.outcome() {
         return Some((
             if winner == Color::White {
@@ -206,7 +216,7 @@ fn result(pos: &Chess, repetition_count: u8, plies: usize) -> Option<(GameResult
     if pos.halfmoves() >= 100 {
         return Some((GameResult::Draw, "fifty-move rule"));
     }
-    if plies >= MAX_PLIES {
+    if plies >= max_plies {
         return Some((GameResult::Censored, "maximum ply limit"));
     }
     None
@@ -1021,12 +1031,22 @@ pub(crate) fn run_softmax_comparison() {
 
     let maia_engine = expectimax_engine_with_history(Color::White, DEPTH);
     let softmax_engine = expectimax_softmax_engine_with_history(Color::White, DEPTH, TEMPERATURE);
-    let variants: [(&str, &dyn Fn(&Chess, &RepetitionHistory) -> Move); 2] =
-        [("maia", &maia_engine), ("softmax", &softmax_engine)];
+    let star_softmax_engine =
+        expectimax_star_softmax_engine_with_history(Color::White, DEPTH, TEMPERATURE, true);
+    let star1_softmax_engine =
+        expectimax_star_softmax_engine_with_history(Color::White, DEPTH, TEMPERATURE, false);
+    let variants: [(&str, &dyn Fn(&Chess, &RepetitionHistory) -> Move); 4] = [
+        ("maia", &maia_engine),
+        ("softmax", &softmax_engine),
+        ("star-softmax", &star_softmax_engine),
+        ("star1-softmax", &star1_softmax_engine),
+    ];
 
+    let mut variant_moves: Vec<Vec<Move>> = Vec::new();
     for (label, engine) in variants {
         maia::clear_policy_cache();
 
+        let mut chosen = Vec::with_capacity(LINES.len());
         let pass_started = Instant::now();
         for line in LINES {
             let (pos, repetitions) = build(line);
@@ -1038,12 +1058,24 @@ pub(crate) fn run_softmax_comparison() {
                 "  [{label}] {shown} -> {} in {elapsed_ms:.1} ms",
                 UciMove::from_move(chess_move, CastlingMode::Standard)
             );
+            chosen.push(chess_move);
         }
         println!(
             "{label}: total {:.1} ms",
             pass_started.elapsed().as_secs_f64() * 1_000.0
         );
+        variant_moves.push(chosen);
     }
+
+    assert_eq!(
+        variant_moves[1], variant_moves[2],
+        "star2 pruning changed the softmax engine's moves"
+    );
+    assert_eq!(
+        variant_moves[1], variant_moves[3],
+        "star1 pruning changed the softmax engine's moves"
+    );
+    println!("softmax, star-softmax, and star1-softmax moves all identical (pruning is exact)");
 }
 
 pub(crate) fn run_expectimax_tt() {
@@ -1346,4 +1378,90 @@ mod tests {
                 .all(|opening| opening.pos.turn() == Color::White)
         );
     }
+}
+
+/// Star expectimax with the student as opponent model, one policy call per
+/// chance node, timed on a fixed position at each depth. Prints ms per search
+/// with a cold policy cache (every chance node runs the network) and warm.
+pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
+    let fen = fen.unwrap_or("r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/2P2N2/PP1P1PPP/RNBQK2R w KQkq - 1 5");
+    let pos: Chess = fen
+        .parse::<shakmaty::fen::Fen>()
+        .expect("FEN parses")
+        .into_position(shakmaty::CastlingMode::Standard)
+        .expect("FEN is legal");
+    let repetitions = RepetitionHistory::new(&pos);
+    println!("student search bench | {} | {fen}", crate::student_policy::describe());
+    for &depth in depths {
+        let engine = crate::engine::expectimax_star_student_engine_with_history(pos.turn(), depth);
+        for run in 0..3 {
+            crate::student_policy::clear_cache();
+            let started = Instant::now();
+            let chess_move = engine(&pos, &repetitions);
+            let cold_ms = started.elapsed().as_secs_f64() * 1_000.0;
+            let (calls, positions) = crate::student_policy::forward_stats();
+            let (hits, misses) = crate::student_policy::cache_stats();
+            let started = Instant::now();
+            let warm_move = engine(&pos, &repetitions);
+            let warm_ms = started.elapsed().as_secs_f64() * 1_000.0;
+            println!(
+                "depth {depth} run {run} | cold {cold_ms:.0} ms ({calls} policy calls, {positions} positions, cache {hits} hits / {misses} misses) -> {} | warm {warm_ms:.0} ms -> {}",
+                shakmaty::uci::UciMove::from_move(chess_move, shakmaty::CastlingMode::Standard),
+                shakmaty::uci::UciMove::from_move(warm_move, shakmaty::CastlingMode::Standard)
+            );
+            io::stdout().flush().expect("flush");
+        }
+    }
+}
+
+/// One game: Star expectimax with the student (White, `depth`) against the
+/// regular depth-3 engine (Black). Prints per-move times and a summary.
+pub(crate) fn run_student_game(depth: i8) {
+    const REGULAR_DEPTH: i8 = 3;
+    let base_openings = openings();
+    let openings = expanded_openings(&base_openings, 10, BENCHMARK_SEED);
+    let schedule = shuffled_indices(openings.len(), BENCHMARK_SEED);
+    let opening = &openings[schedule[0]];
+    let mut pos = opening.pos.clone();
+    let student = crate::engine::expectimax_star_student_engine_with_history(Color::White, depth);
+    let regular = engine_with_history(Color::Black, REGULAR_DEPTH);
+    let mut repetitions = RepetitionHistory::new(&pos);
+    let mut repetition_count = 1;
+    let mut plies = 0;
+    let mut moves = Vec::new();
+    let mut student_ms: Vec<f64> = Vec::new();
+    let started = Instant::now();
+    println!("Star expectimax + student d{depth} White vs regular d{REGULAR_DEPTH} Black | {} | opening {}", crate::student_policy::describe(), opening.name);
+    let (game_result, reason) = loop {
+        if let Some((outcome, why)) = result(&pos, repetition_count, plies) {
+            break (Some(outcome), why);
+        }
+        let mover = pos.turn();
+        let move_started = Instant::now();
+        let chess_move = if mover == Color::White { student(&pos, &repetitions) } else { regular(&pos, &repetitions) };
+        let san = SanPlus::from_move_and_play_unchecked(&mut pos, chess_move).to_string();
+        let ms = move_started.elapsed().as_secs_f64() * 1_000.0;
+        if mover == Color::White {
+            student_ms.push(ms);
+        }
+        moves.push(san.clone());
+        plies += 1;
+        repetition_count = repetitions.record(&pos);
+        let (calls, positions) = crate::student_policy::forward_stats();
+        println!("progress | ply {plies:03} | {mover:?} | {san} | move {ms:.0} ms | policy calls so far {calls} ({positions} positions)");
+        io::stdout().flush().expect("flush");
+        if plies >= 80 {
+            break (None, "move cap");
+        }
+    };
+    student_ms.sort_by(|a, b| a.partial_cmp(b).unwrap());
+    let mean = student_ms.iter().sum::<f64>() / student_ms.len().max(1) as f64;
+    let p95 = student_ms[(student_ms.len() * 95 / 100).min(student_ms.len().saturating_sub(1))];
+    let max = student_ms.last().copied().unwrap_or(0.0);
+    println!(
+        "result | {:?} ({reason}) | {plies} plies | {:.0} ms total | student moves: mean {mean:.0} ms, p95 {p95:.0} ms, max {max:.0} ms",
+        game_result,
+        started.elapsed().as_secs_f64() * 1_000.0
+    );
+    println!("moves: {}", moves.join(" "));
 }

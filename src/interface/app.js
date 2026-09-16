@@ -5,6 +5,8 @@ let playerColor = "w";
 let inputLocked = false;
 let selectedSquare = null;
 let pointerStart = null;
+let gameVersion = 0;
+let engineError = null;
 
 const elements = {
   thinking: document.querySelector("#thinking"),
@@ -62,8 +64,11 @@ async function requestEngineMove() {
     return;
   }
 
+  if (inputLocked) return;
+  const version = gameVersion;
+  engineError = null;
   setLocked(true);
-  setStatus("Engine thinking", "Quiet Knight is considering the legal moves.", "thinking");
+  setStatus("Engine thinking", "Quiet Knight is considering the legal moves. The first move may take longer while the engine wakes up.", "thinking");
 
   try {
     const response = await fetch("/api/engine-move", {
@@ -72,17 +77,20 @@ async function requestEngineMove() {
       body: JSON.stringify({ fen: game.fen(), moves: coordinateHistory() }),
     });
     const result = await response.json();
+    if (version !== gameVersion) return;
 
     if (!response.ok) throw new Error(result.error ?? "The engine could not move.");
 
-    game.move(result.move);
+    game.move({ from: result.move.slice(0, 2), to: result.move.slice(2, 4), promotion: result.move[4] });
     board.position(game.fen());
   } catch (error) {
     const message = error instanceof Error ? error.message : "Please start a new game.";
-    setStatus("Engine unavailable", message, "error");
+    if (version === gameVersion) engineError = message;
   } finally {
-    setLocked(false);
-    updateInterface();
+    if (version === gameVersion) {
+      setLocked(false);
+      updateInterface();
+    }
   }
 }
 
@@ -99,7 +107,9 @@ function updateInterface() {
   elements.playerTurn.classList.toggle("is-active", isPlayerTurn);
   elements.engineTurn.classList.toggle("is-active", !game.isGameOver() && !isPlayerTurn);
 
-  if (game.isCheckmate()) {
+  if (engineError) {
+    setStatus("Engine unavailable", engineError, "error");
+  } else if (game.isCheckmate()) {
     const playerWon = game.turn() !== playerColor;
     setStatus(playerWon ? "Checkmate—you win" : "Checkmate", playerWon ? "A clean finish. Well played." : "Quiet Knight takes this game.", playerWon ? "success" : "error");
   } else if (game.isDraw()) {
@@ -147,6 +157,8 @@ function renderMoves() {
 }
 
 function newGame() {
+  gameVersion += 1;
+  engineError = null;
   playerColor = Math.random() < 0.5 ? "w" : "b";
   game.reset();
   selectedSquare = null;

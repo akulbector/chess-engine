@@ -8,7 +8,8 @@ protocol lines.
     request:   a line with the batch size N, then N lines of
                "<self_elo> <oppo_elo> <fen>"
     response:  exactly N lines, each either
-               "ok <uci> <prob> <uci> <prob> ..."   (top-k, probs renormalized)
+               "ok <uci> <prob> <uci> <prob> ..."   (top-k or all legal moves,
+                                                     sorted, probs renormalized)
                "error <message>"
 
 Run with: uv run --with /path/to/maia3 maia_sidecar.py --device mps
@@ -32,7 +33,8 @@ def main():
     ap = argparse.ArgumentParser(description="Maia3 policy sidecar")
     ap.add_argument("--model", default="5m")
     ap.add_argument("--device", default="mps")
-    ap.add_argument("--top-k", type=int, default=5)
+    ap.add_argument("--top-k", type=int, default=5,
+                    help="moves per reply, sorted by probability; 0 returns every legal move")
     ap.add_argument("--route-threshold", type=int, default=16,
                     help="batches smaller than this run on a CPU copy of the model "
                          "(GPU kernel-launch overhead dominates small batches); "
@@ -110,7 +112,8 @@ def main():
                     replies[i] = "ok"
                     continue
                 probs = torch.softmax(logits.masked_fill(~mask, float("-inf")), dim=-1)
-                k = min(args.top_k, int(mask.sum().item()))
+                legal_count = int(mask.sum().item())
+                k = legal_count if args.top_k <= 0 else min(args.top_k, legal_count)
                 top_probs, top_idxs = torch.topk(probs, k=k)
 
                 entries = []

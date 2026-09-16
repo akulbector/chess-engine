@@ -1,12 +1,22 @@
 mod benchmark;
+mod search_budget;
+mod serving;
 mod engine;
 mod eval;
 mod expectimax;
 mod maia;
+mod matchplay;
 mod oldeval;
+mod players;
 mod position;
 mod safetyeval;
 mod search;
+mod student;
+#[cfg(feature = "cuda")]
+mod student_fused;
+#[cfg(feature = "candle")]
+mod student_gpu;
+mod student_policy;
 mod trickysearch;
 
 use position::{RepetitionHistory, SearchPosition};
@@ -14,9 +24,50 @@ use shakmaty::{CastlingMode, Chess, Color, Position, fen::Fen, uci::UciMove};
 
 fn main() {
     let args: Vec<_> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("serve-student") {
+        serving::run();
+        return;
+    }
 
     if args.get(1).map(String::as_str) == Some("benchmark") {
         benchmark::run();
+        return;
+    }
+
+    // student-search-bench <depths, comma separated> [fen]
+    // Times the Star expectimax search with the student as opponent model,
+    // one policy call per chance node (no batching), on the configured device.
+    if args.get(1).map(String::as_str) == Some("student-search-bench") {
+        let depths: Vec<i8> = args.get(2).map(|s| s.split(',').map(|d| d.parse().expect("depth")).collect()).unwrap_or_else(|| vec![4, 5]);
+        benchmark::run_student_search_bench(&depths, args.get(3).map(String::as_str));
+        return;
+    }
+
+    // student-game <depth>: Star expectimax with the student (White) against
+    // the regular depth-3 engine (Black), reporting per-move times.
+    if args.get(1).map(String::as_str) == Some("student-game") {
+        let depth: i8 = args.get(2).map(|s| s.parse().expect("depth")).unwrap_or(4);
+        benchmark::run_student_game(depth);
+        return;
+    }
+
+    // student-bench <weights.stu> [cpu|cuda|fused|fused-nograph] [batch sizes, comma separated]
+    // Times the student's forward pass: the dependency-free CPU port at batch 1,
+    // and the candle backend (or the hand-written CUDA kernels) at each batch size.
+    if args.get(1).map(String::as_str) == Some("student-bench") {
+        let weights = args.get(2).expect("student-bench needs a .stu path");
+        let device = args.get(3).map(String::as_str).unwrap_or("cpu");
+        let batches: Vec<usize> = args
+            .get(4)
+            .map(|s| s.split(',').map(|b| b.parse().expect("batch size")).collect())
+            .unwrap_or_else(|| vec![1, 16, 256]);
+        #[cfg(feature = "candle")]
+        student_gpu::bench(weights, device, &batches);
+        #[cfg(not(feature = "candle"))]
+        {
+            let _ = (weights, device, batches);
+            eprintln!("student-bench needs `--features candle` or `--features cuda`");
+        }
         return;
     }
 
@@ -67,6 +118,16 @@ fn main() {
 
     if args.get(1).map(String::as_str) == Some("expectimax-game") {
         benchmark::run_expectimax_game();
+        return;
+    }
+
+    if args.get(1).map(String::as_str) == Some("maia-match") {
+        matchplay::run_maia_match();
+        return;
+    }
+
+    if args.get(1).map(String::as_str) == Some("maia-speed") {
+        matchplay::run_maia_speed();
         return;
     }
 

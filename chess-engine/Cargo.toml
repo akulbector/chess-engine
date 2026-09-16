@@ -4,4 +4,16 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 shakmaty = "0.30.1"
+# Tensor backend for the student's GPU path (`--features candle` for CPU, `--features cuda` for NVIDIA).
+candle-core = { version = "0.9", optional = true }
+candle-nn = { version = "0.9", optional = true }
+# Hand-written CUDA kernels for the student (feature `cuda`); same cudarc candle uses.
+cudarc = { version = "0.19", optional = true, default-features = false, features = ["std", "driver", "nvrtc", "cuda-version-from-build-system"] }
+
+[features]
+default = []
+candle = ["dep:candle-core", "dep:candle-nn"]
+cuda = ["candle", "candle-core/cuda", "candle-nn/cuda", "dep:cudarc"]

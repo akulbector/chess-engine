@@ -10,7 +10,8 @@
     "cli": "bun index.ts",
     "benchmark": "bun src/benchmark.ts",
     "typecheck": "bunx tsc --noEmit",
-    "test": "bun test"
+    "test": "bun test",
+    "build:web": "node scripts/build-web.mjs"
   },
   "devDependencies": {
     "@types/bun": "latest"

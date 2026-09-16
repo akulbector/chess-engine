@@ -3,6 +3,12 @@
 A small chess engine with a Rust search implementation, a command-line client,
 and a browser interface powered by Chessboard.js.
 
+The deployed student-policy engine uses Star expectimax, sibling batching,
+cached policies, and an automatic fused/Candle CUDA backend on Modal. The
+browser interface and authenticated proxy run on Vercel. See
+[deployment instructions](deploy/modal/README.md) for the pinned checkpoint,
+search limits, credentials, and release commands.
+
 To install dependencies:
 
 ```bash

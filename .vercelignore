@@ -1,0 +1,15 @@
+chess-engine/
+experiments/
+benchmark_artifacts/
+deploy/
+.git/
+.agents/
+.codex/
+.venv/
+node_modules/
+dist/
+PLAN.md
+*.log
+.env*
+
+api/*.test.ts

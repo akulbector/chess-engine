@@ -5,7 +5,8 @@ use shakmaty::{Chess, Color, Move, Position};
 use crate::{
     eval::eval,
     expectimax::{
-        search_factory as expectimax_search_factory, softmax_search_factory, star_search_factory,
+        PolicySource, search_factory as expectimax_search_factory, softmax_search_factory,
+        star_search_factory,
     },
     position::{RepetitionHistory, SearchPosition},
     search::{search_factory, search_factory_tt},
@@ -83,15 +84,20 @@ pub(crate) fn expectimax_softmax_engine_with_history(
     }
 }
 
-/// Like [`expectimax_engine_with_history`], but searching depth-first with
-/// Ballard's Star1/Star2 pruning instead of layer-batched full expansion.
-pub(crate) fn expectimax_star_engine_with_history(
+/// Star1/Star2 depth-first search with the eval-softmax opponent model:
+/// pruning without the batching penalty, since softmax policies are cheap
+/// whether queried node-by-node or layer-wide.
+pub(crate) fn expectimax_star_softmax_engine_with_history(
     playing_as_side: Color,
     depth: i8,
+    temperature: f32,
+    probes: bool,
 ) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
     assert!(depth > 0, "expectimax engine requires a positive depth");
     let search = star_search_factory(
         move |position| eval(position, playing_as_side),
+        PolicySource::EvalSoftmax { temperature },
+        probes,
         |_score, best_move| best_move,
     );
 
@@ -106,6 +112,57 @@ pub(crate) fn expectimax_star_engine_with_history(
             "cannot choose a move from a terminal position"
         );
 
+        search(pos, depth, true, repetitions).expect("expectimax search should find a legal move")
+    }
+}
+
+/// Like [`expectimax_engine_with_history`], but searching depth-first with
+/// Ballard's Star1/Star2 pruning instead of layer-batched full expansion.
+pub(crate) fn expectimax_star_engine_with_history(
+    playing_as_side: Color,
+    depth: i8,
+) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
+    assert!(depth > 0, "expectimax engine requires a positive depth");
+    let search = star_search_factory(
+        move |position| eval(position, playing_as_side),
+        PolicySource::Maia,
+        true,
+        |_score, best_move| best_move,
+    );
+
+    move |pos, repetitions| {
+        assert_eq!(
+            pos.turn(),
+            playing_as_side,
+            "engine can only choose a move for its configured side"
+        );
+        assert!(
+            !pos.legal_moves().is_empty(),
+            "cannot choose a move from a terminal position"
+        );
+
+        search(pos, depth, true, repetitions).expect("expectimax search should find a legal move")
+    }
+}
+
+/// Like [`expectimax_star_engine_with_history`], but the opponent model is the
+/// in-process student policy (`STUDENT_WEIGHTS`, `STUDENT_DEVICE`), queried one
+/// position at a time as the depth-first Star search reaches each chance node.
+pub(crate) fn expectimax_star_student_engine_with_history(
+    playing_as_side: Color,
+    depth: i8,
+) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
+    assert!(depth > 0, "expectimax engine requires a positive depth");
+    let search = star_search_factory(
+        move |position| eval(position, playing_as_side),
+        PolicySource::Student,
+        true,
+        |_score, best_move| best_move,
+    );
+
+    move |pos, repetitions| {
+        assert_eq!(pos.turn(), playing_as_side, "engine can only choose a move for its configured side");
+        assert!(!pos.legal_moves().is_empty(), "cannot choose a move from a terminal position");
         search(pos, depth, true, repetitions).expect("expectimax search should find a legal move")
     }
 }

@@ -7,12 +7,17 @@
 //!
 //! Environment overrides:
 //! - `MAIA3_PKG`: path to the cloned maia3 repo (passed to `uv run --with`)
+//! - `MAIA_SIDECAR_PYTHON`: run the sidecar with this interpreter (which must
+//!   already have maia3 installed) instead of through `uv run`
 //! - `MAIA_MODEL`: which Maia3 checkpoint to serve: `5m`, `23m`, or `79m` (default `5m`)
 //! - `MAIA_DEVICE`: torch device for inference (default `mps`)
 //! - `MAIA_ROUTE_THRESHOLD`: batches smaller than this run on a CPU copy of
 //!   the model, where kernel-launch overhead beats the GPU (sidecar default
 //!   16; `0` disables routing)
 //! - `MAIA_ELO`: Elo used for both self and opponent (default 1500)
+//! - `MAIA_TOP_K`: moves per reply returned by the sidecar (default `0`,
+//!   every legal move, sorted by probability; the search truncates to its own
+//!   branching width with [`truncate_policy`], the sampler uses the full row)
 
 use std::collections::HashMap;
 use std::env;
@@ -41,17 +46,27 @@ impl MaiaClient {
         let pkg = env::var("MAIA3_PKG").unwrap_or_else(|_| DEFAULT_MAIA3_PKG.to_string());
         let model = env::var("MAIA_MODEL").unwrap_or_else(|_| "5m".to_string());
         let device = env::var("MAIA_DEVICE").unwrap_or_else(|_| "mps".to_string());
+        let top_k = env::var("MAIA_TOP_K").unwrap_or_else(|_| "0".to_string());
 
-        let mut command = Command::new("uv");
+        let mut command = match env::var("MAIA_SIDECAR_PYTHON") {
+            Ok(python) => {
+                let mut command = Command::new(python);
+                command.arg(SIDECAR_PATH);
+                command
+            }
+            Err(_) => {
+                let mut command = Command::new("uv");
+                command.args(["run", "--with", &pkg, SIDECAR_PATH]);
+                command
+            }
+        };
         command.args([
-            "run",
-            "--with",
-            &pkg,
-            SIDECAR_PATH,
             "--model",
             &model,
             "--device",
             &device,
+            "--top-k",
+            &top_k,
         ]);
         if let Ok(threshold) = env::var("MAIA_ROUTE_THRESHOLD") {
             command.args(["--route-threshold", &threshold]);
@@ -129,7 +144,8 @@ fn elo() -> u16 {
         .unwrap_or(1500)
 }
 
-/// Top-k human move probabilities for the side to move, from Maia3.
+/// Human move probabilities for the side to move, from Maia3, sorted by
+/// descending probability (all legal moves unless `MAIA_TOP_K` narrows it).
 ///
 /// Panics if the sidecar cannot be reached or replies with a move that is not
 /// legal in `position` — better to fail loudly here than to corrupt a search
@@ -139,6 +155,22 @@ pub(crate) fn maia_moves(position: &Chess) -> Vec<(Move, f32)> {
         .into_iter()
         .next()
         .expect("single-position Maia batch returned no row")
+}
+
+/// Keeps the `k` most probable moves of a sorted policy row and renormalizes
+/// their probabilities to sum to one. Rows shorter than `k` are unchanged.
+pub(crate) fn truncate_policy(mut row: Vec<(Move, f32)>, k: usize) -> Vec<(Move, f32)> {
+    if row.len() <= k {
+        return row;
+    }
+    row.truncate(k);
+    let total: f32 = row.iter().map(|(_m, prob)| prob).sum();
+    if total > 0.0 {
+        for entry in &mut row {
+            entry.1 /= total;
+        }
+    }
+    row
 }
 
 /// Cap on positions per protocol round-trip. Throughput is flat past ~64 on
