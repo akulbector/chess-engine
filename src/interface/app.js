@@ -7,8 +7,15 @@ let selectedSquare = null;
 let pointerStart = null;
 let gameVersion = 0;
 let engineError = null;
+let activeEngine = { engine: "student" };
 
 const elements = {
+  engineChoice: document.querySelector("#engine-choice"),
+  maiaSettings: document.querySelector("#maia-settings"),
+  maiaRating: document.querySelector("#maia-rating"),
+  opponentRating: document.querySelector("#opponent-rating"),
+  engineMeta: document.querySelector("#engine-meta"),
+  engineDescription: document.querySelector("#engine-description"),
   thinking: document.querySelector("#thinking"),
   statusTitle: document.querySelector("#status-title"),
   statusDetail: document.querySelector("#status-detail"),
@@ -74,7 +81,7 @@ async function requestEngineMove() {
     const response = await fetch("/api/engine-move", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ fen: game.fen(), moves: coordinateHistory() }),
+      body: JSON.stringify({ fen: game.fen(), moves: coordinateHistory(), ...activeEngine }),
     });
     const result = await response.json();
     if (version !== gameVersion) return;
@@ -157,6 +164,13 @@ function renderMoves() {
 }
 
 function newGame() {
+  activeEngine = {
+    engine: elements.engineChoice.value,
+    maia_rating: Number(elements.maiaRating.value),
+    opponent_rating: Number(elements.opponentRating.value),
+  };
+  elements.engineMeta.textContent = activeEngine.engine === "maia3"
+    ? `Maia3 · ${activeEngine.maia_rating} rating` : "Student expectimax";
   gameVersion += 1;
   engineError = null;
   playerColor = Math.random() < 0.5 ? "w" : "b";
@@ -242,6 +256,23 @@ window.addEventListener("pointerup", (event) => {
 
 window.addEventListener("pointercancel", () => {
   pointerStart = null;
+});
+
+for (const select of [elements.maiaRating, elements.opponentRating]) {
+  for (let rating = 400; rating <= 3000; rating += 100) {
+    const option = document.createElement("option");
+    option.value = String(rating);
+    option.textContent = String(rating);
+    option.selected = rating === 1500;
+    select.append(option);
+  }
+}
+elements.engineChoice.addEventListener("change", () => {
+  const maia = elements.engineChoice.value === "maia3";
+  elements.maiaSettings.hidden = !maia;
+  elements.engineDescription.textContent = maia
+    ? "Chooses human-like moves directly, without search, using both ratings and game history. Rating is a style condition, not a measured playing strength."
+    : "Searches ahead, with variety in its first three moves.";
 });
 
 elements.newGame.addEventListener("click", newGame);

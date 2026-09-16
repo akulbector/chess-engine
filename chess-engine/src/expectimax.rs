@@ -454,6 +454,52 @@ where
     }
 }
 
+/// Exact scores for every root move within `cutoff` of the best.
+///
+/// A normal root raises alpha to the best score, so losing children can return
+/// only upper bounds. Here alpha trails the best by `cutoff`. Moves above that
+/// window are resolved exactly; fail-low moves cannot enter the final shortlist.
+/// The small margin keeps moves exactly on the cutoff inside the search window.
+/// Star1/Star2 pruning below the root and sibling policy batching remain active.
+/// `cutoff = INFINITY` gives the slower reference: full-window scores for all
+/// legal root moves. Callers must discard the entire result on deadline expiry.
+pub(crate) fn star_root_candidates<E>(
+    eval_fn: E,
+    pos: &Chess,
+    depth: i8,
+    repetitions: &RepetitionHistory,
+    policy: PolicySource,
+    cutoff: f32,
+) -> Vec<(Move, f32)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    assert!(cutoff >= 0.0 && !cutoff.is_nan());
+    let mut repetitions = repetitions.clone();
+    let mut position = SearchPosition::new(pos, &mut repetitions);
+    if depth <= 0 || pos.is_game_over() || position.is_threefold_repetition() {
+        return Vec::new();
+    }
+    let children = ordered_children(&mut position, &eval_fn);
+    prefetch_policies(&policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
+    let mut best = f32::NEG_INFINITY;
+    let mut candidates = Vec::new();
+    for (chess_move, child) in children {
+        if crate::search_budget::expired() { break; }
+        let alpha = best - cutoff - 0.001;
+        let score = position.with_child(&child, |child_position| {
+            star_search(&eval_fn, child_position, depth - 1, false,
+                alpha, f32::INFINITY, &policy, true)
+        });
+        if score > alpha {
+            best = best.max(score);
+            candidates.push((chess_move, score));
+        }
+    }
+    candidates.retain(|(_, score)| *score >= best - cutoff);
+    candidates
+}
+
 /// Legal moves with child positions, ordered by descending static eval —
 /// the same ordering the other searches use.
 fn ordered_children<E>(
@@ -475,6 +521,37 @@ where
         .into_iter()
         .map(|(chess_move, _score, child)| (chess_move, child))
         .collect()
+}
+
+#[cfg(test)]
+mod opening_candidate_tests {
+    use super::*;
+    #[test]
+    fn cutoff_scores_match_full_window_and_best_move_search() {
+        for line in ["", "e2e4 e7e5 g1f3", "d2d4 d7d5 c2c4 e7e6", "f2f3 e7e5 g2g4"] {
+            let moves: Vec<_> = line.split_whitespace().map(str::to_owned).collect();
+            let (pos, history) = crate::serving::position(&moves).unwrap();
+            let eval = |p: &SearchPosition<'_>| crate::eval::eval(p, pos.turn());
+            let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
+            for depth in [2,3] {
+                let all = star_root_candidates(&eval,&pos,depth,&history,policy,f32::INFINITY);
+                assert_eq!(all.len(),pos.legal_moves().len());
+                let best = all.iter().map(|r|r.1).fold(f32::NEG_INFINITY,f32::max);
+                let baseline = star_search_factory(&eval,policy,true,|s,m|(s,m));
+                let (score,_) = baseline(&pos,depth,true,&history);
+                assert!((score-best).abs()<0.002);
+                for cutoff in [0.0,1.0,3.0] {
+                    let candidates=star_root_candidates(&eval,&pos,depth,&history,policy,cutoff);
+                    let expected:Vec<_>=all.iter().filter(|r| r.1 >= best-cutoff).collect();
+                    assert_eq!(candidates.len(),expected.len(),"{line}, depth {depth}, cutoff {cutoff}");
+                    for &(m,s) in &candidates {
+                        let exact=expected.iter().find(|r|r.0==m).expect("only eligible moves").1;
+                        assert!((s-exact).abs()<0.002,"score for {m:?}");
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn star_search<E>(

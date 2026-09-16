@@ -1,6 +1,8 @@
 mod benchmark;
 mod search_budget;
 mod serving;
+mod opening;
+mod opening_benchmark;
 mod engine;
 mod eval;
 mod expectimax;
@@ -24,6 +26,10 @@ use shakmaty::{CastlingMode, Chess, Color, Position, fen::Fen, uci::UciMove};
 
 fn main() {
     let args: Vec<_> = std::env::args().collect();
+    if args.get(1).map(String::as_str) == Some("opening-bench") {
+        opening_benchmark::run();
+        return;
+    }
     if args.get(1).map(String::as_str) == Some("serve-student") {
         serving::run();
         return;

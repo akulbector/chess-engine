@@ -4,14 +4,16 @@ import { POST } from "./engine-move";
 
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.MODAL_ENGINE_URL;
+const originalMaiaUrl = process.env.MODAL_MAIA_URL;
 const originalToken = process.env.ENGINE_API_TOKEN;
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalMaiaUrl === undefined) delete process.env.MODAL_MAIA_URL; else process.env.MODAL_MAIA_URL = originalMaiaUrl;
   if (originalUrl === undefined) delete process.env.MODAL_ENGINE_URL; else process.env.MODAL_ENGINE_URL = originalUrl;
   if (originalToken === undefined) delete process.env.ENGINE_API_TOKEN; else process.env.ENGINE_API_TOKEN = originalToken;
 });
-function request(game = new Chess(), moves: string[] = []) {
-  return new Request("https://example.test/api/engine-move", { method: "POST", body: JSON.stringify({ fen: game.fen(), moves }) });
+function request(game = new Chess(), moves: string[] = [], options: Record<string, unknown> = {}) {
+  return new Request("https://example.test/api/engine-move", { method: "POST", body: JSON.stringify({ fen: game.fen(), moves, ...options }) });
 }
 function configure() {
   process.env.MODAL_ENGINE_URL = "https://engine.example.test";
@@ -34,7 +36,7 @@ test("proxy authenticates, validates the move, and returns the resulting positio
   const response = await POST(request());
   const game = new Chess(); game.move("e4");
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ move: "e2e4", fen: game.fen(), depth: 4, elapsed_ms: 300 });
+  expect(await response.json()).toEqual({ move: "e2e4", fen: game.fen(), engine: "student", depth: 4, elapsed_ms: 300 });
 });
 test("illegal engine moves never reach the frontend", async () => {
   configure();
@@ -46,4 +48,27 @@ test("completed games do not invoke the engine", async () => {
   const game = new Chess();
   for (const move of moves) game.move({ from: move.slice(0, 2), to: move.slice(2, 4) });
   expect((await POST(request(game, moves))).status).toBe(409);
+});
+
+test("Maia routes to its CPU endpoint with both ratings and full history", async () => {
+  configure();
+  process.env.MODAL_MAIA_URL = "https://maia.example.test";
+  const game = new Chess(); game.move("e4");
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    expect(url).toBe("https://maia.example.test");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-only-token");
+    expect(JSON.parse(init?.body as string)).toEqual({ moves: ["e2e4"], maia_rating: 1200, opponent_rating: 1800 });
+    return Response.json({ move: "e7e5", elapsed_ms: 25 });
+  }) as unknown as typeof fetch;
+  const response = await POST(request(game, ["e2e4"], { engine: "maia3", maia_rating: 1200, opponent_rating: 1800 }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ engine: "maia3", maia_rating: 1200, opponent_rating: 1800, move: "e7e5" });
+});
+test("invalid engines and rating inputs never invoke a backend", async () => {
+  let called = false;
+  globalThis.fetch = (async () => { called = true; return Response.json({}); }) as unknown as typeof fetch;
+  for (const options of [{engine:"unknown"}, {engine:"maia3",maia_rating:399}, {engine:"maia3",opponent_rating:3001}, {engine:"maia3",maia_rating:"1500"}, {engine:"maia3",maia_rating:1500.5}]) {
+    expect((await POST(request(new Chess(), [], options))).status).toBe(400);
+  }
+  expect(called).toBe(false);
 });

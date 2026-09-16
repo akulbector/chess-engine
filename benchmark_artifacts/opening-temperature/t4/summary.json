@@ -1,0 +1,157 @@
+{
+  "setup": {
+    "backend": "auto: fused below batch 8, candle cuda above elo 1500",
+    "cutoff": 3.0,
+    "depth": 4,
+    "event": "setup",
+    "model_sha256": "3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a",
+    "temperature": 1.5
+  },
+  "validation": {
+    "cutoff_matches_full_root": true,
+    "event": "validation",
+    "matched_cases": 12
+  },
+  "stats": {
+    "empty": {
+      "best": {
+        "n": 36,
+        "mean_ms": 497.6529722222222,
+        "median_ms": 538.935,
+        "p95_ms": 622.068,
+        "max_ms": 632.461,
+        "mean_evaluations": 35793.083333333336,
+        "mean_policy_positions": 2576.1666666666665
+      },
+      "cutoff": {
+        "n": 36,
+        "mean_ms": 498.2311111111111,
+        "median_ms": 540.913,
+        "p95_ms": 621.585,
+        "max_ms": 628.322,
+        "mean_evaluations": 36240.583333333336,
+        "mean_policy_positions": 2580.1666666666665
+      },
+      "all_root": {
+        "n": 36,
+        "mean_ms": 507.06811111111114,
+        "median_ms": 556.936,
+        "p95_ms": 638.854,
+        "max_ms": 681.581,
+        "mean_evaluations": 37492,
+        "mean_policy_positions": 2611.5833333333335
+      }
+    },
+    "repeated": {
+      "best": {
+        "n": 36,
+        "mean_ms": 54.521,
+        "median_ms": 58.7775,
+        "p95_ms": 72.06,
+        "max_ms": 73.267,
+        "mean_evaluations": 35793.083333333336,
+        "mean_policy_positions": 0
+      },
+      "cutoff": {
+        "n": 36,
+        "mean_ms": 54.763194444444444,
+        "median_ms": 60.1325,
+        "p95_ms": 73.038,
+        "max_ms": 73.578,
+        "mean_evaluations": 36240.583333333336,
+        "mean_policy_positions": 0
+      },
+      "all_root": {
+        "n": 36,
+        "mean_ms": 56.343944444444446,
+        "median_ms": 61.7715,
+        "p95_ms": 74.945,
+        "max_ms": 75.503,
+        "mean_evaluations": 37492,
+        "mean_policy_positions": 0
+      }
+    }
+  },
+  "budgeted_depths": {
+    "best": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ],
+    "cutoff": [
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4,
+      4
+    ]
+  },
+  "starting_distribution": [
+    {
+      "move": "b1c3",
+      "probability": 0.28975923295624595,
+      "score": 8.038716316223145
+    },
+    {
+      "move": "g1f3",
+      "probability": 0.22001826917135855,
+      "score": 7.625706672668457
+    },
+    {
+      "move": "a2a4",
+      "probability": 0.09541325373305008,
+      "score": 6.372467041015625
+    },
+    {
+      "move": "c2c4",
+      "probability": 0.04979280137857561,
+      "score": 5.396946430206299
+    },
+    {
+      "move": "g2g4",
+      "probability": 0.05187574800312825,
+      "score": 5.458417892456055
+    },
+    {
+      "move": "h2h4",
+      "probability": 0.09174172530992042,
+      "score": 6.3136067390441895
+    },
+    {
+      "move": "a2a3",
+      "probability": 0.05020732998496065,
+      "score": 5.409382343292236
+    },
+    {
+      "move": "b2b3",
+      "probability": 0.044387733477641925,
+      "score": 5.22458553314209
+    },
+    {
+      "move": "g2g3",
+      "probability": 0.0572454493963511,
+      "score": 5.606163024902344
+    },
+    {
+      "move": "h2h3",
+      "probability": 0.04955845658876735,
+      "score": 5.3898701667785645
+    }
+  ]
+}

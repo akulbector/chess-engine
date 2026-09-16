@@ -1,0 +1,615 @@
+{
+  "cpu_request": 0.125,
+  "memory_mib": 512,
+  "torch_threads": 1,
+  "model": "Maia3-5M",
+  "load_and_warm_ms": 212.50378800000024,
+  "max_rss_kib": 647928,
+  "samples": [
+    {
+      "move": "e2e4",
+      "elapsed_ms": 20.344699999999882,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 0
+    },
+    {
+      "move": "e2e3",
+      "elapsed_ms": 20.218589999999814,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 0
+    },
+    {
+      "move": "e2e4",
+      "elapsed_ms": 22.185410000000516,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 0
+    },
+    {
+      "move": "c7c6",
+      "elapsed_ms": 20.97883999999972,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 0
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 20.59001000000027,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 0
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 20.54709999999993,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 0
+    },
+    {
+      "move": "d7d5",
+      "elapsed_ms": 20.949060000000408,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 0
+    },
+    {
+      "move": "d7d5",
+      "elapsed_ms": 21.004528999999827,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 0
+    },
+    {
+      "move": "e7e6",
+      "elapsed_ms": 21.04000000000017,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 0
+    },
+    {
+      "move": "g1f3",
+      "elapsed_ms": 20.770839999999957,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 0
+    },
+    {
+      "move": "g1f3",
+      "elapsed_ms": 20.677359999999645,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 0
+    },
+    {
+      "move": "g1f3",
+      "elapsed_ms": 20.68272999999987,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 0
+    },
+    {
+      "move": "b8c6",
+      "elapsed_ms": 20.923970000000125,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 0
+    },
+    {
+      "move": "e7e6",
+      "elapsed_ms": 20.776999999999823,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 0
+    },
+    {
+      "move": "c7c5",
+      "elapsed_ms": 20.656039999999543,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 0
+    },
+    {
+      "move": "c6d4",
+      "elapsed_ms": 21.504728999999223,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 0
+    },
+    {
+      "move": "a7a6",
+      "elapsed_ms": 21.77591900000042,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 0
+    },
+    {
+      "move": "a7a6",
+      "elapsed_ms": 21.369209999999583,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 0
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 22.79900899999987,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 0
+    },
+    {
+      "move": "b8c6",
+      "elapsed_ms": 23.51420000000015,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 0
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 21.570989999999846,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 0
+    },
+    {
+      "move": "d2d4",
+      "elapsed_ms": 19.67476899999987,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 1
+    },
+    {
+      "move": "d2d4",
+      "elapsed_ms": 19.947179999999953,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 1
+    },
+    {
+      "move": "e2e4",
+      "elapsed_ms": 20.08074000000004,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 1
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 20.19126899999968,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 1
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 19.726229999999845,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 1
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 19.743829999999463,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 1
+    },
+    {
+      "move": "d7d5",
+      "elapsed_ms": 20.076419000000456,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 1
+    },
+    {
+      "move": "e7e6",
+      "elapsed_ms": 19.95164000000038,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 1
+    },
+    {
+      "move": "d7d5",
+      "elapsed_ms": 20.191750000000397,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 1
+    },
+    {
+      "move": "g1f3",
+      "elapsed_ms": 20.226110000000297,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 1
+    },
+    {
+      "move": "f1c4",
+      "elapsed_ms": 20.876900000000198,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 1
+    },
+    {
+      "move": "f1c4",
+      "elapsed_ms": 20.560380000000045,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 1
+    },
+    {
+      "move": "a7a6",
+      "elapsed_ms": 20.796959000000115,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 1
+    },
+    {
+      "move": "d7d5",
+      "elapsed_ms": 20.801378999999898,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 1
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 21.04156000000046,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 1
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 20.880439000000806,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 1
+    },
+    {
+      "move": "d7d6",
+      "elapsed_ms": 20.988800000000474,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 1
+    },
+    {
+      "move": "a7a6",
+      "elapsed_ms": 20.983939999999812,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 1
+    },
+    {
+      "move": "a7a6",
+      "elapsed_ms": 20.99870900000056,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 1
+    },
+    {
+      "move": "g7g6",
+      "elapsed_ms": 21.154600000000023,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 1
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 21.941280000000063,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 1
+    },
+    {
+      "move": "e2e4",
+      "elapsed_ms": 20.503418999999745,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 2
+    },
+    {
+      "move": "e2e4",
+      "elapsed_ms": 19.890140000000223,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 2
+    },
+    {
+      "move": "e2e4",
+      "elapsed_ms": 20.718510000000023,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 0,
+      "repeat": 2
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 21.53987900000054,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 2
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 21.22614000000045,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 2
+    },
+    {
+      "move": "e7e6",
+      "elapsed_ms": 20.545509999999823,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 2
+    },
+    {
+      "move": "d7d5",
+      "elapsed_ms": 20.334068999999566,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 2
+    },
+    {
+      "move": "g7g6",
+      "elapsed_ms": 19.616889999999998,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 2
+    },
+    {
+      "move": "c7c5",
+      "elapsed_ms": 19.440349999999995,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 1,
+      "repeat": 2
+    },
+    {
+      "move": "f1c4",
+      "elapsed_ms": 20.411599000000002,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 2
+    },
+    {
+      "move": "f1c4",
+      "elapsed_ms": 20.495279000000366,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 2
+    },
+    {
+      "move": "g1f3",
+      "elapsed_ms": 19.8001200000002,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 2,
+      "repeat": 2
+    },
+    {
+      "move": "g7g6",
+      "elapsed_ms": 20.406020000000247,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 2
+    },
+    {
+      "move": "b8c6",
+      "elapsed_ms": 20.311398999999675,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 2
+    },
+    {
+      "move": "e7e6",
+      "elapsed_ms": 20.495359999999962,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 3,
+      "repeat": 2
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 21.07545000000055,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 2
+    },
+    {
+      "move": "a7a6",
+      "elapsed_ms": 20.85185999999961,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 2
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 20.979420000000637,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 5,
+      "repeat": 2
+    },
+    {
+      "move": "e7e5",
+      "elapsed_ms": 20.765530000000254,
+      "engine": "maia3",
+      "maia_rating": 1000,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 2
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 21.038920000000516,
+      "engine": "maia3",
+      "maia_rating": 1500,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 2
+    },
+    {
+      "move": "g8f6",
+      "elapsed_ms": 20.757820000000038,
+      "engine": "maia3",
+      "maia_rating": 2200,
+      "opponent_rating": 1500,
+      "plies": 7,
+      "repeat": 2
+    }
+  ],
+  "rating_and_history_checks": [
+    {
+      "plies": 0,
+      "self_rating_l1": 0.43909305334091187,
+      "opponent_rating_l1": 0.19209448993206024
+    },
+    {
+      "plies": 1,
+      "self_rating_l1": 0.9726621508598328,
+      "opponent_rating_l1": 0.12095527350902557
+    },
+    {
+      "plies": 1,
+      "self_rating_l1": 0.8399220108985901,
+      "opponent_rating_l1": 0.17112770676612854
+    },
+    {
+      "plies": 2,
+      "self_rating_l1": 0.46892037987709045,
+      "opponent_rating_l1": 0.08524760603904724
+    },
+    {
+      "plies": 3,
+      "self_rating_l1": 0.7688666582107544,
+      "opponent_rating_l1": 0.13199098408222198
+    },
+    {
+      "plies": 5,
+      "self_rating_l1": 1.0247318744659424,
+      "opponent_rating_l1": 0.09013605862855911
+    },
+    {
+      "plies": 7,
+      "self_rating_l1": 1.0533013343811035,
+      "opponent_rating_l1": 0.17820855975151062
+    }
+  ],
+  "validated": true
+}

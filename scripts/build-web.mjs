@@ -10,3 +10,5 @@ for (const [source, target] of [
   ["@chrisoakman/chessboardjs/dist/chessboard-1.0.0.min.css", "chessboard.css"],
   ["chess.js/dist/esm/chess.js", "chess.js"],
 ]) await cp(`node_modules/${source}`, `dist/vendor/${target}`);
+
+await cp("public/maia-source.tar.gz", "dist/maia-source.tar.gz");

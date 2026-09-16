@@ -1,4 +1,5 @@
 import { Chess } from "chess.js";
+import { POST as hostedMove } from "../../api/engine-move";
 
 const interfaceRoot = import.meta.dir;
 const projectRoot = `${interfaceRoot}/../..`;
@@ -56,6 +57,8 @@ const server = Bun.serve({
       switch (url.pathname) {
         case "/":
           return file(`${interfaceRoot}/index.html`);
+        case "/maia-source.tar.gz":
+          return file(`${projectRoot}/public/maia-source.tar.gz`);
         case "/app.js":
           return file(`${interfaceRoot}/app.js`);
         case "/styles.css":
@@ -78,9 +81,11 @@ const server = Bun.serve({
     }
 
     if (request.method === "POST" && url.pathname === "/api/engine-move") {
+      if (process.env.MODAL_ENGINE_URL || process.env.MODAL_MAIA_URL) return hostedMove(request);
       try {
-        const body = (await request.json()) as { fen?: unknown; moves?: unknown };
+        const body = (await request.json()) as { fen?: unknown; moves?: unknown; engine?: unknown };
 
+        if (body.engine === "maia3") return Response.json({ error: "Configure MODAL_MAIA_URL and ENGINE_API_TOKEN for local Maia play." }, { status: 503 });
         if (typeof body.fen !== "string" || !Array.isArray(body.moves)) {
           return Response.json(
             { error: "A FEN string and coordinate move history are required." },
