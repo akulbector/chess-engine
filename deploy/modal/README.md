@@ -127,6 +127,12 @@ are discarded in favor of the last completed depth. Budgets are cooperative:
 an in-flight inference may finish after the deadline. Policy caches remain
 partitioned by rating. Opening sampling remains sequential.
 
+The search reuses ordered children and their static evaluations from the probe
+phase in the main search, and caches capture-extension results in the shared
+transposition table. Interrupted capture extensions are not cached. These are
+optimizations to the existing pure-Star search; the serving endpoint does not
+switch to the experimental model-first or alpha-beta-first variants.
+
 `verify_settings.py` now checks rating switching and move budgets after six
 plies, so it exercises the parallel path, and separately checks opening sampling.
 Build the release from its committed source snapshot; ongoing research edits

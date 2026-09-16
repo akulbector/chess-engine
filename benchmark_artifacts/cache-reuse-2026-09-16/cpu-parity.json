@@ -1,0 +1,873 @@
+{
+  "before": [
+    {
+      "case": "italian",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1c4",
+          "g8f6"
+        ],
+        "depth": 3,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 9.087838172912598
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 183,
+        "elapsed_us": 183079,
+        "eval_calls": 15925,
+        "move": "b1c3",
+        "opening_variety": false,
+        "requested_depth": 3,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "b1c3",
+              "probability": 1.0,
+              "score": 9.087838172912598
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 183,
+          "elapsed_us": 183079,
+          "eval_calls": 15925,
+          "move": "b1c3",
+          "opening_variety": false,
+          "requested_depth": 3,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "italian",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1c4",
+          "g8f6"
+        ],
+        "depth": 4,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 388.4917907714844
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 5836,
+        "elapsed_us": 5836763,
+        "eval_calls": 127203,
+        "move": "f3g5",
+        "opening_variety": false,
+        "requested_depth": 4,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "b1c3",
+              "probability": 1.0,
+              "score": 9.087838172912598
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10151,
+          "elapsed_us": 10151837,
+          "eval_calls": 56650,
+          "move": "b1c3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "b1c3",
+              "probability": 1.0,
+              "score": 9.087838172912598
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10053,
+          "elapsed_us": 10053230,
+          "eval_calls": 105127,
+          "move": "b1c3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3g5",
+              "probability": 1.0,
+              "score": 388.4917907714844
+            }
+          ],
+          "depth": 4,
+          "elapsed_ms": 5836,
+          "elapsed_us": 5836763,
+          "eval_calls": 127203,
+          "move": "f3g5",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "ruy_lopez",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1b5",
+          "a7a6",
+          "b5a4",
+          "g8f6",
+          "e1g1",
+          "f8e7",
+          "f1e1",
+          "b7b5"
+        ],
+        "depth": 3,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 1.6571546792984009
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 141,
+        "elapsed_us": 141149,
+        "eval_calls": 8712,
+        "move": "a4b3",
+        "opening_variety": false,
+        "requested_depth": 3,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "a4b3",
+              "probability": 1.0,
+              "score": 1.6571546792984009
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 141,
+          "elapsed_us": 141149,
+          "eval_calls": 8712,
+          "move": "a4b3",
+          "opening_variety": false,
+          "requested_depth": 3,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "ruy_lopez",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1b5",
+          "a7a6",
+          "b5a4",
+          "g8f6",
+          "e1g1",
+          "f8e7",
+          "f1e1",
+          "b7b5"
+        ],
+        "depth": 4,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 0.9862601161003113
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 4254,
+        "elapsed_us": 4254446,
+        "eval_calls": 56962,
+        "move": "a4b3",
+        "opening_variety": false,
+        "requested_depth": 4,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "a4b3",
+              "probability": 1.0,
+              "score": 1.6571546792984009
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10060,
+          "elapsed_us": 10060963,
+          "eval_calls": 37454,
+          "move": "a4b3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "a4b3",
+              "probability": 1.0,
+              "score": 0.9862601161003113
+            }
+          ],
+          "depth": 4,
+          "elapsed_ms": 4254,
+          "elapsed_us": 4254446,
+          "eval_calls": 56962,
+          "move": "a4b3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "london",
+      "request": {
+        "moves": [
+          "d2d4",
+          "d7d5",
+          "g1f3",
+          "g8f6",
+          "c1f4",
+          "e7e6"
+        ],
+        "depth": 3,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.647461891174316
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 210,
+        "elapsed_us": 210750,
+        "eval_calls": 13084,
+        "move": "f3e5",
+        "opening_variety": false,
+        "requested_depth": 3,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3e5",
+              "probability": 1.0,
+              "score": 7.647461891174316
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 210,
+          "elapsed_us": 210750,
+          "eval_calls": 13084,
+          "move": "f3e5",
+          "opening_variety": false,
+          "requested_depth": 3,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "london",
+      "request": {
+        "moves": [
+          "d2d4",
+          "d7d5",
+          "g1f3",
+          "g8f6",
+          "c1f4",
+          "e7e6"
+        ],
+        "depth": 4,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 4.970529079437256
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 1385,
+        "elapsed_us": 1385122,
+        "eval_calls": 76814,
+        "move": "b1c3",
+        "opening_variety": false,
+        "requested_depth": 4,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3e5",
+              "probability": 1.0,
+              "score": 7.647461891174316
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10000,
+          "elapsed_us": 10000734,
+          "eval_calls": 46554,
+          "move": "f3e5",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3e5",
+              "probability": 1.0,
+              "score": 7.647461891174316
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10001,
+          "elapsed_us": 10001432,
+          "eval_calls": 72773,
+          "move": "f3e5",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "b1c3",
+              "probability": 1.0,
+              "score": 4.970529079437256
+            }
+          ],
+          "depth": 4,
+          "elapsed_ms": 1385,
+          "elapsed_us": 1385122,
+          "eval_calls": 76814,
+          "move": "b1c3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        }
+      ]
+    }
+  ],
+  "after": [
+    {
+      "case": "italian",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1c4",
+          "g8f6"
+        ],
+        "depth": 3,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 9.087838172912598
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 190,
+        "elapsed_us": 190284,
+        "eval_calls": 10804,
+        "move": "b1c3",
+        "opening_variety": false,
+        "requested_depth": 3,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "b1c3",
+              "probability": 1.0,
+              "score": 9.087838172912598
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 190,
+          "elapsed_us": 190284,
+          "eval_calls": 10804,
+          "move": "b1c3",
+          "opening_variety": false,
+          "requested_depth": 3,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "italian",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1c4",
+          "g8f6"
+        ],
+        "depth": 4,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 388.4917907714844
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 9113,
+        "elapsed_us": 9113101,
+        "eval_calls": 109394,
+        "move": "f3g5",
+        "opening_variety": false,
+        "requested_depth": 4,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "b1c3",
+              "probability": 1.0,
+              "score": 9.087838172912598
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10125,
+          "elapsed_us": 10125139,
+          "eval_calls": 64486,
+          "move": "b1c3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3g5",
+              "probability": 1.0,
+              "score": 388.4917907714844
+            }
+          ],
+          "depth": 4,
+          "elapsed_ms": 9113,
+          "elapsed_us": 9113101,
+          "eval_calls": 109394,
+          "move": "f3g5",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "ruy_lopez",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1b5",
+          "a7a6",
+          "b5a4",
+          "g8f6",
+          "e1g1",
+          "f8e7",
+          "f1e1",
+          "b7b5"
+        ],
+        "depth": 3,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 1.6571546792984009
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 148,
+        "elapsed_us": 148967,
+        "eval_calls": 6030,
+        "move": "a4b3",
+        "opening_variety": false,
+        "requested_depth": 3,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "a4b3",
+              "probability": 1.0,
+              "score": 1.6571546792984009
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 148,
+          "elapsed_us": 148967,
+          "eval_calls": 6030,
+          "move": "a4b3",
+          "opening_variety": false,
+          "requested_depth": 3,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "ruy_lopez",
+      "request": {
+        "moves": [
+          "e2e4",
+          "e7e5",
+          "g1f3",
+          "b8c6",
+          "f1b5",
+          "a7a6",
+          "b5a4",
+          "g8f6",
+          "e1g1",
+          "f8e7",
+          "f1e1",
+          "b7b5"
+        ],
+        "depth": 4,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 0.9862601161003113
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 662,
+        "elapsed_us": 662681,
+        "eval_calls": 46453,
+        "move": "a4b3",
+        "opening_variety": false,
+        "requested_depth": 4,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "a4b3",
+              "probability": 1.0,
+              "score": 1.6571546792984009
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10072,
+          "elapsed_us": 10072089,
+          "eval_calls": 43925,
+          "move": "a4b3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "a4b3",
+              "probability": 1.0,
+              "score": 0.9862601161003113
+            }
+          ],
+          "depth": 4,
+          "elapsed_ms": 662,
+          "elapsed_us": 662681,
+          "eval_calls": 46453,
+          "move": "a4b3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "london",
+      "request": {
+        "moves": [
+          "d2d4",
+          "d7d5",
+          "g1f3",
+          "g8f6",
+          "c1f4",
+          "e7e6"
+        ],
+        "depth": 3,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.647461891174316
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 197,
+        "elapsed_us": 197350,
+        "eval_calls": 7726,
+        "move": "f3e5",
+        "opening_variety": false,
+        "requested_depth": 3,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3e5",
+              "probability": 1.0,
+              "score": 7.647461891174316
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 197,
+          "elapsed_us": 197350,
+          "eval_calls": 7726,
+          "move": "f3e5",
+          "opening_variety": false,
+          "requested_depth": 3,
+          "student_rating": 1500
+        }
+      ]
+    },
+    {
+      "case": "london",
+      "request": {
+        "moves": [
+          "d2d4",
+          "d7d5",
+          "g1f3",
+          "g8f6",
+          "c1f4",
+          "e7e6"
+        ],
+        "depth": 4,
+        "student_rating": 1500,
+        "budget_ms": 10000
+      },
+      "response": {
+        "budget_exhausted": false,
+        "budget_ms": 10000,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 4.970529079437256
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 1427,
+        "elapsed_us": 1427314,
+        "eval_calls": 63125,
+        "move": "b1c3",
+        "opening_variety": false,
+        "requested_depth": 4,
+        "student_rating": 1500
+      },
+      "attempts": [
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3e5",
+              "probability": 1.0,
+              "score": 7.647461891174316
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10160,
+          "elapsed_us": 10160086,
+          "eval_calls": 38100,
+          "move": "f3e5",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": true,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "f3e5",
+              "probability": 1.0,
+              "score": 7.647461891174316
+            }
+          ],
+          "depth": 3,
+          "elapsed_ms": 10145,
+          "elapsed_us": 10145850,
+          "eval_calls": 60066,
+          "move": "f3e5",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        },
+        {
+          "budget_exhausted": false,
+          "budget_ms": 10000,
+          "candidates": [
+            {
+              "move": "b1c3",
+              "probability": 1.0,
+              "score": 4.970529079437256
+            }
+          ],
+          "depth": 4,
+          "elapsed_ms": 1427,
+          "elapsed_us": 1427314,
+          "eval_calls": 63125,
+          "move": "b1c3",
+          "opening_variety": false,
+          "requested_depth": 4,
+          "student_rating": 1500
+        }
+      ]
+    }
+  ]
+}

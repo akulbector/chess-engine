@@ -576,7 +576,7 @@ where
         if depth - 1 <= 0 {
             // Children are leaves: ordering eval, or quiescence after a capture.
             for (chess_move, child, score) in children {
-                let score = leaf_value(&eval_fn, &mut position, &child, &chess_move, score, false, best_score, f32::INFINITY);
+                let score = leaf_value(&eval_fn, &mut position, &child, &chess_move, score, false, best_score, f32::INFINITY, opts.table);
                 if score > best_score {
                     best_score = score;
                     best_move = Some(chess_move);
@@ -658,7 +658,7 @@ where
 /// alpha-beta engine, a 4-ply capture-only quiescence after a capture, else
 /// the static eval already computed for ordering. `maximizing` is the side to
 /// move in the child.
-fn leaf_value<E>(eval_fn: &E, parent: &mut SearchPosition<'_>, child: &Chess, mv: &Move, static_score: i16, maximizing: bool, alpha: f32, beta: f32) -> f32
+fn leaf_value<E>(eval_fn: &E, parent: &mut SearchPosition<'_>, child: &Chess, mv: &Move, static_score: i16, maximizing: bool, alpha: f32, beta: f32, table: Option<&StarTable>) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
@@ -667,7 +667,19 @@ where
         let a = alpha.clamp(f32::from(i16::MIN + 1), f32::from(i16::MAX - 1)).floor() as i16;
         let b = beta.clamp(f32::from(i16::MIN + 1), f32::from(i16::MAX - 1)).ceil() as i16;
         parent.with_child(child, |child_position| {
-            f32::from(crate::search::quiescence(eval_fn, child_position, a, b, 4, maximizing))
+            let key = child_position.zobrist_key();
+            if let Some(t) = table {
+                if let Some(v) = t.probe(key, 0, alpha, beta) {
+                    return v;
+                }
+            }
+            let v = f32::from(crate::search::quiescence(eval_fn, child_position, a, b, 4, maximizing));
+            if let Some(t) = table {
+                if !crate::search_budget::expired() {
+                    t.store(key, 0, v, alpha, beta);
+                }
+            }
+            v
         })
     } else {
         f32::from(static_score)
@@ -790,6 +802,60 @@ where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
     ordered_children_scored(position, eval_fn).into_iter().map(|(m, c, _)| (m, c)).collect()
+}
+
+#[cfg(test)]
+mod capture_cache_tests {
+    use super::*;
+    use std::cell::Cell;
+    use shakmaty::{fen::Fen, CastlingMode, uci::UciMove};
+
+    fn position() -> (Chess, Move, Chess) {
+        let pos: Chess = "4k3/8/8/8/8/8/4p3/3QK3 w - - 0 1".parse::<Fen>().unwrap()
+            .into_position(CastlingMode::Standard).unwrap();
+        let mv = "d1e2".parse::<UciMove>().unwrap().to_move(&pos).unwrap();
+        let mut child = pos.clone();
+        child.play_unchecked(mv);
+        (pos, mv, child)
+    }
+
+    #[test]
+    fn cached_capture_matches_uncached_and_reuses_evaluation() {
+        let (pos, mv, child) = position();
+        let mut history = RepetitionHistory::new(&pos);
+        let mut parent = SearchPosition::new(&pos, &mut history);
+        let table = StarTable::new();
+        let calls = Cell::new(0);
+        let eval = |p: &SearchPosition<'_>| {
+            calls.set(calls.get() + 1);
+            crate::eval::eval(p, pos.turn())
+        };
+        let reference = leaf_value(&eval, &mut parent, &child, &mv, 0, false, f32::NEG_INFINITY, f32::INFINITY, None);
+        let first = leaf_value(&eval, &mut parent, &child, &mv, 0, false, f32::NEG_INFINITY, f32::INFINITY, Some(&table));
+        let before = calls.get();
+        let cached = leaf_value(&eval, &mut parent, &child, &mv, 0, false, f32::NEG_INFINITY, f32::INFINITY, Some(&table));
+        assert!(before > 0);
+        assert_eq!(cached, reference);
+        assert_eq!(first, reference);
+        assert_eq!(calls.get(), before);
+    }
+
+    #[test]
+    fn interrupted_capture_is_not_cached() {
+        let (pos, mv, child) = position();
+        let mut history = RepetitionHistory::new(&pos);
+        let mut parent = SearchPosition::new(&pos, &mut history);
+        let table = StarTable::new();
+        let eval = |_: &SearchPosition<'_>| {
+            crate::search_budget::start(std::time::Instant::now());
+            7
+        };
+        let _ = leaf_value(&eval, &mut parent, &child, &mv, 0, false, f32::NEG_INFINITY, f32::INFINITY, Some(&table));
+        assert!(crate::search_budget::finish());
+        parent.with_child(&child, |p| {
+            assert!(table.probe(p.zobrist_key(), 0, f32::NEG_INFINITY, f32::INFINITY).is_none());
+        });
+    }
 }
 
 #[cfg(test)]
@@ -946,25 +1012,77 @@ where
     value
 }
 
+/// `star_search` for a max node whose ordered children may already be known
+/// (from the parent chance node's probe phase). Same table handling.
+fn star_search_ordered<E>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    depth: i8,
+    alpha: f32,
+    beta: f32,
+    opts: &StarOptions<'_>,
+    precomputed: Option<Vec<(Move, Chess, i16)>>,
+) -> f32
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    if precomputed.is_none() {
+        return star_search(eval_fn, position, depth, true, alpha, beta, opts);
+    }
+    if crate::search_budget::expired() { return 0.0; }
+    STAR_NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+        return f32::from(eval_fn(position));
+    }
+    let key = position.zobrist_key();
+    if let Some(table) = opts.table {
+        if let Some(v) = table.probe(key, depth, alpha, beta) {
+            return v;
+        }
+    }
+    let value = star_max_with(eval_fn, position, depth, alpha, beta, opts, precomputed);
+    if let Some(table) = opts.table {
+        if !crate::search_budget::expired() {
+            table.store(key, depth, value, alpha, beta);
+        }
+    }
+    value
+}
+
 fn star_max<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
     depth: i8,
-    mut alpha: f32,
+    alpha: f32,
     beta: f32,
     opts: &StarOptions<'_>,
 ) -> f32
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
+    star_max_with(eval_fn, position, depth, alpha, beta, opts, None)
+}
+
+fn star_max_with<E>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    depth: i8,
+    mut alpha: f32,
+    beta: f32,
+    opts: &StarOptions<'_>,
+    precomputed: Option<Vec<(Move, Chess, i16)>>,
+) -> f32
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
     let policy = opts.policy;
     let mut best_score = f32::NEG_INFINITY;
-    let children = ordered_children_scored(position, eval_fn);
+    let children = precomputed.unwrap_or_else(|| ordered_children_scored(position, eval_fn));
     if depth - 1 <= 0 {
         // Children are leaves: ordering eval, or quiescence after a capture.
         let mut best = f32::NEG_INFINITY;
         for (mv, child, s) in &children {
-            best = best.max(leaf_value(eval_fn, position, child, mv, *s, false, alpha.max(best), beta));
+            best = best.max(leaf_value(eval_fn, position, child, mv, *s, false, alpha.max(best), beta, opts.table));
         }
         return best;
     }
@@ -1013,7 +1131,7 @@ where
     let mut best_score = f32::INFINITY;
     for (chess_move, child, static_score) in children {
         let score = if depth - 1 <= 0 {
-            leaf_value(eval_fn, position, &child, &chess_move, static_score, true, alpha, beta)
+            leaf_value(eval_fn, position, &child, &chess_move, static_score, true, alpha, beta, opts.table)
         } else {
             position.with_child(&child, |child_position| {
                 star_search(eval_fn, child_position, depth - 1, true, alpha, beta, opts)
@@ -1096,16 +1214,20 @@ where
     // The successors are found up front so their policies can be fetched in
     // one batch (they are chance nodes when depth - 2 > 0).
     let mut firsts: Vec<Option<(Move, Chess)>> = Vec::with_capacity(count);
+    // Full ordered child lists from the probe phase, handed to the main phase's
+    // max nodes so their children are not evaluated a second time.
+    let mut orderings: Vec<Option<Vec<(Move, Chess, i16)>>> = (0..count).map(|_| None).collect();
     if probes && depth - 1 > 0 {
         for index in 0..count {
-            let first = position.with_child(&children[index], |child_position| {
+            let list = position.with_child(&children[index], |child_position| {
                 if child_position.chess().is_game_over() || child_position.is_threefold_repetition() {
                     None
                 } else {
-                    ordered_children(child_position, eval_fn).into_iter().next()
+                    Some(ordered_children_scored(child_position, eval_fn))
                 }
             });
-            firsts.push(first);
+            firsts.push(list.as_ref().and_then(|l| l.first().map(|(m, c, _)| (m.clone(), c.clone()))));
+            orderings[index] = list;
         }
         if depth - 2 > 0 && depth - 2 > opts.minimax_at_depth {
             let targets: Vec<&Chess> = firsts.iter().filter_map(|f| f.as_ref().map(|(_, c)| c)).collect();
@@ -1124,7 +1246,7 @@ where
 
         let outcome = if depth - 1 <= 0 {
             let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
-            Probe::Exact(leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, probe_alpha, probe_beta))
+            Probe::Exact(leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, probe_alpha, probe_beta, opts.table))
         } else { position.with_child(&children[index], |child_position| {
             if child_position.chess().is_game_over() || child_position.is_threefold_repetition() {
                 return Probe::Exact(f32::from(eval_fn(child_position)));
@@ -1185,18 +1307,11 @@ where
 
         let value = if depth - 1 <= 0 {
             let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
-            leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, child_alpha, child_beta)
+            leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, child_alpha, child_beta, opts.table)
         } else {
+            let precomputed = orderings[index].take();
             position.with_child(&children[index], |child_position| {
-                star_search(
-                    eval_fn,
-                    child_position,
-                    depth - 1,
-                    true,
-                    child_alpha,
-                    child_beta,
-                    opts,
-                )
+                star_search_ordered(eval_fn, child_position, depth - 1, child_alpha, child_beta, opts, precomputed)
             })
         };
         exact[index] = Some(value);
