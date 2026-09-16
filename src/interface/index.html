@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Play a clean, focused game of chess against student expectimax or rating-conditioned Maia3."
+      content="Play a clean, focused game of chess against Trickster or a rating-conditioned human like engine."
     />
     <title>Quiet Knight — Play the Engine</title>
     <link rel="preconnect" href="https://chessboardjs.com" />
@@ -28,7 +28,7 @@
             <div class="avatar avatar--engine" aria-hidden="true">♞</div>
             <div>
               <p class="player-name">Quiet Knight</p>
-              <p class="player-meta" id="engine-meta">Student expectimax</p>
+              <p class="player-meta" id="engine-meta">Trickster</p>
             </div>
             <div class="turn-dot" id="engine-turn" title="Engine to move"></div>
           </div>
@@ -73,8 +73,8 @@
           <div class="engine-settings">
             <label for="engine-choice">Opponent for next game</label>
             <select id="engine-choice">
-              <option value="student">Student expectimax</option>
-              <option value="maia3">Maia3 policy</option>
+              <option value="student">Trickster</option>
+              <option value="maia3">Human like engine</option>
             </select>
             <div id="student-settings">
               <div class="rating-row">
@@ -94,11 +94,11 @@
             </div>
             <div id="maia-settings" hidden>
               <div class="rating-row">
-                <div><label for="maia-rating">Maia rating</label><select id="maia-rating"></select></div>
+                <div><label for="maia-rating">Engine rating</label><select id="maia-rating"></select></div>
                 <div><label for="opponent-rating">Your rating</label><select id="opponent-rating"></select></div>
               </div>
             </div>
-            <p class="settings-hint" id="engine-description">Models opponent replies at the selected rating. Searches up to the chosen depth within the chosen move budget, with variety in its first three moves.</p>
+            <p class="settings-hint" id="engine-description">Aims to provoke human mistakes using predicted replies at the selected rating. Searches within your depth and time limits, with variety in its first three moves.</p>
             <p class="settings-hint">Settings apply when you start a new game.</p>
           </div>
 
@@ -123,7 +123,7 @@
             </div>
           </div>
 
-          <p class="engine-note">No account needed. The first move may take longer while the engine wakes up. <a href="https://github.com/CSSLab/maia3">Maia3 by CSSLab</a> · <a href="/maia-source.tar.gz">Maia service source</a></p>
+          <p class="engine-note">No account needed. The first move may take longer while the engine wakes up. <a href="https://github.com/CSSLab/maia3">Model by CSSLab</a> · <a href="/maia-source.tar.gz">Engine source</a></p>
         </aside>
       </section>
     </main>
