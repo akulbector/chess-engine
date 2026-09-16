@@ -1,0 +1,10 @@
+{
+  "chess-engine/src/serving.rs": "972ce991cf59dfc1909b7b729cb06b5e7c5c7a24572b30424b464ee5a83eb72b",
+  "chess-engine/src/expectimax.rs": "10e467cff9dc927897846411507a1c378d27b63bd39f72b064d55861fa00f6e0",
+  "chess-engine/src/search.rs": "9129774e21cd3e29015bef0a55e85ef33f38cfb0262c106c411fe5682ce5c6b7",
+  "chess-engine/src/search_budget.rs": "84c56cbc197eb6273786a44766999c7579bc9931b002b5e9c546076fb08a5136",
+  "chess-engine/src/student_policy.rs": "0d0178a5b20413ddcdbff9db0b2a7b9794ae777dcaac186e15deb543ec294cfa",
+  "chess-engine/src/student.rs": "e57c8a0b911a013c9c8a62371775d8878e1cc9b9f021dae69a73967f4d3d0474",
+  "chess-engine/src/student_fused.rs": "22062ed3e0855bcf2d918d938abf778af3f562f49cac72b4c7cd19beffa56301",
+  "deploy/modal/app.py": "dde92aacf5788dea1bd02f197340098b92661590f673aea5125b65f15e9cbc6a"
+}

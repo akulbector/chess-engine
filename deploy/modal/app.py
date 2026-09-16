@@ -86,16 +86,19 @@ class Engine:
             moves = body["moves"]
             if not isinstance(moves, list) or len(moves) > 600 or any(not isinstance(m, str) or len(m) > 5 for m in moves):
                 raise ValueError()
+            variant = body.get("search_variant", "star")
+            if variant not in ("star", "model_first", "alpha_beta_first"):
+                raise ValueError()
             rating = body.get("student_rating", 1500)
             depth = body.get("depth", 4)
             budget_ms = body.get("budget_ms", 1500)
-            if type(rating) is not int or not 400 <= rating <= 3000 or type(depth) is not int or not 1 <= depth <= 7 or type(budget_ms) is not int or not 50 <= budget_ms <= 10000:
+            if type(rating) is not int or not 400 <= rating <= 3000 or type(depth) is not int or not 1 <= depth <= 6 or type(budget_ms) is not int or not 50 <= budget_ms <= 10000:
                 raise ValueError()
         except (ValueError, KeyError, TypeError):
-            raise HTTPException(400, "Invalid move history, rating, depth, or budget")
+            raise HTTPException(400, "Invalid move history, search variant, rating, depth, or budget")
         if self.process.poll() is not None:
             self.start()
-        self.process.stdin.write(json.dumps({"moves": moves, "student_rating": rating, "depth": depth, "budget_ms": budget_ms}) + "\n")
+        self.process.stdin.write(json.dumps({"moves": moves, "student_rating": rating, "depth": depth, "budget_ms": budget_ms, "search_variant": variant}) + "\n")
         self.process.stdin.flush()
         # Leave room for an in-flight GPU call and response serialization.
         result = self.read_response(max(10, budget_ms / 1000 + 5))

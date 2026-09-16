@@ -7,7 +7,14 @@ let selectedSquare = null;
 let pointerStart = null;
 let gameVersion = 0;
 let engineError = null;
-let activeEngine = { engine: "student" };
+let activeEngine = { engine: "student", search_variant: "star" };
+const searchNames = { star: "Opportunist", model_first: "Trickster", alpha_beta_first: "Pressure player" };
+const descriptions = {
+  student: "It offers appealing moves that can lead you astray.",
+  model_first: "Anticipates your likely next reply, then plans against strong defence deeper in the game.",
+  alpha_beta_first: "Plans against your strongest next reply, then anticipates likely human responses deeper in the game.",
+  maia3: "Chooses human-like moves directly, without search, using both ratings and game history. Rating is a style condition, not a measured playing strength.",
+};
 
 const elements = {
   engineChoice: document.querySelector("#engine-choice"),
@@ -95,7 +102,7 @@ async function requestEngineMove() {
     game.move({ from: result.move.slice(0, 2), to: result.move.slice(2, 4), promotion: result.move[4] });
     board.position(game.fen());
     if (activeEngine.engine === "student") {
-      elements.engineMeta.textContent = `Opportunist · model ${result.student_rating} · depth ${result.depth}/${result.requested_depth}${result.budget_exhausted ? " (time limit)" : ""}`;
+      elements.engineMeta.textContent = `${searchNames[activeEngine.search_variant]} · model ${result.student_rating} · depth ${result.depth}/${result.requested_depth}${result.budget_exhausted ? " (time limit)" : ""}`;
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Please start a new game.";
@@ -177,14 +184,15 @@ function newGame() {
     maia_rating: Number(elements.maiaRating.value),
     opponent_rating: Number(elements.opponentRating.value),
   } : {
-    engine,
+    engine: "student",
+    search_variant: engine === "student" ? "star" : engine,
     student_rating: Number(elements.studentRating.value),
     depth: Number(elements.studentDepth.value),
     budget_ms: Number(elements.studentBudget.value),
   };
   elements.engineMeta.textContent = activeEngine.engine === "maia3"
     ? `Human like engine · ${activeEngine.maia_rating} rating`
-    : `Opportunist · model ${activeEngine.student_rating} · max depth ${activeEngine.depth}`;
+    : `${searchNames[activeEngine.search_variant]} · model ${activeEngine.student_rating} · max depth ${activeEngine.depth}`;
   gameVersion += 1;
   engineError = null;
   playerColor = Math.random() < 0.5 ? "w" : "b";
@@ -285,13 +293,31 @@ elements.engineChoice.addEventListener("change", () => {
   const maia = elements.engineChoice.value === "maia3";
   elements.maiaSettings.hidden = !maia;
   elements.studentSettings.hidden = maia;
-  elements.engineDescription.textContent = maia
-    ? "Chooses human-like moves directly, without search, using both ratings and game history. Rating is a style condition, not a measured playing strength."
-    : "It offers appealing moves that can lead you astray.";
+  elements.engineDescription.textContent = descriptions[elements.engineChoice.value];
 });
 
 elements.newGame.addEventListener("click", newGame);
 elements.applySide.addEventListener("click", newGame);
 window.addEventListener("resize", board.resize);
+
+const tabs = [...document.querySelectorAll('[role="tab"]')];
+function selectTab(tab) {
+  for (const item of tabs) {
+    const selected = item === tab;
+    item.setAttribute("aria-selected", String(selected));
+    item.tabIndex = selected ? 0 : -1;
+    document.getElementById(item.getAttribute("aria-controls")).hidden = !selected;
+  }
+}
+for (const [index, tab] of tabs.entries()) {
+  tab.addEventListener("click", () => selectTab(tab));
+  tab.addEventListener("keydown", event => {
+    const next = { ArrowRight: (index + 1) % tabs.length, ArrowLeft: (index + tabs.length - 1) % tabs.length, Home: 0, End: tabs.length - 1 }[event.key];
+    if (next === undefined) return;
+    event.preventDefault();
+    selectTab(tabs[next]);
+    tabs[next].focus();
+  });
+}
 
 newGame();

@@ -30,17 +30,17 @@ test("proxy authenticates, validates the move, and returns the resulting positio
   configure();
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-only-token");
-    expect(JSON.parse(init?.body as string)).toEqual({ moves: [], student_rating: 1500, depth: 4, budget_ms: 1500 });
-    return Response.json({ move: "e2e4", depth: 4, elapsed_ms: 300, student_rating: 1500, requested_depth: 4, budget_exhausted: false, budget_ms: 1500 });
+    expect(JSON.parse(init?.body as string)).toEqual({ moves: [], student_rating: 1500, depth: 4, search_variant: "star", budget_ms: 1500 });
+    return Response.json({ move: "e2e4", depth: 4, elapsed_ms: 300, student_rating: 1500, requested_depth: 4, budget_exhausted: false, search_variant: "star", budget_ms: 1500 });
   }) as unknown as typeof fetch;
   const response = await POST(request());
   const game = new Chess(); game.move("e4");
   expect(response.status).toBe(200);
-  expect(await response.json()).toEqual({ move: "e2e4", fen: game.fen(), engine: "student", depth: 4, elapsed_ms: 300, student_rating: 1500, requested_depth: 4, budget_exhausted: false, budget_ms: 1500 });
+  expect(await response.json()).toEqual({ move: "e2e4", fen: game.fen(), engine: "student", depth: 4, elapsed_ms: 300, student_rating: 1500, requested_depth: 4, budget_exhausted: false, search_variant: "star", budget_ms: 1500 });
 });
 test("illegal engine moves never reach the frontend", async () => {
   configure();
-  globalThis.fetch = (async () => Response.json({ move: "e2e5", depth: 4, requested_depth: 4, student_rating: 1500, budget_ms: 1500, budget_exhausted: false })) as unknown as typeof fetch;
+  globalThis.fetch = (async () => Response.json({ move: "e2e5", depth: 4, requested_depth: 4, student_rating: 1500, search_variant: "star", budget_ms: 1500, budget_exhausted: false })) as unknown as typeof fetch;
   expect((await POST(request())).status).toBe(502);
 });
 test("completed games do not invoke the engine", async () => {
@@ -77,23 +77,39 @@ test("student forwards request settings and reports completed depth under the bu
   configure();
   globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     expect(url).toBe("https://engine.example.test");
-    expect(JSON.parse(init?.body as string)).toEqual({ moves: [], student_rating: 1200, depth: 7, budget_ms: 10000 });
-    return Response.json({ move: "e2e4", depth: 4, requested_depth: 7, student_rating: 1200, budget_exhausted: true, budget_ms: 10000 });
+    expect(JSON.parse(init?.body as string)).toEqual({ moves: [], student_rating: 1200, depth: 6, search_variant: "star", budget_ms: 10000 });
+    return Response.json({ move: "e2e4", depth: 4, requested_depth: 6, student_rating: 1200, budget_exhausted: true, search_variant: "star", budget_ms: 10000 });
   }) as unknown as typeof fetch;
-  const response = await POST(request(new Chess(), [], { student_rating: 1200, depth: 7, budget_ms: 10000 }));
+  const response = await POST(request(new Chess(), [], { student_rating: 1200, depth: 6, search_variant: "star", budget_ms: 10000 }));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ student_rating: 1200, requested_depth: 7, depth: 4, budget_exhausted: true, budget_ms: 10000 });
+  expect(await response.json()).toMatchObject({ student_rating: 1200, requested_depth: 6, depth: 4, budget_exhausted: true, search_variant: "star", budget_ms: 10000 });
 });
 test("student rejects invalid settings before invoking the backend", async () => {
   let called = false;
   globalThis.fetch = (async () => { called = true; return Response.json({}); }) as unknown as typeof fetch;
-  for (const options of [{student_rating:399}, {student_rating:3001}, {student_rating:true}, {student_rating:1500.5}, {depth:0}, {depth:8}, {depth:2.5}, {depth:"4"}, {budget_ms:49}, {budget_ms:10001}, {budget_ms:true}, {budget_ms:1500.5}]) {
+  for (const options of [{search_variant:"unknown"}, {search_variant:null}, {search_variant:1}, {student_rating:399}, {student_rating:3001}, {student_rating:true}, {student_rating:1500.5}, {depth:0}, {depth:7}, {depth:2.5}, {depth:"4"}, {budget_ms:49}, {budget_ms:10001}, {budget_ms:true}, {budget_ms:1500.5}]) {
     expect((await POST(request(new Chess(), [], options))).status).toBe(400);
   }
   expect(called).toBe(false);
 });
 test("student settings must be acknowledged by the backend", async () => {
   configure();
-  globalThis.fetch = (async () => Response.json({ move: "e2e4", depth: 4, requested_depth: 4, student_rating: 1500, budget_exhausted: false, budget_ms: 1500 })) as unknown as typeof fetch;
+  globalThis.fetch = (async () => Response.json({ move: "e2e4", depth: 4, requested_depth: 4, student_rating: 1500, budget_exhausted: false, search_variant: "star", budget_ms: 1500 })) as unknown as typeof fetch;
   expect((await POST(request(new Chess(), [], { student_rating: 1200 }))).status).toBe(502);
+});
+
+test("hybrid variants reach the backend and must be acknowledged", async () => {
+  configure();
+  for (const search_variant of ["model_first", "alpha_beta_first"]) {
+    let acknowledged = search_variant;
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      expect(JSON.parse(init?.body as string).search_variant).toBe(search_variant);
+      return Response.json({ move: "e2e4", depth: 4, requested_depth: 4, student_rating: 1500, budget_ms: 1500, budget_exhausted: false, search_variant: acknowledged });
+    }) as unknown as typeof fetch;
+    const response = await POST(request(new Chess(), [], { search_variant }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ search_variant });
+    acknowledged = "star";
+    expect((await POST(request(new Chess(), [], { search_variant }))).status).toBe(502);
+  }
 });

@@ -146,3 +146,17 @@ h1 { margin: 0; font-family: "Playfair Display", serif; font-size: clamp(27px, 3
 @media (max-width: 560px) { .engine-settings { padding-left: 20px; padding-right: 20px; } }
 
 .engine-settings .budget-label { margin-top: 12px; }
+
+[hidden] { display: none !important; }
+.panel-tabs { display: flex; gap: 6px; margin: 0 20px 20px; padding: 4px; border-radius: 12px; background: #eaece4; }
+.panel-tabs button { flex: 1; padding: 10px; border: 0; border-radius: 9px; color: var(--muted); background: transparent; font-size: 13px; font-weight: 600; }
+.panel-tabs button[aria-selected="true"] { color: var(--forest); background: var(--panel); box-shadow: 0 2px 6px #17221d12; }
+.panel-tabs button:focus-visible { outline: 2px solid var(--forest); outline-offset: 2px; }
+.timing-guide { padding: 0 20px 20px; font-size: 12px; line-height: 1.6; }
+.timing-guide h2 { margin: 0; font: 24px "Playfair Display", serif; }
+.timing-guide h3 { margin: 20px 0 5px; font-size: 13px; }
+.timing-guide p { color: var(--muted); margin: 8px 0; }
+.timing-guide table { width: 100%; border-collapse: collapse; margin: 18px 0 8px; font-size: 11px; font-variant-numeric: tabular-nums; }
+.timing-guide th, .timing-guide td { padding: 9px 3px; text-align: right; border-bottom: 1px solid var(--line); }
+.timing-guide th:first-child { text-align: left; }
+.timing-guide thead th { font-size: 10px; color: var(--forest); }

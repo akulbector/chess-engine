@@ -1,0 +1,1525 @@
+{
+  "setup": {
+    "available_parallelism": 17,
+    "backend": "auto: fused below batch 8, candle cuda above elo 1500",
+    "ready": true,
+    "selected_threads": 8
+  },
+  "rows": [
+    {
+      "case": "italian",
+      "variant": "star",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 0,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "e1g1",
+            "probability": 1.0,
+            "score": 6.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 6,
+        "elapsed_us": 6062,
+        "eval_calls": 51,
+        "move": "e1g1",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "star",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 2.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 5,
+        "elapsed_us": 5190,
+        "eval_calls": 46,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "star",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 0,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 5,
+        "elapsed_us": 5288,
+        "eval_calls": 36,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "star",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 4.843635559082031
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 11,
+        "elapsed_us": 11156,
+        "eval_calls": 1197,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "star",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": -3.470823287963867
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 10,
+        "elapsed_us": 10481,
+        "eval_calls": 473,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "star",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 3.6474618911743164
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 7,
+        "elapsed_us": 7739,
+        "eval_calls": 290,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "star",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 8,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 9.0878267288208
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 11,
+        "elapsed_us": 11873,
+        "eval_calls": 11040,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "star",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 1.6571571826934814
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 10,
+        "elapsed_us": 10058,
+        "eval_calls": 6221,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "star",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.647461414337158
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 11,
+        "elapsed_us": 11651,
+        "eval_calls": 7739,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "star",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 401,
+      "forward_calls": 186,
+      "policy_positions": 3709,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 388.4913024902344
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 1165,
+        "elapsed_us": 1165444,
+        "eval_calls": 118382,
+        "move": "f3g5",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "star",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 234,
+      "forward_calls": 122,
+      "policy_positions": 1997,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 0.9862636923789978
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 704,
+        "elapsed_us": 704756,
+        "eval_calls": 48937,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "star",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 443,
+      "forward_calls": 200,
+      "policy_positions": 3899,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 4.970528602600098
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 1255,
+        "elapsed_us": 1255004,
+        "eval_calls": 63352,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "star",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 673,
+      "forward_calls": 189,
+      "policy_positions": 3717,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 419.20068359375
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 1512,
+        "elapsed_us": 1512871,
+        "eval_calls": 1166492,
+        "move": "f3g5",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "star",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 361,
+      "forward_calls": 130,
+      "policy_positions": 2095,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 6.721114158630371
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 871,
+        "elapsed_us": 871115,
+        "eval_calls": 551122,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "star",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 570,
+      "forward_calls": 200,
+      "policy_positions": 3872,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 8.217756271362305
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 1462,
+        "elapsed_us": 1462440,
+        "eval_calls": 900661,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "star",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3116,
+      "forward_calls": 1813,
+      "policy_positions": 37617,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 419.2007141113281
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10026,
+        "elapsed_us": 10026988,
+        "eval_calls": 2174380,
+        "move": "f3g5",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "star",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3233,
+      "forward_calls": 1920,
+      "policy_positions": 31833,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 6.721114158630371
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10019,
+        "elapsed_us": 10019880,
+        "eval_calls": 1368726,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "star",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3321,
+      "forward_calls": 1993,
+      "policy_positions": 35623,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 8.217756271362305
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10028,
+        "elapsed_us": 10028431,
+        "eval_calls": 1460720,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "star"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "model_first",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 0,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "e1g1",
+            "probability": 1.0,
+            "score": 6.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 6,
+        "elapsed_us": 6961,
+        "eval_calls": 51,
+        "move": "e1g1",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "model_first",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 2.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 5,
+        "elapsed_us": 5782,
+        "eval_calls": 46,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "model_first",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 6,
+        "elapsed_us": 6738,
+        "eval_calls": 36,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "model_first",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 4.843635559082031
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 11,
+        "elapsed_us": 11849,
+        "eval_calls": 1197,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "model_first",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": -3.470823287963867
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 9,
+        "elapsed_us": 9925,
+        "eval_calls": 473,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "model_first",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 3.6474618911743164
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 11,
+        "elapsed_us": 11713,
+        "eval_calls": 290,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "model_first",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 14,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 9.0878267288208
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 24,
+        "elapsed_us": 24581,
+        "eval_calls": 10991,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "model_first",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 2,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 1.6571571826934814
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 26,
+        "elapsed_us": 26436,
+        "eval_calls": 6043,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "model_first",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 2,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.647461414337158
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 14,
+        "elapsed_us": 14900,
+        "eval_calls": 7726,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "model_first",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 36,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 3.8041110038757324
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 81,
+        "elapsed_us": 81723,
+        "eval_calls": 203907,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "model_first",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 26,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": -2.3773348331451416
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 50,
+        "elapsed_us": 50678,
+        "eval_calls": 98563,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "model_first",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 37,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 2.4463634490966797
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 60,
+        "elapsed_us": 60513,
+        "eval_calls": 159122,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "model_first",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 150,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 7.925440311431885
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 256,
+        "elapsed_us": 256897,
+        "eval_calls": 1141860,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "model_first",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 70,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 1.5993964672088623
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 123,
+        "elapsed_us": 123145,
+        "eval_calls": 592433,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "model_first",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 90,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 6.337498664855957
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 145,
+        "elapsed_us": 145249,
+        "eval_calls": 883484,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "model_first",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 717,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 1.7945775985717773
+          }
+        ],
+        "depth": 6,
+        "elapsed_ms": 1239,
+        "elapsed_us": 1239716,
+        "eval_calls": 7101528,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "model_first",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 348,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": -3.218456983566284
+          }
+        ],
+        "depth": 6,
+        "elapsed_ms": 600,
+        "elapsed_us": 600136,
+        "eval_calls": 3155953,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "model_first",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 621,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "e2e3",
+            "probability": 1.0,
+            "score": 0.8705456852912903
+          }
+        ],
+        "depth": 6,
+        "elapsed_ms": 994,
+        "elapsed_us": 994733,
+        "eval_calls": 5968079,
+        "move": "e2e3",
+        "opening_variety": false,
+        "search_variant": "model_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "alpha_beta_first",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "e1g1",
+            "probability": 1.0,
+            "score": 6.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 10,
+        "elapsed_us": 10187,
+        "eval_calls": 51,
+        "move": "e1g1",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "alpha_beta_first",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 2.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 8,
+        "elapsed_us": 8174,
+        "eval_calls": 46,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "alpha_beta_first",
+      "requested_depth": 1,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.0
+          }
+        ],
+        "depth": 1,
+        "elapsed_ms": 10,
+        "elapsed_us": 10245,
+        "eval_calls": 36,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "alpha_beta_first",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 0.0
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 12,
+        "elapsed_us": 12555,
+        "eval_calls": 1664,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "alpha_beta_first",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": -5.0
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 10,
+        "elapsed_us": 10371,
+        "eval_calls": 976,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "alpha_beta_first",
+      "requested_depth": 2,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 2.0
+          }
+        ],
+        "depth": 2,
+        "elapsed_ms": 12,
+        "elapsed_us": 12402,
+        "eval_calls": 1145,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "alpha_beta_first",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 9,
+      "forward_calls": 1,
+      "policy_positions": 33,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 5.0
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 17,
+        "elapsed_us": 17823,
+        "eval_calls": 17797,
+        "move": "f3g5",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "alpha_beta_first",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 1,
+      "forward_calls": 1,
+      "policy_positions": 25,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": -1.0
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 14,
+        "elapsed_us": 14356,
+        "eval_calls": 11228,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "alpha_beta_first",
+      "requested_depth": 3,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3,
+      "forward_calls": 1,
+      "policy_positions": 34,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3e5",
+            "probability": 1.0,
+            "score": 7.0
+          }
+        ],
+        "depth": 3,
+        "elapsed_ms": 17,
+        "elapsed_us": 17828,
+        "eval_calls": 14955,
+        "move": "f3e5",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "alpha_beta_first",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 764,
+      "forward_calls": 317,
+      "policy_positions": 9520,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 10.202330589294434
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 2241,
+        "elapsed_us": 2241985,
+        "eval_calls": 69340,
+        "move": "f3g5",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "alpha_beta_first",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 145,
+      "forward_calls": 117,
+      "policy_positions": 3280,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": -2.1246306896209717
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 617,
+        "elapsed_us": 617276,
+        "eval_calls": 23965,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "alpha_beta_first",
+      "requested_depth": 4,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 802,
+      "forward_calls": 324,
+      "policy_positions": 9477,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "b1c3",
+            "probability": 1.0,
+            "score": 4.216287612915039
+          }
+        ],
+        "depth": 4,
+        "elapsed_ms": 2154,
+        "elapsed_us": 2154879,
+        "eval_calls": 49806,
+        "move": "b1c3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "alpha_beta_first",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 898,
+      "forward_calls": 404,
+      "policy_positions": 11640,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 29.403202056884766
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 2633,
+        "elapsed_us": 2633560,
+        "eval_calls": 567231,
+        "move": "f3g5",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "alpha_beta_first",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 280,
+      "forward_calls": 207,
+      "policy_positions": 5560,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 5.131519794464111
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 1120,
+        "elapsed_us": 1120438,
+        "eval_calls": 182284,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "alpha_beta_first",
+      "requested_depth": 5,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 962,
+      "forward_calls": 440,
+      "policy_positions": 12305,
+      "result": {
+        "budget_exhausted": false,
+        "candidates": [
+          {
+            "move": "a2a3",
+            "probability": 1.0,
+            "score": 24.53748321533203
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 2945,
+        "elapsed_us": 2945841,
+        "eval_calls": 495428,
+        "move": "a2a3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "italian",
+      "variant": "alpha_beta_first",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3393,
+      "forward_calls": 1802,
+      "policy_positions": 39072,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "f3g5",
+            "probability": 1.0,
+            "score": 29.403202056884766
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10024,
+        "elapsed_us": 10024996,
+        "eval_calls": 1332742,
+        "move": "f3g5",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "ruy_lopez",
+      "variant": "alpha_beta_first",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3315,
+      "forward_calls": 1973,
+      "policy_positions": 33732,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "a4b3",
+            "probability": 1.0,
+            "score": 5.131519794464111
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10017,
+        "elapsed_us": 10017210,
+        "eval_calls": 953236,
+        "move": "a4b3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    },
+    {
+      "case": "london",
+      "variant": "alpha_beta_first",
+      "requested_depth": 6,
+      "cache": "empty",
+      "budget_ms": 10000,
+      "cpu_ticks": 3400,
+      "forward_calls": 2012,
+      "policy_positions": 37664,
+      "result": {
+        "budget_exhausted": true,
+        "candidates": [
+          {
+            "move": "a2a3",
+            "probability": 1.0,
+            "score": 24.53748321533203
+          }
+        ],
+        "depth": 5,
+        "elapsed_ms": 10017,
+        "elapsed_us": 10017835,
+        "eval_calls": 937652,
+        "move": "a2a3",
+        "opening_variety": false,
+        "search_variant": "alpha_beta_first"
+      },
+      "selected_threads": 8
+    }
+  ],
+  "cpu": 1,
+  "gpu": "T4",
+  "production_budget_unchanged": true
+}

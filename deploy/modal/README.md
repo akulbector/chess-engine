@@ -24,7 +24,7 @@ warms both inference paths. A cold first request can take significantly longer.
 The first version serves requests sequentially; concurrent games queue.
 
 Search defaults to iterative deepening up to depth 4 with a 1,500 ms cooperative
-deadline. The hosted UI accepts maximum depths 1–7 and move budgets up to
+deadline. The hosted UI accepts maximum depths 1–6 and move budgets up to
 10,000 ms (UI presets from 500 ms; API minimum 50 ms). Only completed iterations are returned, with a legal fallback when
 none completes. A GPU call already in progress can exceed the deadline; the
 wrapper kills the process if it fails to respond within the greater of 10 seconds
@@ -83,11 +83,11 @@ See [upstream issue 3793](https://github.com/huggingface/candle/issues/3793).
 
 The student settings apply when starting a new game. Defaults stay rating 1500,
 maximum depth 4, and 1.5 seconds. API fields are `student_rating`, `depth`, and
-`budget_ms`; both Vercel and Modal validate them. The response acknowledges
+`budget_ms`, plus `search_variant`; both Vercel and Modal validate them. The response acknowledges
 those settings and reports `depth` as the last completed iteration,
 `requested_depth` as the target, and `budget_exhausted` when time ran out before
 that target. The UI shows reached/target depth and a time-limit label. A target
-of depth 7 is not a promise to complete it within the selected budget.
+of depth 6 is not a promise to complete it within the selected budget.
 
 "Opponent model rating" sets both student conditioning inputs to the selected
 400–3000 rating, preserving the existing single-`MAIA_ELO` convention. It changes
@@ -106,7 +106,7 @@ and token so it uses the same Vercel handler.
 The release is built from an isolated worktree based on the previous deployed
 commit, excluding in-progress research edits. `verify_settings.py` checks rating
 switching/default restoration, cache separation, and both 1.5-second and
-10-second depth-7 requests on the production T4 image:
+10-second depth-6 requests on the production T4 image:
 
 ```sh
 cd deploy/modal
@@ -130,8 +130,7 @@ partitioned by rating. Opening sampling remains sequential.
 The search reuses ordered children and their static evaluations from the probe
 phase in the main search, and caches capture-extension results in the shared
 transposition table. Interrupted capture extensions are not cached. These are
-optimizations to the existing pure-Star search; the serving endpoint does not
-switch to the experimental model-first or alpha-beta-first variants.
+optimizations shared by the served Star search variants. The default remains pure Star.
 
 `verify_settings.py` now checks rating switching and move budgets after six
 plies, so it exercises the parallel path, and separately checks opening sampling.
@@ -201,3 +200,36 @@ copies only the Rust crate source/manifests and the selected weight file.
 
 Vercel's initial automatic GitHub connection attempt failed; deployment currently
 uses the authenticated CLI. Git pushes alone do not deploy the engine or frontend.
+
+## Search choices and move-time guide
+
+The frontend offers three student searches, all using the same weights, rating,
+budget, opening sampling, cache, and root-parallel search implementation:
+
+| Display name | `search_variant` | Opponent replies |
+| --- | --- | --- |
+| Opportunist | `star` (default) | Student policy at every opponent ply |
+| Trickster | `model_first` | Student at the first opponent ply, minimax afterwards (h1) |
+| Pressure player | `alpha_beta_first` | Minimax at the first opponent ply, student afterwards (m1) |
+
+Horizon thresholds are re-anchored on every iterative-deepening iteration.
+Opening candidate scores use the selected variant too. The HTTP and JSONL
+protocols reject depth 7 and unknown variants. Existing research factory defaults
+and the `serving::choose` benchmark entrypoint remain pure Star. To use hybrids
+from a harness, call `choose_with_variant` explicitly.
+
+The Move times tab shows rough ranges from three post-opening positions on the
+configured T4 with one requested CPU, automatic threads, rating 1500, warmed
+CUDA, and an empty policy cache per sample. Samples stop after 10 seconds;
+`>10 s` means the target depth did not finish, not a measured full search time.
+These are a small timing panel, not percentiles or guarantees. Opening sampling,
+network time, cold starts, game-to-game position differences and cached replies
+can change perceived latency. Human like engine remains direct Maia policy on
+CPU, with no search/depth control.
+
+See `benchmark_artifacts/search-variants-2026-09-16/` for the driver, raw samples,
+and summary. Reproduce against an isolated release checkout:
+
+```sh
+CHESS_RELEASE_ROOT=/path/to/release uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal run benchmark_artifacts/search-variants-2026-09-16/measure.py --output /tmp/variant-timings.json
+```

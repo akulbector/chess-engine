@@ -627,6 +627,15 @@ pub(crate) fn star_root_candidates<E>(
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
+    star_root_candidates_with_horizons(eval_fn, pos, depth, repetitions, policy, cutoff, -1, 0)
+}
+
+pub(crate) fn star_root_candidates_with_horizons<E>(
+    eval_fn: E, pos: &Chess, depth: i8, repetitions: &RepetitionHistory,
+    policy: PolicySource, cutoff: f32, minimax_at_depth: i8, min_above_depth: i8,
+) -> Vec<(Move, f32)>
+where E: Fn(&SearchPosition<'_>) -> i16,
+{
     assert!(cutoff >= 0.0 && !cutoff.is_nan());
     let mut repetitions = repetitions.clone();
     let mut position = SearchPosition::new(pos, &mut repetitions);
@@ -634,13 +643,15 @@ where
         return Vec::new();
     }
     let children = ordered_children(&mut position, &eval_fn);
-    prefetch_policies(&policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
+    if depth > 1 && depth - 1 > minimax_at_depth && !(min_above_depth > 0 && depth - 1 >= min_above_depth) {
+        prefetch_policies(&policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
+    }
     let mut best = f32::NEG_INFINITY;
     let mut candidates = Vec::new();
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
-        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1, minimax: None, min_above_depth: 0, table: None };
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None };
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)

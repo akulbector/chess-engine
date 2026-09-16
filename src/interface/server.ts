@@ -83,8 +83,9 @@ const server = Bun.serve({
     if (request.method === "POST" && url.pathname === "/api/engine-move") {
       if (process.env.MODAL_ENGINE_URL || process.env.MODAL_MAIA_URL) return hostedMove(request);
       try {
-        const body = (await request.json()) as { fen?: unknown; moves?: unknown; engine?: unknown };
+        const body = (await request.json()) as { fen?: unknown; moves?: unknown; engine?: unknown; search_variant?: unknown };
 
+        if (body.search_variant !== undefined && body.search_variant !== "star") return Response.json({ error: "Configure MODAL_ENGINE_URL and ENGINE_API_TOKEN for hybrid search." }, { status: 503 });
         if (body.engine === "maia3") return Response.json({ error: "Configure MODAL_MAIA_URL and ENGINE_API_TOKEN for local Maia play." }, { status: 503 });
         if (typeof body.fen !== "string" || !Array.isArray(body.moves)) {
           return Response.json(

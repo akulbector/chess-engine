@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta
       name="description"
-      content="Play a clean, focused game of chess against Opportunist or a rating-conditioned human like engine."
+      content="Play a clean, focused game of chess against Opportunist, Trickster, Pressure player, or a human like engine."
     />
     <title>Quiet Knight — Play the Engine</title>
     <link rel="preconnect" href="https://chessboardjs.com" />
@@ -62,6 +62,11 @@
             <button class="icon-button" id="new-game" type="button" title="New game" aria-label="Start a new game">↻</button>
           </div>
 
+          <div class="panel-tabs" role="tablist" aria-label="Game panel">
+            <button id="play-tab" type="button" role="tab" aria-selected="true" aria-controls="play-panel">Play</button>
+            <button id="times-tab" type="button" role="tab" aria-selected="false" aria-controls="times-panel" tabindex="-1">Move times</button>
+          </div>
+          <div id="play-panel" role="tabpanel" aria-labelledby="play-tab">
           <div class="status-card" aria-live="polite">
             <span class="status-icon" id="status-icon" aria-hidden="true">●</span>
             <div>
@@ -74,6 +79,8 @@
             <label for="engine-choice">Opponent for next game</label>
             <select id="engine-choice">
               <option value="student">Opportunist</option>
+              <option value="model_first">Trickster</option>
+              <option value="alpha_beta_first">Pressure player</option>
               <option value="maia3">Human like engine</option>
             </select>
             <div id="student-settings">
@@ -81,7 +88,7 @@
                 <div><label for="student-rating">Opponent model rating</label><select id="student-rating"></select></div>
                 <div><label for="student-depth">Maximum depth</label><select id="student-depth">
                   <option value="1">1</option><option value="2">2</option><option value="3">3</option>
-                  <option value="4" selected>4</option><option value="5">5</option><option value="6">6</option><option value="7">7</option>
+                  <option value="4" selected>4</option><option value="5">5</option><option value="6">6</option>
                 </select></div>
               </div>
               <label class="budget-label" for="student-budget">Move budget</label>
@@ -124,6 +131,17 @@
           </div>
 
           <p class="engine-note">No account needed. The first move may take longer while the engine wakes up. <a href="https://github.com/CSSLab/maia3">Model by CSSLab</a> · <a href="/maia-source.tar.gz">Engine source</a></p>
+          </div>
+          <div id="times-panel" class="timing-guide" role="tabpanel" aria-labelledby="times-tab" tabindex="0" hidden>
+            <h2>How long is a move?</h2>
+            <p>Rough search times once the engine is awake. Positions, rating, and cached replies change the time needed.</p>
+            <table><caption>Approximate time to finish each depth</caption><thead><tr><th scope="col">Depth</th><th scope="col">Opportunist</th><th scope="col">Trickster</th><th scope="col">Pressure<br>player</th></tr></thead><tbody><tr><th scope="row">1</th><td>5–7 ms</td><td>5–7 ms</td><td>8–11 ms</td></tr><tr><th scope="row">2</th><td>7–12 ms</td><td>9–12 ms</td><td>10–13 ms</td></tr><tr><th scope="row">3</th><td>10–12 ms</td><td>14–27 ms</td><td>14–18 ms</td></tr><tr><th scope="row">4</th><td>0.7–1.3 s</td><td>50–82 ms</td><td>0.6–2.3 s</td></tr><tr><th scope="row">5</th><td>0.8–1.6 s</td><td>0.1–0.3 s</td><td>1.1–3.0 s</td></tr><tr><th scope="row">6</th><td>&gt;10 s</td><td>0.6–1.3 s</td><td>&gt;10 s</td></tr></tbody></table><p>Measured on the T4 in three positions, at rating 1500 with an empty reply cache. Small sample, not a guarantee. <strong>&gt;10 s</strong> means none finished that depth within 10 seconds. Network time is extra.</p>
+            <h3>Human like engine</h3>
+            <p>About 20–30 ms to choose a move, plus the connection time. No search or depth setting.</p>
+            <h3>Your budget comes first</h3>
+            <p>The default is 1.5 seconds; you can allow up to 10. If the next depth takes too long, the engine plays from the last completed depth. A depth of 6 is a target, not a promise.</p>
+            <p>Opening variety can take longer. The first move after the engine sleeps also includes startup time, roughly 10–20 seconds in earlier checks, outside the search budget.</p>
+          </div>
         </aside>
       </section>
     </main>

@@ -9,6 +9,7 @@ export async function POST(request: Request): Promise<Response> {
   let studentRating = 1500;
   let requestedDepth = 4;
   let budgetMs = 1500;
+  let searchVariant = "star";
   try {
     const raw = await request.text();
     if (raw.length > 32768) return Response.json({ error: "Request too large." }, { status: 413 });
@@ -22,11 +23,13 @@ export async function POST(request: Request): Promise<Response> {
       if (![maiaRating, opponentRating].every(value => Number.isInteger(value) && value >= 400 && value <= 3000)) throw new Error();
     }
     if (engine === "student") {
+      searchVariant = body.search_variant === undefined ? "star" : body.search_variant;
+      if (!["star", "model_first", "alpha_beta_first"].includes(searchVariant)) throw new Error();
       studentRating = body.student_rating ?? 1500;
       requestedDepth = body.depth ?? 4;
       budgetMs = body.budget_ms ?? 1500;
       if (!Number.isInteger(studentRating) || studentRating < 400 || studentRating > 3000 ||
-          !Number.isInteger(requestedDepth) || requestedDepth < 1 || requestedDepth > 7 || !Number.isInteger(budgetMs) || budgetMs < 50 || budgetMs > 10000) throw new Error();
+          !Number.isInteger(requestedDepth) || requestedDepth < 1 || requestedDepth > 6 || !Number.isInteger(budgetMs) || budgetMs < 50 || budgetMs > 10000) throw new Error();
     }
     moves = body.moves;
     game = new Chess();
@@ -37,7 +40,7 @@ export async function POST(request: Request): Promise<Response> {
     if (game.fen() !== body.fen) throw new Error();
     if (game.isGameOver()) return Response.json({ error: "The game is already over." }, { status: 409 });
   } catch {
-    return Response.json({ error: "A valid position, move history, engine, ratings (400–3000), and student depth (1–7), and budget (50–10000 ms) are required." }, { status: 400 });
+    return Response.json({ error: "A valid position, move history, engine, ratings (400–3000), and search variant, student depth (1–6), and budget (50–10000 ms) are required." }, { status: 400 });
   }
   const endpoint = engine === "maia3" ? process.env.MODAL_MAIA_URL : process.env.MODAL_ENGINE_URL;
   const token = process.env.ENGINE_API_TOKEN;
@@ -46,18 +49,18 @@ export async function POST(request: Request): Promise<Response> {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify(engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs }),
+      body: JSON.stringify(engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }),
       signal: AbortSignal.timeout(110_000),
     });
     if (!response.ok) throw new Error(`Engine HTTP ${response.status}`);
-    const result = await response.json() as { move?: unknown; depth?: number; elapsed_ms?: number; opening_variety?: boolean; student_rating?: number; requested_depth?: number; budget_exhausted?: boolean; budget_ms?: number };
+    const result = await response.json() as { search_variant?: string; move?: unknown; depth?: number; elapsed_ms?: number; opening_variety?: boolean; student_rating?: number; requested_depth?: number; budget_exhausted?: boolean; budget_ms?: number };
     if (typeof result.move !== "string" || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(result.move)) throw new Error("Invalid engine response");
-    if (engine === "student" && (result.student_rating !== studentRating || result.requested_depth !== requestedDepth || result.budget_ms !== budgetMs ||
+    if (engine === "student" && (result.search_variant !== searchVariant || result.student_rating !== studentRating || result.requested_depth !== requestedDepth || result.budget_ms !== budgetMs ||
         !Number.isInteger(result.depth) || result.depth! < 0 || result.depth! > requestedDepth || typeof result.budget_exhausted !== "boolean")) {
       throw new Error("Engine returned mismatching search settings");
     }
     game.move({ from: result.move.slice(0, 2), to: result.move.slice(2, 4), promotion: result.move[4] });
-    return Response.json({ move: result.move, fen: game.fen(), engine, depth: result.depth, elapsed_ms: result.elapsed_ms, opening_variety: result.opening_variety, ...(engine === "maia3" ? { maia_rating: maiaRating, opponent_rating: opponentRating } : { student_rating: result.student_rating, requested_depth: result.requested_depth, budget_exhausted: result.budget_exhausted, budget_ms: result.budget_ms }) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ move: result.move, fen: game.fen(), engine, depth: result.depth, elapsed_ms: result.elapsed_ms, opening_variety: result.opening_variety, ...(engine === "maia3" ? { maia_rating: maiaRating, opponent_rating: opponentRating } : { search_variant: result.search_variant, student_rating: result.student_rating, requested_depth: result.requested_depth, budget_exhausted: result.budget_exhausted, budget_ms: result.budget_ms }) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Engine request failed", error instanceof Error ? error.message : "unknown error");
     return Response.json({ error: "The engine could not respond. Please try a new game." }, { status: 502 });

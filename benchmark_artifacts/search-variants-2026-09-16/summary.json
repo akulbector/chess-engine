@@ -1,0 +1,192 @@
+[
+  {
+    "depth": 1,
+    "star": {
+      "label": "5\u20137 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        6.062,
+        5.19,
+        5.288
+      ]
+    },
+    "model_first": {
+      "label": "5\u20137 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        6.961,
+        5.782,
+        6.738
+      ]
+    },
+    "alpha_beta_first": {
+      "label": "8\u201311 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        10.187,
+        8.174,
+        10.245
+      ]
+    }
+  },
+  {
+    "depth": 2,
+    "star": {
+      "label": "7\u201312 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        11.156,
+        10.481,
+        7.739
+      ]
+    },
+    "model_first": {
+      "label": "9\u201312 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        11.849,
+        9.925,
+        11.713
+      ]
+    },
+    "alpha_beta_first": {
+      "label": "10\u201313 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        12.555,
+        10.371,
+        12.402
+      ]
+    }
+  },
+  {
+    "depth": 3,
+    "star": {
+      "label": "10\u201312 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        11.873,
+        10.058,
+        11.651
+      ]
+    },
+    "model_first": {
+      "label": "14\u201327 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        24.581,
+        26.436,
+        14.9
+      ]
+    },
+    "alpha_beta_first": {
+      "label": "14\u201318 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        17.823,
+        14.356,
+        17.828
+      ]
+    }
+  },
+  {
+    "depth": 4,
+    "star": {
+      "label": "0.7\u20131.3 s",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        1165.444,
+        704.756,
+        1255.004
+      ]
+    },
+    "model_first": {
+      "label": "50\u201382 ms",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        81.723,
+        50.678,
+        60.513
+      ]
+    },
+    "alpha_beta_first": {
+      "label": "0.6\u20132.3 s",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        2241.985,
+        617.276,
+        2154.879
+      ]
+    }
+  },
+  {
+    "depth": 5,
+    "star": {
+      "label": "0.8\u20131.6 s",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        1512.871,
+        871.115,
+        1462.44
+      ]
+    },
+    "model_first": {
+      "label": "0.1\u20130.3 s",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        256.897,
+        123.145,
+        145.249
+      ]
+    },
+    "alpha_beta_first": {
+      "label": "1.1\u20133.0 s",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        2633.56,
+        1120.438,
+        2945.841
+      ]
+    }
+  },
+  {
+    "depth": 6,
+    "star": {
+      "label": ">10 s",
+      "completed": 0,
+      "censored": 3,
+      "completed_ms": []
+    },
+    "model_first": {
+      "label": "0.6\u20131.3 s",
+      "completed": 3,
+      "censored": 0,
+      "completed_ms": [
+        1239.716,
+        600.136,
+        994.733
+      ]
+    },
+    "alpha_beta_first": {
+      "label": ">10 s",
+      "completed": 0,
+      "censored": 3,
+      "completed_ms": []
+    }
+  }
+]
