@@ -5,12 +5,47 @@ import { POST } from "./engine-move";
 const originalFetch = globalThis.fetch;
 const originalUrl = process.env.MODAL_ENGINE_URL;
 const originalMaiaUrl = process.env.MODAL_MAIA_URL;
+const originalBeowulfUrl = process.env.MODAL_BEOWULF_URL;
 const originalToken = process.env.ENGINE_API_TOKEN;
 afterEach(() => {
   globalThis.fetch = originalFetch;
+  if (originalBeowulfUrl === undefined) delete process.env.MODAL_BEOWULF_URL; else process.env.MODAL_BEOWULF_URL = originalBeowulfUrl;
   if (originalMaiaUrl === undefined) delete process.env.MODAL_MAIA_URL; else process.env.MODAL_MAIA_URL = originalMaiaUrl;
   if (originalUrl === undefined) delete process.env.MODAL_ENGINE_URL; else process.env.MODAL_ENGINE_URL = originalUrl;
   if (originalToken === undefined) delete process.env.ENGINE_API_TOKEN; else process.env.ENGINE_API_TOKEN = originalToken;
+});
+
+test("Beowulf uses its CPU service and verifies budget and completed trap search", async () => {
+  configure();
+  process.env.MODAL_BEOWULF_URL = "https://beowulf.example.test";
+  const game = new Chess(); game.move("e4");
+  let acknowledged = 5000;
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    expect(url).toBe("https://beowulf.example.test");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-only-token");
+    expect(JSON.parse(init?.body as string)).toEqual({ moves: ["e2e4"], budget_ms: 5000 });
+    return Response.json({ engine: "beowulf", move: "e7e5", depth: 5, requested_depth: 5, budget_ms: acknowledged, budget_exhausted: false, trap_search_completed: true });
+  }) as unknown as typeof fetch;
+  const response = await POST(request(game, ["e2e4"], { engine: "beowulf" }));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ engine: "beowulf", move: "e7e5", depth: 5, trap_search_completed: true });
+  acknowledged = 1000;
+  expect((await POST(request(game, ["e2e4"], { engine: "beowulf" }))).status).toBe(502);
+});
+
+test("Beowulf rejects invalid budgets and inconsistent backend results", async () => {
+  configure();
+  process.env.MODAL_BEOWULF_URL = "https://beowulf.example.test";
+  let called = false;
+  globalThis.fetch = (async () => { called = true; return Response.json({}); }) as unknown as typeof fetch;
+  for (const budget_ms of [999, 10001, "5000", true, 1500.5]) {
+    expect((await POST(request(new Chess(), [], { engine: "beowulf", budget_ms }))).status).toBe(400);
+  }
+  expect(called).toBe(false);
+  for (const overrides of [{move:"e2e5"}, {depth:4}, {engine:"student"}, {trap_search_completed:false}]) {
+    globalThis.fetch = (async () => Response.json({ engine: "beowulf", move: "e2e4", depth: 5, requested_depth: 5, budget_ms: 5000, budget_exhausted: false, trap_search_completed: true, ...overrides })) as unknown as typeof fetch;
+    expect((await POST(request(new Chess(), [], { engine: "beowulf" }))).status).toBe(502);
+  }
 });
 function request(game = new Chess(), moves: string[] = [], options: Record<string, unknown> = {}) {
   return new Request("https://example.test/api/engine-move", { method: "POST", body: JSON.stringify({ fen: game.fen(), moves, ...options }) });

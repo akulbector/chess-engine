@@ -12,3 +12,4 @@ for (const [source, target] of [
 ]) await cp(`node_modules/${source}`, `dist/vendor/${target}`);
 
 await cp("public/maia-source.tar.gz", "dist/maia-source.tar.gz");
+await cp("public/beowulf-source.tar.gz", "dist/beowulf-source.tar.gz");

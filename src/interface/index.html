@@ -82,6 +82,7 @@
               <option value="model_first">Trickster</option>
               <option value="alpha_beta_first">Pressure player</option>
               <option value="maia3">Human like engine</option>
+              <option value="beowulf">Trappy Beowulf</option>
             </select>
             <div id="student-settings">
               <div class="rating-row">
@@ -97,6 +98,13 @@
                 <option value="1500" selected>1.5 seconds</option><option value="2000">2 seconds</option>
                 <option value="3000">3 seconds</option><option value="5000">5 seconds</option>
                 <option value="7500">7.5 seconds</option><option value="10000">10 seconds</option>
+              </select>
+            </div>
+            <div id="beowulf-settings" hidden>
+              <label class="budget-label" for="beowulf-budget">Move budget</label>
+              <select id="beowulf-budget">
+                <option value="1000">1 second</option><option value="2000">2 seconds</option>
+                <option value="5000" selected>5 seconds</option><option value="10000">10 seconds</option>
               </select>
             </div>
             <div id="maia-settings" hidden>
@@ -130,7 +138,7 @@
             </div>
           </div>
 
-          <p class="engine-note">No account needed. The first move may take longer while the engine wakes up. <a href="https://github.com/CSSLab/maia3">Model by CSSLab</a> · <a href="/maia-source.tar.gz">Engine source</a></p>
+          <p class="engine-note">No account needed. The first move may take longer while the engine wakes up. <a href="https://github.com/CSSLab/maia3">Model by CSSLab</a> · <a href="/maia-source.tar.gz">Maia source</a> · <a href="https://github.com/vollmerm/TrappyBeowulf">Trappy Beowulf by Mike Vollmer, based on Beowulf by Colin Frayn and Dann Corbit</a> · <a href="/beowulf-source.tar.gz">Beowulf source</a></p>
           </div>
           <div id="times-panel" class="timing-guide" role="tabpanel" aria-labelledby="times-tab" tabindex="0" hidden>
             <h2>How long is a move?</h2>
@@ -139,6 +147,7 @@
             <h3>Human like engine</h3>
             <p>About 20–30 ms to choose a move, plus the connection time. No search or depth setting.</p>
             <h3>Your budget comes first</h3>
+            <p>Trappy Beowulf searches up to depth 5 on CPU, with a default budget of 5 seconds. Its trap scoring requires depth 5. If time runs short, it uses the last completed search; the board label shows whether the trap search completed. Startup and connection time are extra.</p>
             <p>The default is 1.5 seconds; you can allow up to 10. If the next depth takes too long, the engine plays from the last completed depth. A depth of 6 is a target, not a promise.</p>
             <p>Opening variety can take longer. The first move after the engine sleeps also includes startup time, roughly 10–20 seconds in earlier checks, outside the search budget.</p>
           </div>

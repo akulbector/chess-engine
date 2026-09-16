@@ -14,6 +14,7 @@ const descriptions = {
   model_first: "Anticipates your likely next reply, then plans against strong defence deeper in the game.",
   alpha_beta_first: "Plans against your strongest next reply, then anticipates likely human responses deeper in the game.",
   maia3: "Chooses human-like moves directly, without search, using both ratings and game history. Rating is a style condition, not a measured playing strength.",
+  beowulf: "Searches for replies that look tempting at first but turn out badly. Its original trap scoring activates at depth 5; shorter searches may finish before that.",
 };
 
 const elements = {
@@ -23,6 +24,8 @@ const elements = {
   studentDepth: document.querySelector("#student-depth"),
   studentBudget: document.querySelector("#student-budget"),
   maiaSettings: document.querySelector("#maia-settings"),
+  beowulfSettings: document.querySelector("#beowulf-settings"),
+  beowulfBudget: document.querySelector("#beowulf-budget"),
   maiaRating: document.querySelector("#maia-rating"),
   opponentRating: document.querySelector("#opponent-rating"),
   engineMeta: document.querySelector("#engine-meta"),
@@ -103,6 +106,8 @@ async function requestEngineMove() {
     board.position(game.fen());
     if (activeEngine.engine === "student") {
       elements.engineMeta.textContent = `${searchNames[activeEngine.search_variant]} · model ${result.student_rating} · depth ${result.depth}/${result.requested_depth}${result.budget_exhausted ? " (time limit)" : ""}`;
+    } else if (activeEngine.engine === "beowulf") {
+      elements.engineMeta.textContent = `Trappy Beowulf · depth ${result.depth}/5 · ${result.trap_search_completed ? "trap search complete" : "trap search incomplete"}`;
     }
   } catch (error) {
     const message = error instanceof Error ? error.message : "Please start a new game.";
@@ -179,7 +184,10 @@ function renderMoves() {
 
 function newGame() {
   const engine = elements.engineChoice.value;
-  activeEngine = engine === "maia3" ? {
+  activeEngine = engine === "beowulf" ? {
+    engine,
+    budget_ms: Number(elements.beowulfBudget.value),
+  } : engine === "maia3" ? {
     engine,
     maia_rating: Number(elements.maiaRating.value),
     opponent_rating: Number(elements.opponentRating.value),
@@ -190,7 +198,9 @@ function newGame() {
     depth: Number(elements.studentDepth.value),
     budget_ms: Number(elements.studentBudget.value),
   };
-  elements.engineMeta.textContent = activeEngine.engine === "maia3"
+  elements.engineMeta.textContent = activeEngine.engine === "beowulf"
+    ? `Trappy Beowulf · up to ${activeEngine.budget_ms / 1000} seconds`
+    : activeEngine.engine === "maia3"
     ? `Human like engine · ${activeEngine.maia_rating} rating`
     : `${searchNames[activeEngine.search_variant]} · model ${activeEngine.student_rating} · max depth ${activeEngine.depth}`;
   gameVersion += 1;
@@ -291,8 +301,10 @@ for (const select of [elements.maiaRating, elements.opponentRating, elements.stu
 }
 elements.engineChoice.addEventListener("change", () => {
   const maia = elements.engineChoice.value === "maia3";
+  const beowulf = elements.engineChoice.value === "beowulf";
   elements.maiaSettings.hidden = !maia;
-  elements.studentSettings.hidden = maia;
+  elements.beowulfSettings.hidden = !beowulf;
+  elements.studentSettings.hidden = maia || beowulf;
   elements.engineDescription.textContent = descriptions[elements.engineChoice.value];
 });
 

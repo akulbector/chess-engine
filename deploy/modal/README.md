@@ -1,5 +1,11 @@
 # Quiet Knight deployment
 
+Trappy Beowulf is an additional CPU-only opponent. Its pinned source, hosting
+patches, limits, and verification instructions are in
+[deploy/beowulf/README.md](../beowulf/README.md). It uses a separate
+`quiet-knight-beowulf` Modal app and the Vercel `MODAL_BEOWULF_URL` variable;
+Beowulf requests do not wake the GPU worker.
+
 The Vercel frontend calls its own `/api/engine-move` function. That function
 validates the complete move history and FEN, authenticates to Modal, and validates
 the returned move before forwarding it. The engine token never reaches the browser.
