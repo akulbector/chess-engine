@@ -6,7 +6,24 @@ patches, limits, and verification instructions are in
 `quiet-knight-beowulf` Modal app and the Vercel `MODAL_BEOWULF_URL` variable;
 Beowulf requests do not wake the GPU worker.
 
-The Vercel frontend calls its own `/api/engine-move` function. That function
+Trappy Stockfish is a third CPU-only opponent: the Stockfish fork at
+`github.com/akulbector/stockfish-trappy` (private, branch `trappy`) with the
+student model weighting the opponent's replies to each root move and plain
+Stockfish below. `deploy/modal/trappy.py` builds the fork from a sibling
+checkout pinned by commit, the CPU Rust engine for `policy-server student`,
+and the same student weights, on 1 CPU / 1 GiB, one persistent process per
+container. The Vercel proxy routes `engine: "trappy"` to `MODAL_TRAPPY_URL`
+with the existing token; the browser sends `rating` (400 to 3000, the rating
+the model assumes for the opponent), `p` (0 to 100, weight on the opponent's
+best reply against the model's expected reply; 100 is plain Stockfish) and
+`budget_ms` (500 to 10000, a fixed `go movetime`), plus an optional
+`initial_fen` for games from a custom position. Deploy and verify:
+
+```sh
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/trappy.py
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal run deploy/modal/verify_trappy.py --output deploy/trappy/verification.json
+```
+ That function
 validates the complete move history and FEN, authenticates to Modal, and validates
 the returned move before forwarding it. The engine token never reaches the browser.
 

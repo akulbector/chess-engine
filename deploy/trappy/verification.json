@@ -1,0 +1,349 @@
+{
+ "endpoint": "https://akul-bector--quiet-knight-trappy-trappy-move.modal.run",
+ "startup_s": 3.79,
+ "native": [
+  {
+   "request": {
+    "moves": [],
+    "budget_ms": 1000,
+    "rating": 1500,
+    "p": 50
+   },
+   "engine": "trappy",
+   "move": "e2e4",
+   "elapsed_ms": 1000,
+   "budget_ms": 1000,
+   "rating": 1500,
+   "p": 50,
+   "depth": 13,
+   "seldepth": 26,
+   "nodes": 631611,
+   "score_cp": 34,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 20,
+    "hits": 392,
+    "misses": 20,
+    "batches": 1,
+    "failures": 0
+   }
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "budget_ms": 3000,
+    "rating": 1200,
+    "p": 0
+   },
+   "engine": "trappy",
+   "move": "c2c3",
+   "elapsed_ms": 3000,
+   "budget_ms": 3000,
+   "rating": 1200,
+   "p": 0,
+   "depth": 11,
+   "seldepth": 38,
+   "nodes": 1547249,
+   "score_cp": 59,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 33,
+    "hits": 704,
+    "misses": 33,
+    "batches": 1,
+    "failures": 0
+   }
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "budget_ms": 3000,
+    "rating": 1200,
+    "p": 100
+   },
+   "engine": "trappy",
+   "move": "b1c3",
+   "elapsed_ms": 3000,
+   "budget_ms": 3000,
+   "rating": 1200,
+   "p": 100,
+   "depth": 26,
+   "seldepth": 33,
+   "nodes": 1875108,
+   "score_cp": 14,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "off"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "c7c5",
+     "g1f3",
+     "d7d6",
+     "d2d4",
+     "c5d4",
+     "f3d4",
+     "g8f6",
+     "b1c3",
+     "a7a6"
+    ],
+    "budget_ms": 5000,
+    "rating": 2000,
+    "p": 50
+   },
+   "engine": "trappy",
+   "move": "c1e3",
+   "elapsed_ms": 5001,
+   "budget_ms": 5000,
+   "rating": 2000,
+   "p": 50,
+   "depth": 15,
+   "seldepth": 27,
+   "nodes": 2572271,
+   "score_cp": 42,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 43,
+    "hits": 959,
+    "misses": 43,
+    "batches": 1,
+    "failures": 0
+   }
+  },
+  {
+   "request": {
+    "initial_fen": "7k/8/8/8/8/8/K7/R7 b - - 90 42",
+    "moves": [
+     "h8g7"
+    ],
+    "budget_ms": 1000
+   },
+   "engine": "trappy",
+   "move": "a2b3",
+   "elapsed_ms": 999,
+   "budget_ms": 1000,
+   "rating": 1500,
+   "p": 50,
+   "depth": 18,
+   "seldepth": 10,
+   "nodes": 2307566,
+   "score_cp": 0,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 11,
+    "hits": 534,
+    "misses": 11,
+    "batches": 1,
+    "failures": 0
+   }
+  },
+  {
+   "request": {
+    "moves": [
+     "f2f3",
+     "e7e5",
+     "g2g4"
+    ],
+    "budget_ms": 500,
+    "rating": 800,
+    "p": 25
+   },
+   "engine": "trappy",
+   "move": "d8h4",
+   "elapsed_ms": 405,
+   "budget_ms": 500,
+   "rating": 800,
+   "p": 25,
+   "depth": 245,
+   "seldepth": 2,
+   "nodes": 7351,
+   "score_cp": null,
+   "score_mate": 1,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 1,
+    "hits": 243,
+    "misses": 30,
+    "batches": 1,
+    "failures": 0
+   }
+  }
+ ],
+ "http": [
+  {
+   "request": {
+    "moves": [],
+    "budget_ms": 1000,
+    "rating": 1500,
+    "p": 50
+   },
+   "status": 200,
+   "round_trip_ms": 4797,
+   "engine": "trappy",
+   "move": "e2e4",
+   "elapsed_ms": 1000,
+   "budget_ms": 1000,
+   "rating": 1500,
+   "p": 50,
+   "depth": 13,
+   "seldepth": 24,
+   "nodes": 840562,
+   "score_cp": 35,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 20,
+    "hits": 865,
+    "misses": 20,
+    "batches": 1,
+    "failures": 0
+   },
+   "model_sha256": "3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a",
+   "worker": "ta-01M3CDR4E1XWRYN9XA3GJVSGWR"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "budget_ms": 3000,
+    "rating": 1200,
+    "p": 0
+   },
+   "status": 200,
+   "round_trip_ms": 3328,
+   "engine": "trappy",
+   "move": "c2c3",
+   "elapsed_ms": 3000,
+   "budget_ms": 3000,
+   "rating": 1200,
+   "p": 0,
+   "depth": 12,
+   "seldepth": 36,
+   "nodes": 2170869,
+   "score_cp": 55,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 33,
+    "hits": 767,
+    "misses": 33,
+    "batches": 1,
+    "failures": 0
+   },
+   "model_sha256": "3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a",
+   "worker": "ta-01M3CDR4E1XWRYN9XA3GJVSGWR"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "budget_ms": 3000,
+    "rating": 1200,
+    "p": 100
+   },
+   "status": 200,
+   "round_trip_ms": 3314,
+   "engine": "trappy",
+   "move": "e1g1",
+   "elapsed_ms": 2999,
+   "budget_ms": 3000,
+   "rating": 1200,
+   "p": 100,
+   "depth": 27,
+   "seldepth": 34,
+   "nodes": 2532383,
+   "score_cp": 17,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "off",
+   "model_sha256": "3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a",
+   "worker": "ta-01M3CDR4E1XWRYN9XA3GJVSGWR"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "c7c5",
+     "g1f3",
+     "d7d6",
+     "d2d4",
+     "c5d4",
+     "f3d4",
+     "g8f6",
+     "b1c3",
+     "a7a6"
+    ],
+    "budget_ms": 5000,
+    "rating": 2000,
+    "p": 50
+   },
+   "status": 200,
+   "round_trip_ms": 5310,
+   "engine": "trappy",
+   "move": "c1e3",
+   "elapsed_ms": 5000,
+   "budget_ms": 5000,
+   "rating": 2000,
+   "p": 50,
+   "depth": 16,
+   "seldepth": 26,
+   "nodes": 3630805,
+   "score_cp": 42,
+   "score_mate": null,
+   "fork_commit": "deab242c3d45dd8db228193c9634f7e9dcc61c44",
+   "mode": "chance",
+   "policy": {
+    "rows": 43,
+    "hits": 1346,
+    "misses": 43,
+    "batches": 1,
+    "failures": 0
+   },
+   "model_sha256": "3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a",
+   "worker": "ta-01M3CDR4E1XWRYN9XA3GJVSGWR"
+  }
+ ],
+ "statuses": {
+  "unauthenticated": 401,
+  "invalid": 400
+ }
+}
