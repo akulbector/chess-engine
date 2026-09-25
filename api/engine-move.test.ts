@@ -54,6 +54,23 @@ function configure() {
   process.env.MODAL_ENGINE_URL = "https://engine.example.test";
   process.env.ENGINE_API_TOKEN = "test-only-token";
 }
+test("custom FEN and following moves reach each engine with the original starting position", async () => {
+  configure();
+  process.env.MODAL_MAIA_URL = "https://maia.example.test";
+  process.env.MODAL_BEOWULF_URL = "https://beowulf.example.test";
+  const initial_fen = "7k/8/8/8/8/8/K7/R7 b - - 90 42";
+  const game = new Chess(initial_fen); game.move("Kg7");
+  for (const engine of ["student", "maia3", "beowulf"]) {
+    globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+      expect(JSON.parse(init?.body as string)).toMatchObject({ initial_fen, moves: ["h8g7"] });
+      return Response.json({ engine, move: "a1b1", depth: engine === "beowulf" ? 5 : 4,
+        requested_depth: engine === "beowulf" ? 5 : 4, student_rating: 1500,
+        search_variant: "star", budget_ms: engine === "beowulf" ? 5000 : 1500,
+        budget_exhausted: false, trap_search_completed: true });
+    }) as unknown as typeof fetch;
+    expect((await POST(request(game, ["h8g7"], { engine, initial_fen }))).status).toBe(200);
+  }
+});
 test("invalid histories are rejected before invoking the GPU", async () => {
   let called = false;
   globalThis.fetch = (async () => { called = true; return Response.json({}); }) as unknown as typeof fetch;

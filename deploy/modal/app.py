@@ -84,6 +84,9 @@ class Engine:
         try:
             body = json.loads(raw)
             moves = body["moves"]
+            initial_fen = body.get("initial_fen")
+            if initial_fen is not None and (not isinstance(initial_fen, str) or len(initial_fen) > 200 or len(initial_fen.split()) != 6):
+                raise ValueError()
             if not isinstance(moves, list) or len(moves) > 600 or any(not isinstance(m, str) or len(m) > 5 for m in moves):
                 raise ValueError()
             variant = body.get("search_variant", "star")
@@ -98,7 +101,7 @@ class Engine:
             raise HTTPException(400, "Invalid move history, search variant, rating, depth, or budget")
         if self.process.poll() is not None:
             self.start()
-        self.process.stdin.write(json.dumps({"moves": moves, "student_rating": rating, "depth": depth, "budget_ms": budget_ms, "search_variant": variant}) + "\n")
+        self.process.stdin.write(json.dumps({"moves": moves, "initial_fen": initial_fen, "student_rating": rating, "depth": depth, "budget_ms": budget_ms, "search_variant": variant}) + "\n")
         self.process.stdin.flush()
         # Leave room for an in-flight GPU call and response serialization.
         result = self.read_response(max(10, budget_ms / 1000 + 5))

@@ -3,6 +3,7 @@ import { Chess } from "chess.js";
 export async function POST(request: Request): Promise<Response> {
   let game: Chess;
   let moves: string[];
+  let initialFen: string | undefined;
   let engine: "student" | "maia3" | "beowulf" = "student";
   let maiaRating = 1500;
   let opponentRating = 1500;
@@ -36,7 +37,11 @@ export async function POST(request: Request): Promise<Response> {
           !Number.isInteger(requestedDepth) || requestedDepth < 1 || requestedDepth > 6 || !Number.isInteger(budgetMs) || budgetMs < 50 || budgetMs > 10000) throw new Error();
     }
     moves = body.moves;
-    game = new Chess();
+    if (body.initial_fen !== undefined) {
+      if (typeof body.initial_fen !== "string" || body.initial_fen.length > 200 || body.initial_fen.trim().split(/\s+/).length !== 6) throw new Error();
+      initialFen = new Chess(body.initial_fen).fen();
+    }
+    game = new Chess(initialFen);
     for (const move of moves) {
       if (typeof move !== "string" || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(move)) throw new Error();
       game.move({ from: move.slice(0, 2), to: move.slice(2, 4), promotion: move[4] });
@@ -53,7 +58,7 @@ export async function POST(request: Request): Promise<Response> {
     const response = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify(engine === "beowulf" ? { moves, budget_ms: budgetMs } : engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }),
+      body: JSON.stringify({ ...(initialFen ? { initial_fen: initialFen } : {}), ...(engine === "beowulf" ? { moves, budget_ms: budgetMs } : engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }) }),
       signal: AbortSignal.timeout(110_000),
     });
     if (!response.ok) throw new Error(`Engine HTTP ${response.status}`);

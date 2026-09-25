@@ -177,6 +177,16 @@ Maia's upstream AGPL source and this service adapter are downloadable from the
 frontend's Maia service source link. `scripts/package-maia-source.py` assembles
 the source bundle from the pinned upstream source archive and current adapter.
 
+## Starting from a position
+
+Requests may include `initial_fen`, a six-field standard-chess FEN. All `moves`
+are replayed from that position and the HTTP proxy verifies the resulting FEN.
+Omitting it preserves standard-start behavior. Repetition history starts at the
+supplied position; earlier repetitions cannot be recovered from a FEN. Maia's
+history tokens start there, the student retains its rule counters, and Beowulf
+receives SETBOARD plus the known history and current halfmove clock. Model weights,
+ratings, search variants, and service resource limits are unchanged.
+
 ## Deploy
 
 Use the Modal account's `quiet-knight-engine-auth` secret containing

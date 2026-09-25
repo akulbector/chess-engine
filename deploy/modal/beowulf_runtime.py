@@ -21,7 +21,12 @@ def validate(body):
         raise ValueError('Invalid move history')
     if type(budget) is not int or not 1000 <= budget <= 10000:
         raise ValueError('Move budget must be 1000–10000 milliseconds')
-    board = chess.Board()
+    initial_fen = body.get('initial_fen', chess.STARTING_FEN)
+    if not isinstance(initial_fen, str) or len(initial_fen) > 200 or len(initial_fen.split()) != 6:
+        raise ValueError('Invalid starting FEN')
+    board = chess.Board(initial_fen)
+    if not board.is_valid():
+        raise ValueError('Illegal starting position')
     for uci in moves:
         if not isinstance(uci, str) or not re.fullmatch(r'[a-h][1-8][a-h][1-8][qrbn]?', uci):
             raise ValueError('Invalid move history')
@@ -49,7 +54,10 @@ def choose(body, binary='/opt/beowulf/beowulf'):
         position_verified = False
         # Search starts only after a synchronization response confirms that all
         # historical moves were consumed; do not close stdin during search.
-        commands = ['uci', 'force', 'sd 2', f'qktime {budget}', *moves, 'fen', 'isready']
+        initial = chess.Board(body['initial_fen']).fen() if 'initial_fen' in body else None
+        setup = [f'setboard {initial}'] if initial else []
+        clock = [f'qkhalfmoves {board.halfmove_clock}'] if initial else []
+        commands = ['uci', 'force', 'sd 2', f'qktime {budget}', *setup, *moves, *clock, 'fen', 'isready']
         try:
             process.stdin.write(('\n'.join(commands) + '\n').encode())
             deadline = started + budget / 1000 + 5

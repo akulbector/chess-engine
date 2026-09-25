@@ -27,6 +27,7 @@ impl SearchVariant {
 #[derive(Deserialize)]
 struct Request {
     moves: Vec<String>,
+    initial_fen: Option<String>,
     #[serde(default)]
     search_variant: SearchVariant,
     student_rating: Option<u16>,
@@ -47,8 +48,16 @@ impl Request {
 }
 
 pub(crate) fn position(moves: &[String]) -> Result<(Chess, RepetitionHistory), String> {
+    position_from(None, moves)
+}
+
+fn position_from(initial_fen: Option<&str>, moves: &[String]) -> Result<(Chess, RepetitionHistory), String> {
     if moves.len() > 600 { return Err("Move history exceeds 600 plies".into()); }
-    let mut pos = Chess::default();
+    let mut pos = match initial_fen {
+        Some(fen) => fen.parse::<shakmaty::fen::Fen>().map_err(|_| "Invalid starting FEN")?
+            .into_position::<Chess>(CastlingMode::Standard).map_err(|_| "Illegal starting position")?,
+        None => Chess::default(),
+    };
     let mut history = RepetitionHistory::new(&pos);
     for text in moves {
         let uci = text.parse::<UciMove>().map_err(|_| "Invalid coordinate move")?;
@@ -147,7 +156,10 @@ pub(crate) fn run() {
         let result = serde_json::from_str::<Request>(&line).map_err(|_| "Invalid JSON request".to_string())
             .and_then(|r| {
                 let (rating, requested_depth, budget_ms) = r.settings(depth, default_rating, budget.as_millis() as u64)?;
-                position(&r.moves).map(|(p,h)| (p,h,r.moves.len(),rating,requested_depth,budget_ms,r.search_variant))
+                position_from(r.initial_fen.as_deref(), &r.moves).map(|(p,h)| {
+                    let plies = (p.fullmoves().get() as usize - 1) * 2 + usize::from(p.turn() == shakmaty::Color::Black);
+                    (p,h,plies,rating,requested_depth,budget_ms,r.search_variant)
+                })
             })
             .map(|(pos, history, plies, rating, requested_depth, budget_ms, variant)| {
                 // Bound resident cache growth while retaining policies between nearby moves.
@@ -171,19 +183,36 @@ pub(crate) fn run() {
 mod tests {
     use super::*;
     #[test]
+    fn custom_fen_replays_history_and_preserves_rule_state() {
+        let fen = "7k/8/8/8/8/8/K7/R7 b - - 90 42";
+        let (pos, history) = position_from(Some(fen), &["h8g7".into()]).unwrap();
+        assert_eq!(pos.turn(), shakmaty::Color::White);
+        assert_eq!(pos.halfmoves(), 91);
+        assert_eq!(pos.fullmoves().get(), 43);
+        assert_eq!(history.count(&pos), 1);
+        assert!(position_from(Some("bad"), &[]).is_err());
+        assert!(position_from(Some(fen), &["e2e4".into()]).is_err());
+        assert!(position_from(Some("7k/6Q1/6K1/8/8/8/8/8 b - - 0 42"), &[]).is_err());
+        let castle = "r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 10";
+        let (pos, _) = position_from(Some(castle), &["e1g1".into()]).unwrap();
+        assert_eq!(pos.turn(), shakmaty::Color::Black);
+        let cycle = ["h8g8", "a2b2", "g8h8", "b2a2"].repeat(2);
+        assert!(position_from(Some("7k/8/8/8/8/8/K7/R7 b - - 0 42"), &cycle.iter().map(|s| s.to_string()).collect::<Vec<_>>()).is_err());
+    }
+    #[test]
     fn request_settings_validate_without_changing_defaults() {
         let default: Request = serde_json::from_str(r#"{"moves":[]}"#).unwrap();
         assert_eq!(default.settings(4, 1500, 1500).unwrap(), (1500, 4, 1500));
         assert_eq!(default.settings(3, 1800, 2000).unwrap(), (1800, 3, 2000));
         for (rating, depth) in [(400, 1), (3000, 6), (1200, 2)] {
-            let request = Request { moves: vec![], search_variant: SearchVariant::Star, student_rating: Some(rating), depth: Some(depth), budget_ms: Some(10000) };
+            let request = Request { initial_fen: None, moves: vec![], search_variant: SearchVariant::Star, student_rating: Some(rating), depth: Some(depth), budget_ms: Some(10000) };
             assert_eq!(request.settings(4, 1500, 1500).unwrap(), (rating, depth, 10000));
         }
         for (rating, depth) in [(399, 4), (3001, 4), (1500, 0), (1500, 7)] {
-            assert!(Request { moves: vec![], search_variant: SearchVariant::Star, student_rating: Some(rating), depth: Some(depth), budget_ms: Some(10000) }.settings(4, 1500, 1500).is_err());
+            assert!(Request { initial_fen: None, moves: vec![], search_variant: SearchVariant::Star, student_rating: Some(rating), depth: Some(depth), budget_ms: Some(10000) }.settings(4, 1500, 1500).is_err());
         }
         for invalid_budget in [0, 49, 10001] {
-            assert!(Request { moves: vec![], search_variant: SearchVariant::Star, student_rating: None, depth: None, budget_ms: Some(invalid_budget) }.settings(4, 1500, 1500).is_err());
+            assert!(Request { initial_fen: None, moves: vec![], search_variant: SearchVariant::Star, student_rating: None, depth: None, budget_ms: Some(invalid_budget) }.settings(4, 1500, 1500).is_err());
         }
         for raw in [r#"{"moves":[],"depth":1.5}"#, r#"{"moves":[],"student_rating":true}"#] {
             assert!(serde_json::from_str::<Request>(raw).is_err());

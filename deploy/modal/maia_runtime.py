@@ -22,7 +22,12 @@ def validate(body):
         value = body.get(key, 1500)
         if type(value) is not int or not MIN_ELO <= value <= MAX_ELO:
             raise ValueError('Ratings must be integers between 400 and 3000')
-    board = chess.Board()
+    initial_fen = body.get('initial_fen', chess.STARTING_FEN)
+    if not isinstance(initial_fen, str) or len(initial_fen) > 200 or len(initial_fen.split()) != 6:
+        raise ValueError('Invalid starting FEN')
+    board = chess.Board(initial_fen)
+    if not board.is_valid():
+        raise ValueError('Illegal starting position')
     history = deque([tokenize_board(board)], maxlen=8)
     for uci in moves:
         if not isinstance(uci, str) or len(uci) not in (4, 5):

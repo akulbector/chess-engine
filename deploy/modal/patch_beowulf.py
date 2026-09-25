@@ -21,14 +21,20 @@ def patch(root):
         path.write_text(source)
 
     replace('board.h', '#define BOARD_H', '#define BOARD_H\nvoid PrintPieceFile(int p, FILE *f);')
-    replace('main.c', 'Board Current_Board;', 'int QuietKnightBudgetMs = 0, QuietKnightCompletedDepth = 0, QuietKnightTimeLimited = 0;\nBoard Current_Board;')
+    replace('main.c', 'Board Current_Board;', 'int QuietKnightBudgetMs = 0, QuietKnightCompletedDepth = 0, QuietKnightTimeLimited = 0, QuietKnightHalfmoves = -1;\nBoard Current_Board;')
     replace('parser.c', '   /* -- Single commands -- */', '''   /* Hosting-only, validated by the HTTP adapter before reaching stdin. */
   if (!strcmp(first,"QKTIME") && nwrd == 2) {
     QuietKnightBudgetMs = (int)strtol(words[1],NULL,10);
     if (QuietKnightBudgetMs < 1000 || QuietKnightBudgetMs > 10000) QuietKnightBudgetMs = 5000;
     return S_NOP;
   }
+  if (!strcmp(first,"QKHALFMOVES") && nwrd == 2) {
+    QuietKnightHalfmoves = (int)strtol(words[1],NULL,10);
+    if (QuietKnightHalfmoves < 0 || QuietKnightHalfmoves >= 100) QuietKnightHalfmoves = -1;
+    return S_NOP;
+  }
    /* -- Single commands -- */''')
+    replace('computil.c', '  B = Current_Board;\n  for (n=0;n<=fifty;n++) {', '  B = Current_Board;\n  if (QuietKnightHalfmoves >= 0) fifty = QuietKnightHalfmoves;\n  for (n=0;n<=fifty;n++) {')
     replace('computil.c', '  if (XBoard) GetTimeLimit();', '''  if (QuietKnightBudgetMs > 0) {
     Params.MoveTime = QuietKnightBudgetMs / 1000.0f;
     QStore = QStoreAll = TRUE;

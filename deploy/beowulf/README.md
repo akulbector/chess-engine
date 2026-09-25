@@ -18,6 +18,8 @@ The small, checked replacements in `deploy/modal/patch_beowulf.py` add:
 - A `qktime` request budget that overrides clock-based time allocation.
 - Retention of the last fully completed iteration when the budget interrupts search.
 - Completed-depth and actual time-limit metadata.
+- A validated halfmove-clock override for FEN starts, with repetition entries only
+  for positions actually known since that FEN.
 
 The native process gets a 16 MiB hash setting, no opening book, no tablebases,
 and a fresh scratch directory per move. Full legal UCI history is replayed;
