@@ -2,8 +2,9 @@
 
 The Stockfish fork (github.com/akulbector/stockfish-trappy, branch trappy)
 with the student model at the first opponent ply: the opponent's replies to
-each root move are weighted by the student's probabilities, mixed with the
-best reply by `p`, and everything below is plain Stockfish. CPU only, one
+each root move are weighted by the student's probabilities and combined with
+the best reply (a linear mix by `p`, or a soft-min at temperature `t`), and
+everything below is plain Stockfish. CPU only, one
 persistent process per container, the Rust `policy-server` as its child.
 
 Deploy from a checkout that has the fork as a sibling directory at the pinned
@@ -21,7 +22,7 @@ from fastapi import Request
 
 ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path('/')
 FORK = Path(os.environ.get('TRAPPY_FORK_ROOT', str(ROOT.parent / 'stockfish-trappy')))
-FORK_COMMIT = 'deab242c3d45dd8db228193c9634f7e9dcc61c44'
+FORK_COMMIT = 'f823ecb9cf66ec5a257cec275d828e5d489f3601'
 WEIGHTS = ROOT / 'experiments/student1m/results/ft_distill_e12.stu'
 MODEL_SHA256 = '3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a'
 

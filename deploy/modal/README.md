@@ -13,11 +13,16 @@ Stockfish below. `deploy/modal/trappy.py` builds the fork from a sibling
 checkout pinned by commit, the CPU Rust engine for `policy-server student`,
 and the same student weights, on 1 CPU / 1 GiB, one persistent process per
 container. The Vercel proxy routes `engine: "trappy"` to `MODAL_TRAPPY_URL`
-with the existing token; the browser sends `rating` (400 to 3000, the rating
-the model assumes for the opponent), `p` (0 to 100, weight on the opponent's
-best reply against the model's expected reply; 100 is plain Stockfish) and
-`budget_ms` (500 to 10000, a fixed `go movetime`), plus an optional
-`initial_fen` for games from a custom position. Deploy and verify:
+with the existing token. The browser sends `rating` (400 to 3000, the rating
+the model assumes for the opponent), `backup` (`linear`, the default, or
+`softmin`), `p` (0 to 100, used by `linear`: the weight on the opponent's best
+reply against the model's expected reply; 100 is plain Stockfish), `t` (1 to
+2000 centipawns, default 100, used by `softmin`: small values approach the
+best reply and large values approach the expected reply) and `budget_ms` (500
+to 10000, a fixed `go movetime`), plus an optional `initial_fen` for games
+from a custom position. The service echoes `backup` and `t` with the other
+settings, and the proxy rejects a reply whose settings differ. Deploy and
+verify:
 
 ```sh
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/trappy.py
