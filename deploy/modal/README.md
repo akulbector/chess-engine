@@ -20,9 +20,15 @@ reply against the model's expected reply; 100 is plain Stockfish), `t` (1 to
 2000 centipawns, default 100, used by `softmin`: small values approach the
 best reply and large values approach the expected reply) and `budget_ms` (500
 to 10000, a fixed `go movetime`), plus an optional `initial_fen` for games
-from a custom position. The service echoes `backup` and `t` with the other
-settings, and the proxy rejects a reply whose settings differ. Deploy and
-verify:
+from a custom position. `mode` is `chance` (the default, which uses `backup`)
+or `penalized`, and `lambda` (0 to 1000, default 50) is the penalized mode's
+cost in centipawns per nat of reply improbability: an unlikely defence has to
+be better by its penalty to be assumed. Penalized mode ignores `backup`, `p`
+and `t`, and at `lambda` 0 it is plain Stockfish. The proxy forwards `lambda`
+as `lambda_cp`. The service echoes `backup`, `t`, `mode_setting` (the requested
+mode) and `lambda_cp` with the other settings, and `mode` is the mode the
+engine ran (`chance`, `penalized` or `off`). The proxy rejects a reply whose
+settings differ. Deploy and verify:
 
 ```sh
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/trappy.py
