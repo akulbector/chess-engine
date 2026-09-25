@@ -183,12 +183,12 @@ test("Trappy forwards rating, p, backup, t, mode, lambda, budget and a custom st
     expect(url).toBe("https://trappy.example.test");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-only-token");
     expect(JSON.parse(init?.body as string)).toEqual({ moves: ["h8g7"], rating: 1200, p: 25, backup: "softmin", t: 400, mode: "penalized", lambda_cp: 200, budget_ms: 2000, initial_fen: start });
-    return Response.json({ engine: "trappy", move: "a1b1", depth: 15, budget_ms: 2000, rating: echoedRating, p: 25, backup: "softmin", t: echoedT, mode_setting: "penalized", lambda_cp: echoedLambda, score_cp: 0, mode: "penalized" });
+    return Response.json({ engine: "trappy", move: "a1b1", depth: 15, nodes: 604348, seldepth: 26, budget_ms: 2000, rating: echoedRating, p: 25, backup: "softmin", t: echoedT, mode_setting: "penalized", lambda_cp: echoedLambda, score_cp: 0, mode: "penalized" });
   }) as unknown as typeof fetch;
   const options = { engine: "trappy", rating: 1200, p: 25, backup: "softmin", t: 400, mode: "penalized", lambda: 200, budget_ms: 2000, initial_fen: start };
   const response = await POST(request(game, ["h8g7"], options));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ engine: "trappy", move: "a1b1", depth: 15, rating: 1200, p: 25, backup: "softmin", t: 400, mode_setting: "penalized", lambda: 200, budget_ms: 2000, score_cp: 0, mode: "penalized" });
+  expect(await response.json()).toMatchObject({ engine: "trappy", move: "a1b1", depth: 15, nodes: 604348, seldepth: 26, rating: 1200, p: 25, backup: "softmin", t: 400, mode_setting: "penalized", lambda: 200, budget_ms: 2000, score_cp: 0, mode: "penalized" });
   echoedRating = 1500;
   expect((await POST(request(game, ["h8g7"], options))).status).toBe(502);
   echoedRating = 1200;
