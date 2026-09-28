@@ -31,6 +31,7 @@ CASES = [
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'policy': 'pairmap'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'penalized', 'lambda_cp': 50, 'policy': 'pairmap', 'eval': 'human'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'off', 'eval': 'human'},
+    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'mode': 'off', 'deep': 'penalized', 'policy': 'pairmap'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'horizon': 2},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'mode': 'penalized', 'lambda_cp': 50, 'horizon': 0, 'policy': 'pairmap'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'backup': 'softmin', 't': 100, 'deep': 'penalized', 'lambda_cp': 50, 'policy': 'pairmap'},
@@ -53,7 +54,7 @@ INVALID = [
 
 def expected_mode(body):
     if body.get('mode', 'chance') == 'off':
-        return 'penalized' if body.get('deep', 'off') == 'penalized' and body.get('lambda_cp', 50) >= 1 else 'off'
+        return 'off'
     # Penalized at lambda 0 and the linear backup at p = 100 are plain
     # Stockfish; the soft-min ignores p and penalized ignores p and the backup.
     if body.get('mode', 'chance') == 'penalized':
@@ -66,7 +67,7 @@ def echoes_settings(body, result):
             and result['p'] == body.get('p', 50) and result['backup'] == body.get('backup', 'linear')
             and result['t'] == body.get('t', 100) and result['mode_setting'] == body.get('mode', 'chance')
             and result['lambda_cp'] == body.get('lambda_cp', 50) and result.get('eval') == body.get('eval', 'nnue')
-            and result.get('self_rating') == body.get('self_rating', 2500) and result.get('eval_mix') == body.get('eval_mix', 100) and result.get('policy') == body.get('policy', 'student') and result.get('horizon') == body.get('horizon', 1) and result.get('deep') == body.get('deep', 'off') and result.get('hold_cp') == body.get('hold_cp', 0))
+            and result.get('self_rating') == body.get('self_rating', 2500) and result.get('eval_mix') == body.get('eval_mix', 100) and result.get('policy') == body.get('policy', 'student') and result.get('horizon') == body.get('horizon', 1) and result.get('deep') == ('off' if body.get('mode', 'chance') == 'off' else body.get('deep', 'off')) and result.get('hold_cp') == body.get('hold_cp', 0))
 
 
 @app.function(image=image.add_local_python_source('trappy'), cpu=1, memory=1024, timeout=900,

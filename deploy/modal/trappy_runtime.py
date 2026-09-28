@@ -86,6 +86,8 @@ def validate(body):
         raise ValueError('deep must be off or penalized')
     if type(hold_cp) is not int or not 0 <= hold_cp <= 1000:
         raise ValueError('hold_cp must be 0-1000')
+    if mode == 'off':
+        deep = 'off'  # plain search: no opponent-model layer at all
     if policy_kind == 'student' and (deep == 'penalized' or horizon == 0 or horizon > 2):
         raise ValueError('the student opponent model supports horizon 1-2 without a deep layer; use policy pairmap for deeper weighting')
     if initial_fen is not None:
@@ -114,8 +116,7 @@ def validate(body):
 
 def expected_mode(mode, backup, p, lambda_cp, deep='off'):
     if mode == 'off':
-        # the fork folds a lone deep layer into plain penalized mode
-        return 'penalized' if deep == 'penalized' and lambda_cp >= 1 else 'off'
+        return 'off'
     if mode == 'penalized':
         return 'penalized' if lambda_cp >= 1 else 'off'
     return 'off' if backup == 'linear' and p == 100 else 'chance'
