@@ -23,7 +23,7 @@ from fastapi import Request
 
 ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path('/')
 FORK = Path(os.environ.get('TRAPPY_FORK_ROOT', str(ROOT.parent / 'stockfish-trappy')))
-FORK_COMMIT = '024bcc7fed9e6c9da69c309b4f9634e6f8457e2e'
+FORK_COMMIT = '17d89196d2d0ff7c7db403faeb9f7c88c2915b56'
 WEIGHTS = ROOT / 'experiments/student1m/results/ft_distill_e12.stu'
 POLICY_NET = ROOT / 'experiments/policy_nnue/export/pairpolicy-relu-k8-1m.bin'  # pair-map policy NNUE (k8, per-move ReLU head, 1M positions; k32 is 0.004 nats better and 4x the lookups)
 HUMAN_NET = ROOT / 'experiments/result_cheap/export/pairmap-k8king-static.bin'  # pair-map result NNUE (k8 + king offsets, static-eval input; k32 is 0.0008 nats better and 40% slower)
