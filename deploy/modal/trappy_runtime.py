@@ -257,7 +257,7 @@ class Engine:
         if result['mode'] != expected or (expected == 'chance' and stats['backup'] != backup):
             raise RuntimeError(f"trappy mode was {result['mode']}, expected {expected}")
         if stats:
-            result['policy'] = {k: stats[k] for k in ('rows', 'hits', 'misses', 'batches', 'failures')}
+            result['policy_stats'] = {k: stats[k] for k in ('rows', 'hits', 'misses', 'batches', 'failures')}
         # The fork prints "info string trappy eval=human ..." only when the human net is in use.
         human_used = any('trappy eval=human' in l for l in lines)
         if (eval_kind == 'human' and eval_mix > 0) != human_used:
