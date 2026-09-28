@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path('/')
 FORK = Path(os.environ.get('TRAPPY_FORK_ROOT', str(ROOT.parent / 'stockfish-trappy')))
 FORK_COMMIT = '1651cd8507616809845f737e4be9200b9a001e57'
 WEIGHTS = ROOT / 'experiments/student1m/results/ft_distill_e12.stu'
-POLICY_NET = ROOT / 'experiments/policy_nnue/export/pairpolicy-relu-k8-1m.bin'  # pair-map policy NNUE (k8, per-move ReLU head, 1M positions; k32 is 0.004 nats better and 4x the lookups)
+POLICY_NET = ROOT / 'experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin'  # pair-map policy NNUE (k32 + king, per-move ReLU head, 39M positions; Allie legal CE 1.868)
 HUMAN_NET = ROOT / 'experiments/result_cheap/export/pairmap-k8king-static.bin'  # pair-map result NNUE (k8 + king offsets, static-eval input; k32 is 0.0008 nats better and 40% slower)
 MODEL_SHA256 = '3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a'
 
