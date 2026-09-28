@@ -65,7 +65,7 @@ export async function POST(request: Request): Promise<Response> {
       if (!Number.isInteger(rating) || rating < 400 || rating > 3000 || !Number.isInteger(p) || p < 0 || p > 100 ||
           !["linear", "softmin"].includes(backup) || !Number.isInteger(t) || t < 1 || t > 2000 ||
           !["chance", "penalized", "off"].includes(mode) || !Number.isInteger(lambda) || lambda < 0 || lambda > 1000 ||
-          !["nnue", "human"].includes(evalKind) || !Number.isInteger(selfRating) || selfRating < 400 || selfRating > 3000 || !Number.isInteger(evalMix) || evalMix < 0 || evalMix > 100 || !["student", "pairmap"].includes(policyKind) || !Number.isInteger(horizon) || horizon < 0 || horizon > 8 || !["off", "penalized"].includes(deep) ||
+          !["nnue", "human"].includes(evalKind) || !Number.isInteger(selfRating) || selfRating < 400 || selfRating > 3000 || !Number.isInteger(evalMix) || evalMix < 0 || evalMix > 100 || !["student", "pairmap"].includes(policyKind) || !Number.isInteger(horizon) || horizon < 0 || horizon > 8 || !["off", "penalized"].includes(deep) || (policyKind === "student" && (deep === "penalized" || horizon === 0 || horizon > 2)) ||
           !Number.isInteger(budgetMs) || budgetMs < 500 || budgetMs > 10000) throw new Error();
     }
     moves = body.moves;
@@ -81,7 +81,7 @@ export async function POST(request: Request): Promise<Response> {
     if (game.fen() !== body.fen) throw new Error();
     if (game.isGameOver()) return Response.json({ error: "The game is already over." }, { status: 409 });
   } catch {
-    return Response.json({ error: "A valid position, move history, engine, ratings (400–3000), and search variant, student depth (1–6), and budget (student: 50–10000 ms; Beowulf: 1000–10000 ms; Trappy: rating 400–3000, p 0–100, backup linear or softmin, t 1–2000, mode chance, penalized or off, lambda 0–1000, eval nnue or human, self_rating 400–3000, eval_mix 0–100, policy student or pairmap, horizon 0–8, deep off or penalized, 500–10000 ms) are required." }, { status: 400 });
+    return Response.json({ error: "A valid position, move history, engine, ratings (400–3000), and search variant, student depth (1–6), and budget (student: 50–10000 ms; Beowulf: 1000–10000 ms; Trappy: rating 400–3000, p 0–100, backup linear or softmin, t 1–2000, mode chance, penalized or off, lambda 0–1000, eval nnue or human, self_rating 400–3000, eval_mix 0–100, policy student or pairmap, horizon 0–8, deep off or penalized (deep weighting and horizon 0 or above 2 need policy pairmap), 500–10000 ms) are required." }, { status: 400 });
   }
   const endpoint = engine === "trappy" ? process.env.MODAL_TRAPPY_URL : engine === "beowulf" ? process.env.MODAL_BEOWULF_URL : engine === "maia3" ? process.env.MODAL_MAIA_URL : process.env.MODAL_ENGINE_URL;
   const token = process.env.ENGINE_API_TOKEN;

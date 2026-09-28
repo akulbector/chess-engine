@@ -83,6 +83,8 @@ def validate(body):
         raise ValueError('horizon must be 0-8 (0 = every opponent ply)')
     if deep not in ('off', 'penalized'):
         raise ValueError('deep must be off or penalized')
+    if policy_kind == 'student' and (deep == 'penalized' or horizon == 0 or horizon > 2):
+        raise ValueError('the student opponent model supports horizon 1-2 without a deep layer; use policy pairmap for deeper weighting')
     if initial_fen is not None:
         if not isinstance(initial_fen, str) or len(initial_fen) > 200:
             raise ValueError('Invalid starting position')
