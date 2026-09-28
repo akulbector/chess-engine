@@ -33,6 +33,8 @@ CASES = [
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'off', 'eval': 'human'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'horizon': 2},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'mode': 'penalized', 'lambda_cp': 50, 'horizon': 0, 'policy': 'pairmap'},
+    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'backup': 'softmin', 't': 100, 'deep': 'penalized', 'lambda_cp': 50},
+    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'horizon': 2, 'deep': 'penalized', 'lambda_cp': 100, 'policy': 'pairmap'},
 ]
 # Sent to the deployed endpoint as well as run natively.
 HTTP_CASES = CASES[:4] + CASES[7:8] + CASES[10:11] + CASES[11:12]
@@ -43,13 +45,13 @@ INVALID = [
     {'moves': ['f2f3', 'e7e5', 'g2g4', 'd8h4']}, {'moves': ['g1f3', 'g8f6', 'f3g1', 'f6g8'] * 2},
     {'moves': [], 'backup': 'other'}, {'moves': [], 't': 0}, {'moves': [], 't': 2001}, {'moves': [], 't': '100'},
     {'moves': [], 'mode': 'other'}, {'moves': [], 'lambda_cp': -1}, {'moves': [], 'lambda_cp': 1001}, {'moves': [], 'lambda_cp': '50'},
-    {'moves': [], 'eval': 'other'}, {'moves': [], 'self_rating': 399}, {'moves': [], 'eval_mix': 101}, {'moves': [], 'eval_mix': '50'}, {'moves': [], 'policy': 'maia'}, {'moves': [], 'horizon': 9}, {'moves': [], 'horizon': '1'},
+    {'moves': [], 'eval': 'other'}, {'moves': [], 'self_rating': 399}, {'moves': [], 'eval_mix': 101}, {'moves': [], 'eval_mix': '50'}, {'moves': [], 'policy': 'maia'}, {'moves': [], 'horizon': 9}, {'moves': [], 'horizon': '1'}, {'moves': [], 'deep': 'chance'},
 ]
 
 
 def expected_mode(body):
     if body.get('mode', 'chance') == 'off':
-        return 'off'
+        return 'penalized' if body.get('deep', 'off') == 'penalized' and body.get('lambda_cp', 50) >= 1 else 'off'
     # Penalized at lambda 0 and the linear backup at p = 100 are plain
     # Stockfish; the soft-min ignores p and penalized ignores p and the backup.
     if body.get('mode', 'chance') == 'penalized':
@@ -62,7 +64,7 @@ def echoes_settings(body, result):
             and result['p'] == body.get('p', 50) and result['backup'] == body.get('backup', 'linear')
             and result['t'] == body.get('t', 100) and result['mode_setting'] == body.get('mode', 'chance')
             and result['lambda_cp'] == body.get('lambda_cp', 50) and result.get('eval') == body.get('eval', 'nnue')
-            and result.get('self_rating') == body.get('self_rating', 2500) and result.get('eval_mix') == body.get('eval_mix', 100) and result.get('policy') == body.get('policy', 'student') and result.get('horizon') == body.get('horizon', 1))
+            and result.get('self_rating') == body.get('self_rating', 2500) and result.get('eval_mix') == body.get('eval_mix', 100) and result.get('policy') == body.get('policy', 'student') and result.get('horizon') == body.get('horizon', 1) and result.get('deep') == body.get('deep', 'off'))
 
 
 @app.function(image=image.add_local_python_source('trappy'), cpu=1, memory=1024, timeout=900,

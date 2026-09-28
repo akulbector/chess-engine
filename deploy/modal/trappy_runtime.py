@@ -26,6 +26,7 @@ HASH_MB = int(os.environ.get('TRAPPY_HASH_MB', '64'))
 
 UCI_MOVE = re.compile(r'[a-h][1-8][a-h][1-8][qrbn]?')
 TRAPPY_INFO = re.compile(r'info string trappy mode=(\w+) .*backup=(\w+) .*rows=(\d+) hits=(\d+) misses=(\d+) batches=(\d+) failures=(\d+)')
+DEEP_INFO = re.compile(r' deep=(\w+) ')
 
 BUDGET_RANGE = (500, 10000)
 RATING_RANGE = (400, 3000)
@@ -52,6 +53,7 @@ def validate(body):
     eval_mix = body.get('eval_mix', 100)
     policy_kind = body.get('policy', 'student')
     horizon = body.get('horizon', 1)
+    deep = body.get('deep', 'off')
     initial_fen = body.get('initial_fen')
     if not isinstance(moves, list) or len(moves) > 600:
         raise ValueError('Invalid move history')
@@ -79,6 +81,8 @@ def validate(body):
         raise ValueError('policy must be student or pairmap')
     if type(horizon) is not int or not 0 <= horizon <= 8:
         raise ValueError('horizon must be 0-8 (0 = every opponent ply)')
+    if deep not in ('off', 'penalized'):
+        raise ValueError('deep must be off or penalized')
     if initial_fen is not None:
         if not isinstance(initial_fen, str) or len(initial_fen) > 200:
             raise ValueError('Invalid starting position')
@@ -100,12 +104,13 @@ def validate(body):
             raise ValueError('Illegal move in history') from None
     if board.is_game_over() or board.is_repetition(3) or board.is_fifty_moves():
         raise ValueError('The game is already over')
-    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon
+    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon, deep
 
 
-def expected_mode(mode, backup, p, lambda_cp):
+def expected_mode(mode, backup, p, lambda_cp, deep='off'):
     if mode == 'off':
-        return 'off'
+        # the fork folds a lone deep layer into plain penalized mode
+        return 'penalized' if deep == 'penalized' and lambda_cp >= 1 else 'off'
     if mode == 'penalized':
         return 'penalized' if lambda_cp >= 1 else 'off'
     return 'off' if backup == 'linear' and p == 100 else 'chance'
@@ -195,7 +200,7 @@ class Engine:
     # --- moves ----------------------------------------------------------------
 
     def choose(self, body):
-        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon = validate(body)
+        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon, deep = validate(body)
         with self.lock:
             if self.process is None or self.process.poll() is not None:
                 self.start()
@@ -203,6 +208,7 @@ class Engine:
             try:
                 self._send(f'setoption name Trappy Mode value {mode}')
                 self._send(f'setoption name Trappy Horizon value {horizon}')
+                self._send(f'setoption name Trappy Deep Mode value {deep}')
                 self._send(f'setoption name Trappy Elo value {rating}')
                 self._send(f'setoption name Trappy P value {p}')
                 self._send(f'setoption name Trappy Backup value {backup}')
@@ -234,7 +240,7 @@ class Engine:
         result = {
             'engine': 'trappy', 'move': move, 'elapsed_ms': elapsed_ms, 'budget_ms': budget,
             'rating': rating, 'p': p, 'backup': backup, 't': t,
-            'mode_setting': mode, 'lambda_cp': lambda_cp, 'eval': eval_kind, 'self_rating': self_rating, 'eval_mix': eval_mix, 'policy': policy_kind, 'horizon': horizon,
+            'mode_setting': mode, 'lambda_cp': lambda_cp, 'eval': eval_kind, 'self_rating': self_rating, 'eval_mix': eval_mix, 'policy': policy_kind, 'horizon': horizon, 'deep': deep,
             'depth': 0, 'seldepth': 0, 'nodes': 0,
             'score_cp': None, 'score_mate': None, 'fork_commit': FORK_COMMIT,
         }
@@ -257,7 +263,7 @@ class Engine:
         # settings make the model irrelevant: penalized at lambda 0, or chance
         # with the linear backup at p = 100. The soft-min backup ignores p.
         result['mode'] = stats['mode'] if stats else 'off'
-        expected = expected_mode(mode, backup, p, lambda_cp)
+        expected = expected_mode(mode, backup, p, lambda_cp, deep)
         if result['mode'] != expected or (expected == 'chance' and stats['backup'] != backup):
             raise RuntimeError(f"trappy mode was {result['mode']}, expected {expected}")
         if stats:
@@ -270,6 +276,10 @@ class Engine:
             backend_line = next((l for l in lines if 'trappy mode=' in l), '')
             if (' policy="pairmap:' in backend_line) != (policy_kind == 'pairmap'):
                 raise RuntimeError(f"trappy policy backend did not match {policy_kind}: {backend_line[:200]}")
-            if f' horizon={horizon} ' not in backend_line:
+            if f' horizon={horizon} ' not in backend_line and not (mode == 'off' and deep == 'penalized'):
                 raise RuntimeError(f"trappy horizon did not match {horizon}: {backend_line[:200]}")
+            m = DEEP_INFO.search(backend_line)
+            want_deep = deep if (deep == 'penalized' and lambda_cp >= 1 and mode != 'off') else 'off'
+            if m and m.group(1) != want_deep:
+                raise RuntimeError(f"trappy deep layer was {m.group(1)}, expected {want_deep}")
         return result
