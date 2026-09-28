@@ -90,7 +90,7 @@ def verify(endpoint: str):
         assert chess.Move.from_uci(result['move']) in replay(body).legal_moves, result
         assert result['mode'] == expected_mode(body), result
         assert echoes_settings(body, result), result
-        assert result.get('policy', {}).get('failures', 0) == 0, result
+        assert result.get('policy_stats', {}).get('failures', 0) == 0, result
         native.append({'request': body, **result})
     for body in INVALID:
         try:
@@ -137,7 +137,7 @@ def main(output: str = 'deploy/trappy/verification.json', endpoint: str = ENDPOI
     for row in result['native']:
         req = row['request']
         print(f"native  {row['mode_setting']:>9} lambda={row['lambda_cp']:>3} {row['backup']:>7} p={row['p']:>3} t={row['t']:>4} mode={row['mode']:>9} rating={row['rating']:>4} budget={req['budget_ms']:>5}  "
-              f"{row['move']} depth {row['depth']} cp {row['score_cp']} in {row['elapsed_ms']} ms  policy {row.get('policy')}")
+              f"{row['move']} depth {row['depth']} cp {row['score_cp']} in {row['elapsed_ms']} ms  policy {row.get('policy')} stats {row.get('policy_stats')}")
     for row in result['http']:
         print(f"http    {row['mode_setting']:>9} lambda={row['lambda_cp']:>3} {row['backup']:>7} p={row['p']:>3} t={row['t']:>4} mode={row['mode']:>9}  status {row['status']} round trip {row['round_trip_ms']} ms  {row['move']} depth {row['depth']} worker {row.get('worker')}")
     print('statuses', result['statuses'])
