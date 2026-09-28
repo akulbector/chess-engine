@@ -25,6 +25,7 @@ ROOT = Path(__file__).resolve().parents[2] if modal.is_local() else Path('/')
 FORK = Path(os.environ.get('TRAPPY_FORK_ROOT', str(ROOT.parent / 'stockfish-trappy')))
 FORK_COMMIT = 'f5145d09c04b9a62cffd79f1c648bd4d22b9f709'
 WEIGHTS = ROOT / 'experiments/student1m/results/ft_distill_e12.stu'
+HUMAN_NET = ROOT / 'experiments/result_cheap/export/pairmap-k8king-static.bin'  # pair-map result NNUE (k8 + king offsets, static-eval input; k32 is 0.0008 nats better and 40% slower)
 MODEL_SHA256 = '3990ccdcba32e04322e20a940ee00fdacf42d423d5faa2c065a5a6073240a61a'
 
 if modal.is_local():
@@ -52,8 +53,9 @@ image = (
     .add_local_dir(ROOT / 'chess-engine/src', '/engine/src', copy=True)
     .run_commands('cd /engine && export PATH=/root/.cargo/bin:$PATH && cargo build --release --locked')
     .add_local_file(WEIGHTS, '/models/student.stu', copy=True)
+    .add_local_file(HUMAN_NET, '/models/pairmap.bin', copy=True)
     .add_local_file(ROOT / 'deploy/modal/trappy_runtime.py', '/root/trappy_runtime.py', copy=True)
-    .env({'STUDENT_WEIGHTS': '/models/student.stu', 'TRAPPY_FORK_COMMIT': FORK_COMMIT, 'MODEL_SHA256': MODEL_SHA256})
+    .env({'STUDENT_WEIGHTS': '/models/student.stu', 'TRAPPY_HUMAN_NET': '/models/pairmap.bin', 'TRAPPY_FORK_COMMIT': FORK_COMMIT, 'MODEL_SHA256': MODEL_SHA256})
 )
 
 

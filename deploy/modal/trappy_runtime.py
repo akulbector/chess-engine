@@ -17,6 +17,8 @@ import chess
 BINARY = os.environ.get('TRAPPY_BINARY', '/opt/trappy/src/stockfish')
 POLICY_SERVER = os.environ.get('TRAPPY_POLICY_SERVER', '/engine/target/release/chess-engine')
 WEIGHTS = os.environ.get('STUDENT_WEIGHTS', '/models/student.stu')
+HUMAN_NET = os.environ.get('TRAPPY_HUMAN_NET', '/models/pairmap.bin')
+EVALS = ('nnue', 'human')
 FORK_COMMIT = os.environ.get('TRAPPY_FORK_COMMIT', 'unknown')
 HASH_MB = int(os.environ.get('TRAPPY_HASH_MB', '64'))
 
@@ -43,6 +45,9 @@ def validate(body):
     t = body.get('t', 100)
     mode = body.get('mode', 'chance')
     lambda_cp = body.get('lambda_cp', 50)
+    eval_kind = body.get('eval', 'nnue')
+    self_rating = body.get('self_rating', 2500)
+    eval_mix = body.get('eval_mix', 100)
     initial_fen = body.get('initial_fen')
     if not isinstance(moves, list) or len(moves) > 600:
         raise ValueError('Invalid move history')
@@ -60,6 +65,12 @@ def validate(body):
         raise ValueError('mode must be chance or penalized')
     if type(lambda_cp) is not int or not LAMBDA_RANGE[0] <= lambda_cp <= LAMBDA_RANGE[1]:
         raise ValueError('lambda_cp must be 0-1000')
+    if eval_kind not in EVALS:
+        raise ValueError('eval must be nnue or human')
+    if type(self_rating) is not int or not RATING_RANGE[0] <= self_rating <= RATING_RANGE[1]:
+        raise ValueError('self_rating must be 400-3000')
+    if type(eval_mix) is not int or not 0 <= eval_mix <= 100:
+        raise ValueError('eval_mix must be 0-100')
     if initial_fen is not None:
         if not isinstance(initial_fen, str) or len(initial_fen) > 200:
             raise ValueError('Invalid starting position')
@@ -81,7 +92,7 @@ def validate(body):
             raise ValueError('Illegal move in history') from None
     if board.is_game_over() or board.is_repetition(3) or board.is_fifty_moves():
         raise ValueError('The game is already over')
-    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp
+    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix
 
 
 def expected_mode(mode, backup, p, lambda_cp):
@@ -107,7 +118,7 @@ class Engine:
         policy = f'pipe:env STUDENT_WEIGHTS={WEIGHTS} STUDENT_DEVICE=port {POLICY_SERVER} policy-server student'
         for name, value in [('Threads', 1), ('Hash', HASH_MB), ('Move Overhead', 0),
                             ('Trappy Mode', 'chance'), ('Trappy Horizon', 1), ('Trappy TopK', 5),
-                            ('Trappy Policy', policy)]:
+                            ('Trappy Policy', policy), ('Trappy Human Net', HUMAN_NET)]:
             self._send(f'setoption name {name} value {value}')
         self._send('isready')
         self._read_until('readyok', 30)
@@ -173,7 +184,7 @@ class Engine:
     # --- moves ----------------------------------------------------------------
 
     def choose(self, body):
-        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp = validate(body)
+        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix = validate(body)
         with self.lock:
             if self.process is None or self.process.poll() is not None:
                 self.start()
@@ -185,6 +196,9 @@ class Engine:
                 self._send(f'setoption name Trappy Backup value {backup}')
                 self._send(f'setoption name Trappy T value {t}')
                 self._send(f'setoption name Trappy Lambda value {lambda_cp}')
+                self._send(f'setoption name Trappy Eval value {eval_kind}')
+                self._send(f'setoption name Trappy Self Elo value {self_rating}')
+                self._send(f'setoption name Trappy Eval Mix value {eval_mix}')
                 self._send('isready')
                 self._read_until('readyok', 10)
                 position = 'position startpos' if initial_fen is None else f'position fen {initial_fen}'
@@ -207,7 +221,8 @@ class Engine:
         result = {
             'engine': 'trappy', 'move': move, 'elapsed_ms': elapsed_ms, 'budget_ms': budget,
             'rating': rating, 'p': p, 'backup': backup, 't': t,
-            'mode_setting': mode, 'lambda_cp': lambda_cp, 'depth': 0, 'seldepth': 0, 'nodes': 0,
+            'mode_setting': mode, 'lambda_cp': lambda_cp, 'eval': eval_kind, 'self_rating': self_rating, 'eval_mix': eval_mix,
+            'depth': 0, 'seldepth': 0, 'nodes': 0,
             'score_cp': None, 'score_mate': None, 'fork_commit': FORK_COMMIT,
         }
         for line in reversed(lines):
@@ -234,4 +249,8 @@ class Engine:
             raise RuntimeError(f"trappy mode was {result['mode']}, expected {expected}")
         if stats:
             result['policy'] = {k: stats[k] for k in ('rows', 'hits', 'misses', 'batches', 'failures')}
+        # The fork prints "info string trappy eval=human ..." only when the human net is in use.
+        human_used = any('trappy eval=human' in l for l in lines)
+        if (eval_kind == 'human' and eval_mix > 0) != human_used:
+            raise RuntimeError(f"trappy eval was {'human' if human_used else 'nnue'}, expected {eval_kind}")
         return result

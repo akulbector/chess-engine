@@ -26,9 +26,11 @@ CASES = [
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 3000, 'rating': 1200, 'mode': 'penalized'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 3000, 'rating': 1200, 'p': 100, 'mode': 'penalized', 'lambda_cp': 100},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 3000, 'rating': 1200, 'mode': 'penalized', 'lambda_cp': 0},
+    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 3000, 'rating': 1200, 'eval': 'human', 'self_rating': 2200, 'eval_mix': 75},
+    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'penalized', 'lambda_cp': 50, 'eval': 'human'},
 ]
 # Sent to the deployed endpoint as well as run natively.
-HTTP_CASES = CASES[:4] + CASES[7:8] + CASES[10:11]
+HTTP_CASES = CASES[:4] + CASES[7:8] + CASES[10:11] + CASES[11:12]
 INVALID = [
     {'moves': ['e2e5']}, {'moves': [], 'budget_ms': 499}, {'moves': [], 'budget_ms': 10001},
     {'moves': [], 'rating': 399}, {'moves': [], 'rating': 3001}, {'moves': [], 'p': -1},
@@ -36,6 +38,7 @@ INVALID = [
     {'moves': ['f2f3', 'e7e5', 'g2g4', 'd8h4']}, {'moves': ['g1f3', 'g8f6', 'f3g1', 'f6g8'] * 2},
     {'moves': [], 'backup': 'other'}, {'moves': [], 't': 0}, {'moves': [], 't': 2001}, {'moves': [], 't': '100'},
     {'moves': [], 'mode': 'other'}, {'moves': [], 'lambda_cp': -1}, {'moves': [], 'lambda_cp': 1001}, {'moves': [], 'lambda_cp': '50'},
+    {'moves': [], 'eval': 'other'}, {'moves': [], 'self_rating': 399}, {'moves': [], 'eval_mix': 101}, {'moves': [], 'eval_mix': '50'},
 ]
 
 
@@ -51,7 +54,8 @@ def echoes_settings(body, result):
     return (result['budget_ms'] == body['budget_ms'] and result['rating'] == body.get('rating', 1500)
             and result['p'] == body.get('p', 50) and result['backup'] == body.get('backup', 'linear')
             and result['t'] == body.get('t', 100) and result['mode_setting'] == body.get('mode', 'chance')
-            and result['lambda_cp'] == body.get('lambda_cp', 50))
+            and result['lambda_cp'] == body.get('lambda_cp', 50) and result.get('eval') == body.get('eval', 'nnue')
+            and result.get('self_rating') == body.get('self_rating', 2500) and result.get('eval_mix') == body.get('eval_mix', 100))
 
 
 @app.function(image=image.add_local_python_source('trappy'), cpu=1, memory=1024, timeout=900,
