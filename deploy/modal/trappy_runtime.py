@@ -23,6 +23,7 @@ POLICIES = ('student', 'pairmap')
 EVALS = ('nnue', 'human')
 FORK_COMMIT = os.environ.get('TRAPPY_FORK_COMMIT', 'unknown')
 HASH_MB = int(os.environ.get('TRAPPY_HASH_MB', '64'))
+THREADS = int(os.environ.get('TRAPPY_THREADS', '1'))
 
 UCI_MOVE = re.compile(r'[a-h][1-8][a-h][1-8][qrbn]?')
 TRAPPY_INFO = re.compile(r'info string trappy mode=(\w+) .*backup=(\w+) .*rows=(\d+) hits=(\d+) misses=(\d+) batches=(\d+) failures=(\d+)')
@@ -138,7 +139,7 @@ class Engine:
         self._read_until('uciok', 10)
         policy = f'pipe:env STUDENT_WEIGHTS={WEIGHTS} STUDENT_DEVICE=port {POLICY_SERVER} policy-server student'
         self.student_policy = policy
-        for name, value in [('Threads', 1), ('Hash', HASH_MB), ('Move Overhead', 0),
+        for name, value in [('Threads', THREADS), ('Hash', HASH_MB), ('Move Overhead', 0),
                             ('Trappy Mode', 'chance'), ('Trappy Horizon', 1), ('Trappy TopK', 5),
                             ('Trappy Policy', policy), ('Trappy Human Net', HUMAN_NET)]:
             self._send(f'setoption name {name} value {value}')

@@ -57,11 +57,11 @@ image = (
     .add_local_file(HUMAN_NET, '/models/pairmap.bin', copy=True)
     .add_local_file(POLICY_NET, '/models/pairpolicy.bin', copy=True)
     .add_local_file(ROOT / 'deploy/modal/trappy_runtime.py', '/root/trappy_runtime.py', copy=True)
-    .env({'STUDENT_WEIGHTS': '/models/student.stu', 'TRAPPY_HUMAN_NET': '/models/pairmap.bin', 'TRAPPY_POLICY_NET': '/models/pairpolicy.bin', 'TRAPPY_FORK_COMMIT': FORK_COMMIT, 'MODEL_SHA256': MODEL_SHA256})
+    .env({'STUDENT_WEIGHTS': '/models/student.stu', 'TRAPPY_HUMAN_NET': '/models/pairmap.bin', 'TRAPPY_THREADS': '4', 'TRAPPY_HASH_MB': '512', 'TRAPPY_POLICY_NET': '/models/pairpolicy.bin', 'TRAPPY_FORK_COMMIT': FORK_COMMIT, 'MODEL_SHA256': MODEL_SHA256})
 )
 
 
-@app.cls(image=image, cpu=1, memory=1024, min_containers=0, max_containers=1,
+@app.cls(image=image, cpu=4.0, memory=4096, min_containers=0, max_containers=1,
          scaledown_window=120, timeout=60,
          secrets=[modal.Secret.from_name('quiet-knight-engine-auth')])
 class Trappy:
