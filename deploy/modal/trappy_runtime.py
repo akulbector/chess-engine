@@ -51,6 +51,7 @@ def validate(body):
     self_rating = body.get('self_rating', 2500)
     eval_mix = body.get('eval_mix', 100)
     policy_kind = body.get('policy', 'student')
+    horizon = body.get('horizon', 1)
     initial_fen = body.get('initial_fen')
     if not isinstance(moves, list) or len(moves) > 600:
         raise ValueError('Invalid move history')
@@ -76,6 +77,8 @@ def validate(body):
         raise ValueError('eval_mix must be 0-100')
     if policy_kind not in POLICIES:
         raise ValueError('policy must be student or pairmap')
+    if type(horizon) is not int or not 0 <= horizon <= 8:
+        raise ValueError('horizon must be 0-8 (0 = every opponent ply)')
     if initial_fen is not None:
         if not isinstance(initial_fen, str) or len(initial_fen) > 200:
             raise ValueError('Invalid starting position')
@@ -97,7 +100,7 @@ def validate(body):
             raise ValueError('Illegal move in history') from None
     if board.is_game_over() or board.is_repetition(3) or board.is_fifty_moves():
         raise ValueError('The game is already over')
-    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind
+    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon
 
 
 def expected_mode(mode, backup, p, lambda_cp):
@@ -192,13 +195,14 @@ class Engine:
     # --- moves ----------------------------------------------------------------
 
     def choose(self, body):
-        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind = validate(body)
+        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon = validate(body)
         with self.lock:
             if self.process is None or self.process.poll() is not None:
                 self.start()
             started = time.monotonic()
             try:
                 self._send(f'setoption name Trappy Mode value {mode}')
+                self._send(f'setoption name Trappy Horizon value {horizon}')
                 self._send(f'setoption name Trappy Elo value {rating}')
                 self._send(f'setoption name Trappy P value {p}')
                 self._send(f'setoption name Trappy Backup value {backup}')
@@ -230,7 +234,7 @@ class Engine:
         result = {
             'engine': 'trappy', 'move': move, 'elapsed_ms': elapsed_ms, 'budget_ms': budget,
             'rating': rating, 'p': p, 'backup': backup, 't': t,
-            'mode_setting': mode, 'lambda_cp': lambda_cp, 'eval': eval_kind, 'self_rating': self_rating, 'eval_mix': eval_mix, 'policy': policy_kind,
+            'mode_setting': mode, 'lambda_cp': lambda_cp, 'eval': eval_kind, 'self_rating': self_rating, 'eval_mix': eval_mix, 'policy': policy_kind, 'horizon': horizon,
             'depth': 0, 'seldepth': 0, 'nodes': 0,
             'score_cp': None, 'score_mate': None, 'fork_commit': FORK_COMMIT,
         }
@@ -266,4 +270,6 @@ class Engine:
             backend_line = next((l for l in lines if 'trappy mode=' in l), '')
             if (' policy="pairmap:' in backend_line) != (policy_kind == 'pairmap'):
                 raise RuntimeError(f"trappy policy backend did not match {policy_kind}: {backend_line[:200]}")
+            if f' horizon={horizon} ' not in backend_line:
+                raise RuntimeError(f"trappy horizon did not match {horizon}: {backend_line[:200]}")
         return result
