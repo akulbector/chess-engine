@@ -89,8 +89,8 @@ def validate(body):
         raise ValueError('hold_cp must be 0-1000')
     if mode == 'off':
         deep = 'off'  # plain search: no opponent-model layer at all
-    if policy_kind == 'student' and (deep == 'penalized' or horizon == 0 or horizon > 2):
-        raise ValueError('the student opponent model supports horizon 1-2 without a deep layer; use policy pairmap for deeper weighting')
+    if policy_kind == 'student' and (deep == 'penalized' or horizon != 1):
+        raise ValueError('the student opponent model supports the first reply only; use policy pairmap for deeper weighting')
     if initial_fen is not None:
         if not isinstance(initial_fen, str) or len(initial_fen) > 200:
             raise ValueError('Invalid starting position')

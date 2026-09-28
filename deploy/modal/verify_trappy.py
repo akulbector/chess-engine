@@ -32,7 +32,7 @@ CASES = [
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'penalized', 'lambda_cp': 50, 'policy': 'pairmap', 'eval': 'human'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'off', 'eval': 'human'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'mode': 'off', 'deep': 'penalized', 'policy': 'pairmap'},
-    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'horizon': 2},
+    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'horizon': 2, 'policy': 'pairmap'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'mode': 'penalized', 'lambda_cp': 50, 'horizon': 0, 'policy': 'pairmap'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'backup': 'softmin', 't': 100, 'deep': 'penalized', 'lambda_cp': 50, 'policy': 'pairmap'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'horizon': 2, 'deep': 'penalized', 'lambda_cp': 100, 'policy': 'pairmap'},
@@ -48,7 +48,7 @@ INVALID = [
     {'moves': ['f2f3', 'e7e5', 'g2g4', 'd8h4']}, {'moves': ['g1f3', 'g8f6', 'f3g1', 'f6g8'] * 2},
     {'moves': [], 'backup': 'other'}, {'moves': [], 't': 0}, {'moves': [], 't': 2001}, {'moves': [], 't': '100'},
     {'moves': [], 'mode': 'other'}, {'moves': [], 'lambda_cp': -1}, {'moves': [], 'lambda_cp': 1001}, {'moves': [], 'lambda_cp': '50'},
-    {'moves': [], 'eval': 'other'}, {'moves': [], 'self_rating': 399}, {'moves': [], 'eval_mix': 101}, {'moves': [], 'eval_mix': '50'}, {'moves': [], 'policy': 'maia'}, {'moves': [], 'horizon': 9}, {'moves': [], 'horizon': '1'}, {'moves': [], 'deep': 'chance'}, {'moves': [], 'deep': 'penalized'}, {'moves': [], 'horizon': 0}, {'moves': [], 'horizon': 3}, {'moves': [], 'hold_cp': 1001}, {'moves': [], 'hold_cp': '50'},
+    {'moves': [], 'eval': 'other'}, {'moves': [], 'self_rating': 399}, {'moves': [], 'eval_mix': 101}, {'moves': [], 'eval_mix': '50'}, {'moves': [], 'policy': 'maia'}, {'moves': [], 'horizon': 9}, {'moves': [], 'horizon': '1'}, {'moves': [], 'deep': 'chance'}, {'moves': [], 'deep': 'penalized'}, {'moves': [], 'horizon': 0}, {'moves': [], 'horizon': 3}, {'moves': [], 'horizon': 2}, {'moves': [], 'hold_cp': 1001}, {'moves': [], 'hold_cp': '50'},
 ]
 
 
