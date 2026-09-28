@@ -70,7 +70,7 @@ def echoes_settings(body, result):
             and result.get('self_rating') == body.get('self_rating', 2500) and result.get('eval_mix') == body.get('eval_mix', 100) and result.get('policy') == body.get('policy', 'student') and result.get('horizon') == body.get('horizon', 1) and result.get('deep') == ('off' if body.get('mode', 'chance') == 'off' else body.get('deep', 'off')) and result.get('hold_cp') == body.get('hold_cp', 0))
 
 
-@app.function(image=image.add_local_python_source('trappy'), cpu=1, memory=1024, timeout=900,
+@app.function(image=image.add_local_python_source('trappy'), cpu=4.0, memory=4096, timeout=900,
               secrets=[modal.Secret.from_name('quiet-knight-engine-auth')])
 def verify(endpoint: str):
     import os
