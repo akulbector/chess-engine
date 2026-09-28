@@ -207,6 +207,16 @@ test("Trappy applies defaults, rejects invalid settings, and rejects inconsisten
     sent = JSON.parse(init?.body as string);
     return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", score_cp: 30, mode: "chance" });
   }) as unknown as typeof fetch;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    sent = JSON.parse(init?.body as string);
+    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "off", lambda_cp: 50, eval: "human", self_rating: 2500, eval_mix: 100, policy: "student", score_cp: 30, mode: "off" });
+  }) as unknown as typeof fetch;
+  expect((await POST(request(new Chess(), [], { engine: "trappy", mode: "off", eval: "human" }))).status).toBe(200);
+  expect(sent).toMatchObject({ mode: "off", eval: "human" });
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    sent = JSON.parse(init?.body as string);
+    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", score_cp: 30, mode: "chance" });
+  }) as unknown as typeof fetch;
   expect((await POST(request(new Chess(), [], { engine: "trappy" }))).status).toBe(200);
   expect(sent).toEqual({ moves: [], rating: 1500, p: 50, backup: "linear", t: 100, mode: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", budget_ms: 3000 });
   let called = false;

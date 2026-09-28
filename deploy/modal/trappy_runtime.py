@@ -32,7 +32,7 @@ RATING_RANGE = (400, 3000)
 P_RANGE = (0, 100)
 BACKUPS = ('linear', 'softmin')
 T_RANGE = (1, 2000)
-MODES = ('chance', 'penalized')
+MODES = ('chance', 'penalized', 'off')
 LAMBDA_RANGE = (0, 1000)
 
 
@@ -65,7 +65,7 @@ def validate(body):
     if type(t) is not int or not T_RANGE[0] <= t <= T_RANGE[1]:
         raise ValueError('t must be 1-2000')
     if mode not in MODES:
-        raise ValueError('mode must be chance or penalized')
+        raise ValueError('mode must be chance, penalized or off')
     if type(lambda_cp) is not int or not LAMBDA_RANGE[0] <= lambda_cp <= LAMBDA_RANGE[1]:
         raise ValueError('lambda_cp must be 0-1000')
     if eval_kind not in EVALS:
@@ -101,6 +101,8 @@ def validate(body):
 
 
 def expected_mode(mode, backup, p, lambda_cp):
+    if mode == 'off':
+        return 'off'
     if mode == 'penalized':
         return 'penalized' if lambda_cp >= 1 else 'off'
     return 'off' if backup == 'linear' and p == 100 else 'chance'

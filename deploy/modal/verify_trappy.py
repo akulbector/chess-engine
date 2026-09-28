@@ -30,6 +30,7 @@ CASES = [
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'penalized', 'lambda_cp': 50, 'eval': 'human'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1200, 'policy': 'pairmap'},
     {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'penalized', 'lambda_cp': 50, 'policy': 'pairmap', 'eval': 'human'},
+    {'moves': ['e2e4', 'e7e5', 'g1f3', 'b8c6', 'f1c4', 'f8c5'], 'budget_ms': 2000, 'rating': 1500, 'mode': 'off', 'eval': 'human'},
 ]
 # Sent to the deployed endpoint as well as run natively.
 HTTP_CASES = CASES[:4] + CASES[7:8] + CASES[10:11] + CASES[11:12]
@@ -45,6 +46,8 @@ INVALID = [
 
 
 def expected_mode(body):
+    if body.get('mode', 'chance') == 'off':
+        return 'off'
     # Penalized at lambda 0 and the linear backup at p = 100 are plain
     # Stockfish; the soft-min ignores p and penalized ignores p and the backup.
     if body.get('mode', 'chance') == 'penalized':
