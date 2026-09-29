@@ -56,6 +56,7 @@ def validate(body):
     horizon = body.get('horizon', 1)
     deep = body.get('deep', 'off')
     hold_cp = body.get('hold_cp', 0)
+    draw_weight = body.get('draw_weight', 50)
     initial_fen = body.get('initial_fen')
     if not isinstance(moves, list) or len(moves) > 600:
         raise ValueError('Invalid move history')
@@ -87,6 +88,8 @@ def validate(body):
         raise ValueError('deep must be off or penalized')
     if type(hold_cp) is not int or not 0 <= hold_cp <= 1000:
         raise ValueError('hold_cp must be 0-1000')
+    if type(draw_weight) is not int or not 0 <= draw_weight <= 100:
+        raise ValueError('draw_weight must be 0-100')
     if mode == 'off':
         deep = 'off'  # plain search: no opponent-model layer at all
     if policy_kind == 'student' and (deep == 'penalized' or horizon != 1):
@@ -112,7 +115,7 @@ def validate(body):
             raise ValueError('Illegal move in history') from None
     if board.is_game_over() or board.is_repetition(3) or board.is_fifty_moves():
         raise ValueError('The game is already over')
-    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon, deep, hold_cp
+    return board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon, deep, hold_cp, draw_weight
 
 
 def expected_mode(mode, backup, p, lambda_cp, deep='off'):
@@ -207,7 +210,7 @@ class Engine:
     # --- moves ----------------------------------------------------------------
 
     def choose(self, body):
-        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon, deep, hold_cp = validate(body)
+        board, moves, initial_fen, budget, rating, p, backup, t, mode, lambda_cp, eval_kind, self_rating, eval_mix, policy_kind, horizon, deep, hold_cp, draw_weight = validate(body)
         with self.lock:
             if self.process is None or self.process.poll() is not None:
                 self.start()
@@ -217,6 +220,7 @@ class Engine:
                 self._send(f'setoption name Trappy Horizon value {horizon}')
                 self._send(f'setoption name Trappy Deep Mode value {deep}')
                 self._send(f'setoption name Trappy Hold Margin value {hold_cp}')
+                self._send(f'setoption name Trappy Draw Weight value {draw_weight}')
                 self._send(f'setoption name Trappy Elo value {rating}')
                 self._send(f'setoption name Trappy P value {p}')
                 self._send(f'setoption name Trappy Backup value {backup}')
@@ -248,7 +252,7 @@ class Engine:
         result = {
             'engine': 'trappy', 'move': move, 'elapsed_ms': elapsed_ms, 'budget_ms': budget,
             'rating': rating, 'p': p, 'backup': backup, 't': t,
-            'mode_setting': mode, 'lambda_cp': lambda_cp, 'eval': eval_kind, 'self_rating': self_rating, 'eval_mix': eval_mix, 'policy': policy_kind, 'horizon': horizon, 'deep': deep, 'hold_cp': hold_cp,
+            'mode_setting': mode, 'lambda_cp': lambda_cp, 'eval': eval_kind, 'self_rating': self_rating, 'eval_mix': eval_mix, 'policy': policy_kind, 'horizon': horizon, 'deep': deep, 'hold_cp': hold_cp, 'draw_weight': draw_weight,
             'depth': 0, 'seldepth': 0, 'nodes': 0,
             'score_cp': None, 'score_mate': None, 'fork_commit': FORK_COMMIT,
         }

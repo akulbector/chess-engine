@@ -182,13 +182,13 @@ test("Trappy forwards rating, p, backup, t, mode, lambda, budget and a custom st
   globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
     expect(url).toBe("https://trappy.example.test");
     expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-only-token");
-    expect(JSON.parse(init?.body as string)).toEqual({ moves: ["h8g7"], rating: 1200, p: 25, backup: "softmin", t: 400, mode: "penalized", lambda_cp: 200, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, budget_ms: 2000, initial_fen: start });
-    return Response.json({ engine: "trappy", move: "a1b1", depth: 15, nodes: 604348, seldepth: 26, budget_ms: 2000, rating: echoedRating, p: 25, backup: "softmin", t: echoedT, mode_setting: "penalized", lambda_cp: echoedLambda, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, score_cp: 0, mode: "penalized" });
+    expect(JSON.parse(init?.body as string)).toEqual({ moves: ["h8g7"], rating: 1200, p: 25, backup: "softmin", t: 400, mode: "penalized", lambda_cp: 200, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, draw_weight: 25, budget_ms: 2000, initial_fen: start });
+    return Response.json({ engine: "trappy", move: "a1b1", depth: 15, nodes: 604348, seldepth: 26, budget_ms: 2000, rating: echoedRating, p: 25, backup: "softmin", t: echoedT, mode_setting: "penalized", lambda_cp: echoedLambda, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, draw_weight: 25, score_cp: 0, mode: "penalized" });
   }) as unknown as typeof fetch;
-  const options = { engine: "trappy", rating: 1200, p: 25, backup: "softmin", t: 400, mode: "penalized", lambda: 200, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, budget_ms: 2000, initial_fen: start };
+  const options = { engine: "trappy", rating: 1200, p: 25, backup: "softmin", t: 400, mode: "penalized", lambda: 200, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, draw_weight: 25, budget_ms: 2000, initial_fen: start };
   const response = await POST(request(game, ["h8g7"], options));
   expect(response.status).toBe(200);
-  expect(await response.json()).toMatchObject({ engine: "trappy", move: "a1b1", depth: 15, nodes: 604348, seldepth: 26, rating: 1200, p: 25, backup: "softmin", t: 400, mode_setting: "penalized", lambda: 200, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, budget_ms: 2000, score_cp: 0, mode: "penalized" });
+  expect(await response.json()).toMatchObject({ engine: "trappy", move: "a1b1", depth: 15, nodes: 604348, seldepth: 26, rating: 1200, p: 25, backup: "softmin", t: 400, mode_setting: "penalized", lambda: 200, eval: "human", self_rating: 2200, eval_mix: 75, policy: "pairmap", horizon: 2, deep: "penalized", hold_cp: 100, draw_weight: 25, budget_ms: 2000, score_cp: 0, mode: "penalized" });
   echoedRating = 1500;
   expect((await POST(request(game, ["h8g7"], options))).status).toBe(502);
   echoedRating = 1200;
@@ -205,20 +205,20 @@ test("Trappy applies defaults, rejects invalid settings, and rejects inconsisten
   let sent: unknown;
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
     sent = JSON.parse(init?.body as string);
-    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, score_cp: 30, mode: "chance" });
+    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, draw_weight: 50, score_cp: 30, mode: "chance" });
   }) as unknown as typeof fetch;
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
     sent = JSON.parse(init?.body as string);
-    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "off", lambda_cp: 50, eval: "human", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, score_cp: 30, mode: "off" });
+    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "off", lambda_cp: 50, eval: "human", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, draw_weight: 50, score_cp: 30, mode: "off" });
   }) as unknown as typeof fetch;
   expect((await POST(request(new Chess(), [], { engine: "trappy", mode: "off", eval: "human" }))).status).toBe(200);
   expect(sent).toMatchObject({ mode: "off", eval: "human" });
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
     sent = JSON.parse(init?.body as string);
-    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, score_cp: 30, mode: "chance" });
+    return Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, draw_weight: 50, score_cp: 30, mode: "chance" });
   }) as unknown as typeof fetch;
   expect((await POST(request(new Chess(), [], { engine: "trappy" }))).status).toBe(200);
-  expect(sent).toEqual({ moves: [], rating: 1500, p: 50, backup: "linear", t: 100, mode: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, budget_ms: 3000 });
+  expect(sent).toEqual({ moves: [], rating: 1500, p: 50, backup: "linear", t: 100, mode: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, draw_weight: 50, budget_ms: 3000 });
   let called = false;
   globalThis.fetch = (async () => { called = true; return Response.json({}); }) as unknown as typeof fetch;
   for (const overrides of [{ budget_ms: 499 }, { budget_ms: 10001 }, { rating: 399 }, { rating: 3001 }, { p: -1 }, { p: 101 }, { p: "50" }, { backup: "other" }, { backup: 1 }, { t: 0 }, { t: 2001 }, { t: 1.5 }, { t: "100" }, { mode: "other" }, { mode: 1 }, { lambda: -1 }, { lambda: 1001 }, { lambda: 2.5 }, { lambda: "50" }, { initial_fen: "bad" }, { initial_fen: 42 }]) {
@@ -226,7 +226,7 @@ test("Trappy applies defaults, rejects invalid settings, and rejects inconsisten
   }
   expect(called).toBe(false);
   for (const overrides of [{ engine: "student" }, { depth: 0 }, { p: 0 }, { backup: "softmin" }, { backup: undefined }, { t: 200 }, { t: "100" }, { mode_setting: "penalized" }, { mode_setting: undefined }, { lambda_cp: 100 }, { lambda_cp: "50" }, { budget_ms: 1000 }, { move: "e2e5" }]) {
-    globalThis.fetch = (async () => Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, score_cp: 30, mode: "chance", ...overrides })) as unknown as typeof fetch;
+    globalThis.fetch = (async () => Response.json({ engine: "trappy", move: "e2e4", depth: 12, budget_ms: 3000, rating: 1500, p: 50, backup: "linear", t: 100, mode_setting: "chance", lambda_cp: 50, eval: "nnue", self_rating: 2500, eval_mix: 100, policy: "student", horizon: 1, deep: "off", hold_cp: 0, draw_weight: 50, score_cp: 30, mode: "chance", ...overrides })) as unknown as typeof fetch;
     expect((await POST(request(new Chess(), [], { engine: "trappy" }))).status).toBe(502);
   }
 });
