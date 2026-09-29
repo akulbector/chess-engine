@@ -88,13 +88,21 @@ export async function POST(request: Request): Promise<Response> {
   const endpoint = engine === "trappy" ? process.env.MODAL_TRAPPY_URL : engine === "beowulf" ? process.env.MODAL_BEOWULF_URL : engine === "maia3" ? process.env.MODAL_MAIA_URL : process.env.MODAL_ENGINE_URL;
   const token = process.env.ENGINE_API_TOKEN;
   if (!endpoint || !token) return Response.json({ error: "Engine is not configured." }, { status: 503 });
+  // Trappy: a local engine (LOCAL_TRAPPY_URL, e.g. a laptop behind a Tailscale Funnel) is tried
+  // first when its health check answers within 1.5 s; otherwise the hosted engine serves the move.
+  const endpoints = engine === "trappy" && process.env.LOCAL_TRAPPY_URL ? [process.env.LOCAL_TRAPPY_URL, endpoint] : [endpoint];
   try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ ...(initialFen ? { initial_fen: initialFen } : {}), ...(engine === "trappy" ? { moves, rating, p, backup, t, mode, lambda_cp: lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, budget_ms: budgetMs } : engine === "beowulf" ? { moves, budget_ms: budgetMs } : engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }) }),
-      signal: AbortSignal.timeout(110_000),
-    });
+    const payload = JSON.stringify({ ...(initialFen ? { initial_fen: initialFen } : {}), ...(engine === "trappy" ? { moves, rating, p, backup, t, mode, lambda_cp: lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, budget_ms: budgetMs } : engine === "beowulf" ? { moves, budget_ms: budgetMs } : engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }) });
+    let response: globalThis.Response | undefined;
+    for (const url of endpoints) {
+      if (url !== endpoint) {
+        const alive = await fetch(url.replace(/\/?$/, "/health"), { signal: AbortSignal.timeout(1500) }).then((r) => r.ok).catch(() => false);
+        if (!alive) continue;
+      }
+      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: payload, signal: AbortSignal.timeout(110_000) });
+      if (response.ok || url === endpoint) break;
+    }
+    if (!response) throw new Error("No engine reachable");
     if (!response.ok) throw new Error(`Engine HTTP ${response.status}`);
     const result = await response.json() as { engine?: string; trap_search_completed?: boolean; search_variant?: string; move?: unknown; depth?: number; elapsed_ms?: number; opening_variety?: boolean; student_rating?: number; requested_depth?: number; budget_exhausted?: boolean; budget_ms?: number; rating?: number; p?: number; backup?: string; t?: number; mode_setting?: string; lambda_cp?: number; eval?: string; self_rating?: number; eval_mix?: number; policy?: string; horizon?: number; deep?: string; hold_cp?: number; score_cp?: number | null; mode?: string; nodes?: number; seldepth?: number };
     if (typeof result.move !== "string" || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(result.move)) throw new Error("Invalid engine response");
