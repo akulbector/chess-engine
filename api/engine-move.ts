@@ -94,12 +94,15 @@ export async function POST(request: Request): Promise<Response> {
   try {
     const payload = JSON.stringify({ ...(initialFen ? { initial_fen: initialFen } : {}), ...(engine === "trappy" ? { moves, rating, p, backup, t, mode, lambda_cp: lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, budget_ms: budgetMs } : engine === "beowulf" ? { moves, budget_ms: budgetMs } : engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }) });
     let response: globalThis.Response | undefined;
+    const tried: string[] = [];
     for (const url of endpoints) {
       if (url !== endpoint) {
-        const alive = await fetch(url.replace(/\/?$/, "/health"), { signal: AbortSignal.timeout(4000) }).then((r) => r.ok).catch(() => false);
-        if (!alive) continue;
+        const alive = await fetch(url.replace(/\/?$/, "/health"), { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? "ok" : `HTTP ${r.status}`)).catch((e: unknown) => `error ${String((e as Error)?.name ?? e)}`);
+        tried.push(`local health ${alive}`);
+        if (alive !== "ok") continue;
       }
       response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: payload, signal: AbortSignal.timeout(110_000) });
+      tried.push(`${url === endpoint ? "hosted" : "local"} POST ${response.status}`);
       if (response.ok || url === endpoint) break;
     }
     if (!response) throw new Error("No engine reachable");
@@ -121,7 +124,7 @@ export async function POST(request: Request): Promise<Response> {
       throw new Error("Trappy returned mismatching search settings");
     }
     game.move({ from: result.move.slice(0, 2), to: result.move.slice(2, 4), promotion: result.move[4] });
-    return Response.json({ move: result.move, fen: game.fen(), engine, depth: result.depth, elapsed_ms: result.elapsed_ms, opening_variety: result.opening_variety, ...(engine === "beowulf" ? { requested_depth: 5, budget_ms: result.budget_ms, budget_exhausted: result.budget_exhausted, trap_search_completed: result.trap_search_completed } : engine === "trappy" ? { rating, p, backup, t, mode_setting: mode, lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, budget_ms: result.budget_ms, score_cp: result.score_cp, mode: result.mode, nodes: result.nodes, seldepth: result.seldepth, host: result.host ?? "hosted" } : engine === "maia3" ? { maia_rating: maiaRating, opponent_rating: opponentRating } : { search_variant: result.search_variant, student_rating: result.student_rating, requested_depth: result.requested_depth, budget_exhausted: result.budget_exhausted, budget_ms: result.budget_ms }) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ move: result.move, fen: game.fen(), engine, depth: result.depth, elapsed_ms: result.elapsed_ms, opening_variety: result.opening_variety, ...(engine === "beowulf" ? { requested_depth: 5, budget_ms: result.budget_ms, budget_exhausted: result.budget_exhausted, trap_search_completed: result.trap_search_completed } : engine === "trappy" ? { rating, p, backup, t, mode_setting: mode, lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, budget_ms: result.budget_ms, score_cp: result.score_cp, mode: result.mode, nodes: result.nodes, seldepth: result.seldepth, host: result.host ?? "hosted", engine_route: tried } : engine === "maia3" ? { maia_rating: maiaRating, opponent_rating: opponentRating } : { search_variant: result.search_variant, student_rating: result.student_rating, requested_depth: result.requested_depth, budget_exhausted: result.budget_exhausted, budget_ms: result.budget_ms }) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Engine request failed", error instanceof Error ? error.message : "unknown error");
     return Response.json({ error: "The engine could not respond. Please try a new game." }, { status: 502 });
