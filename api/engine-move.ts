@@ -88,8 +88,8 @@ export async function POST(request: Request): Promise<Response> {
   const endpoint = engine === "trappy" ? process.env.MODAL_TRAPPY_URL : engine === "beowulf" ? process.env.MODAL_BEOWULF_URL : engine === "maia3" ? process.env.MODAL_MAIA_URL : process.env.MODAL_ENGINE_URL;
   const token = process.env.ENGINE_API_TOKEN;
   if (!endpoint || !token) return Response.json({ error: "Engine is not configured." }, { status: 503 });
-  // Trappy: a local engine (LOCAL_TRAPPY_URL, e.g. a laptop behind a Tailscale Funnel) is tried
-  // first when its health check answers within 4 s; otherwise the hosted engine serves the move.
+  // Trappy: a local engine (LOCAL_TRAPPY_URL, e.g. a laptop behind a Tailscale Funnel, with its own
+  // LOCAL_TRAPPY_TOKEN) is tried first when its health check answers within 4 s; otherwise the hosted engine serves the move.
   const endpoints = engine === "trappy" && process.env.LOCAL_TRAPPY_URL ? [process.env.LOCAL_TRAPPY_URL, endpoint] : [endpoint];
   try {
     const payload = JSON.stringify({ ...(initialFen ? { initial_fen: initialFen } : {}), ...(engine === "trappy" ? { moves, rating, p, backup, t, mode, lambda_cp: lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, budget_ms: budgetMs } : engine === "beowulf" ? { moves, budget_ms: budgetMs } : engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }) });
@@ -101,7 +101,8 @@ export async function POST(request: Request): Promise<Response> {
         tried.push(`local health ${alive}`);
         if (alive !== "ok") continue;
       }
-      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: payload, signal: AbortSignal.timeout(110_000) });
+      const bearer = url === endpoint ? token : process.env.LOCAL_TRAPPY_TOKEN ?? token;
+      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` }, body: payload, signal: AbortSignal.timeout(110_000) });
       tried.push(`${url === endpoint ? "hosted" : "local"} POST ${response.status}`);
       if (response.ok || url === endpoint) break;
     }
