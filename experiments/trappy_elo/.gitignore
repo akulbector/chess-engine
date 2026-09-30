@@ -1,0 +1,10 @@
+known_hosts
+results/guard.log
+results/final/gauntlet/linear-trace.log.gz
+results/final/gauntlet/all.pgn
+results/final/*.log
+results/final/*/*.log
+!results/final/gauntlet/*.log
+results/live/
+results/live-claimrule/
+results/fixed/
