@@ -1,0 +1,15 @@
+[package]
+name = "student-ffi"
+version = "0.1.0"
+edition = "2024"
+
+# C ABI over the CPU student (`chess-engine/src/student.rs`) for the Stockfish
+# fork's `Trappy Policy student:<weights.stu>` backend.
+[lib]
+crate-type = ["staticlib"]
+
+[dependencies]
+shakmaty = "0.30.1"
+
+[profile.release]
+panic = "abort"
