@@ -3,13 +3,22 @@ name = "student-ffi"
 version = "0.1.0"
 edition = "2024"
 
-# C ABI over the CPU student (`chess-engine/src/student.rs`) for the Stockfish
+# C ABI over the student (`chess-engine/src/student*.rs`) for the Stockfish
 # fork's `Trappy Policy student:<weights.stu>` backend.
 [lib]
 crate-type = ["staticlib"]
 
 [dependencies]
 shakmaty = "0.30.1"
+# Same GPU stack as chess-engine: `--features candle` for candle on CPU, `--features cuda` for NVIDIA.
+candle-core = { version = "0.9", optional = true }
+candle-nn = { version = "0.9", optional = true }
+cudarc = { version = "0.19", optional = true, default-features = false, features = ["std", "driver", "nvrtc", "cuda-version-from-build-system"] }
+
+[features]
+default = []
+candle = ["dep:candle-core", "dep:candle-nn"]
+cuda = ["candle", "candle-core/cuda", "candle-nn/cuda", "dep:cudarc"]
 
 [profile.release]
 panic = "abort"
