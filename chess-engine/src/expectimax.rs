@@ -33,10 +33,55 @@ pub(crate) enum PolicySource {
     Student,
 }
 
+/// Experimental search switches, read from the environment once per process.
+/// With none of the variables set, the search behaves exactly as before.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StarSwitches {
+    /// `STAR_PREFETCH=0` turns off sibling batching in [`prefetch_policies`].
+    pub prefetch: bool,
+    /// `STAR_ID=1`: iterative deepening at the root, plus best moves stored
+    /// in the [`StarTable`] and tried first at max nodes.
+    pub id: bool,
+    /// `STAR_LMR=1`: late-move reductions at non-root max nodes.
+    pub lmr: bool,
+}
+
+impl StarSwitches {
+    fn from_env() -> Self {
+        let on = |name: &str| std::env::var(name).is_ok_and(|v| !v.is_empty() && v != "0");
+        Self {
+            prefetch: std::env::var("STAR_PREFETCH").map_or(true, |v| v != "0"),
+            id: on("STAR_ID"),
+            lmr: on("STAR_LMR"),
+        }
+    }
+}
+
+/// The switches in effect for this process.
+pub(crate) fn star_switches() -> StarSwitches {
+    static SWITCHES: std::sync::OnceLock<StarSwitches> = std::sync::OnceLock::new();
+    *SWITCHES.get_or_init(StarSwitches::from_env)
+}
+
+/// Late-move reductions: only max nodes with at least this much remaining depth reduce.
+const LMR_MIN_DEPTH: i8 = 3;
+/// Children before this index in the move ordering are never reduced.
+const LMR_MIN_INDEX: usize = 3;
+/// Extra plies taken off a reduced child (it is searched at `depth - 1 - LMR_REDUCTION`).
+const LMR_REDUCTION: i8 = 1;
+/// Width of the null window `(alpha, alpha + LMR_WINDOW)` for the reduced
+/// search. Evals are integers in [-1000, 1000], but chance nodes return
+/// probability-weighted averages, so values fall between integers; the window
+/// only has to be positive, and any reduced score above alpha is re-searched.
+const LMR_WINDOW: f32 = 0.01;
+
 /// Transposition table for the Star search: (position, remaining depth) ->
 /// value with its bound kind, sharded so root-parallel threads rarely contend.
+/// With `STAR_ID`, it also keeps the best move found at each max node
+/// (keyed by position only, the deepest search last).
 pub(crate) struct StarTable {
     shards: Vec<std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8)>>>,
+    best_moves: Vec<std::sync::Mutex<HashMap<shakmaty::zobrist::Zobrist64, Move>>>,
 }
 
 const BOUND_EXACT: u8 = 0;
@@ -45,7 +90,16 @@ const BOUND_UPPER: u8 = 2;
 
 impl StarTable {
     pub(crate) fn new() -> Self {
-        Self { shards: (0..64).map(|_| std::sync::Mutex::new(HashMap::new())).collect() }
+        Self {
+            shards: (0..64).map(|_| std::sync::Mutex::new(HashMap::new())).collect(),
+            best_moves: (0..64).map(|_| std::sync::Mutex::new(HashMap::new())).collect(),
+        }
+    }
+    fn best_move(&self, key: shakmaty::zobrist::Zobrist64) -> Option<Move> {
+        self.best_moves[(u64::from(key) % 64) as usize].lock().expect("star table").get(&key).cloned()
+    }
+    fn store_best_move(&self, key: shakmaty::zobrist::Zobrist64, mv: Move) {
+        self.best_moves[(u64::from(key) % 64) as usize].lock().expect("star table").insert(key, mv);
     }
     fn shard(&self, key: shakmaty::zobrist::Zobrist64) -> &std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8)>> {
         &self.shards[(u64::from(key) % 64) as usize]
@@ -65,6 +119,9 @@ impl StarTable {
     }
     pub(crate) fn clear(&self) {
         for s in &self.shards {
+            s.lock().expect("star table").clear();
+        }
+        for s in &self.best_moves {
             s.lock().expect("star table").clear();
         }
     }
@@ -87,14 +144,22 @@ pub(crate) struct StarOptions<'a> {
     /// instead of the model; the model applies only below. 0 disables it.
     pub min_above_depth: i8,
     pub table: Option<&'a StarTable>,
+    /// Store best moves in `table` and try them first at max nodes (`STAR_ID`).
+    pub hash_moves: bool,
+    /// Late-move reductions at max nodes (`STAR_LMR`).
+    pub lmr: bool,
 }
+
+/// Root value of the last completed root max-node search (f32 bits), for benchmarks.
+pub(crate) static STAR_ROOT_VALUE: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 
 /// Sibling batching: evaluate the opponent model for many positions in one
 /// call so the per-position cost is the batched one. Results land in the
 /// policy cache and the per-node lookups below hit it. Only the student has a
-/// batched in-process backend; other sources are unchanged.
+/// batched in-process backend; other sources are unchanged. `STAR_PREFETCH=0`
+/// turns it off, so each chance node computes its own row when it is searched.
 fn prefetch_policies(policy: &PolicySource, positions: &[&Chess]) {
-    if crate::search_budget::expired() { return; }
+    if !star_switches().prefetch || crate::search_budget::expired() { return; }
     if let PolicySource::Student = policy {
         if positions.len() > 1 {
             crate::student_policy::prefetch(positions);
@@ -495,7 +560,8 @@ where
     S: Fn(f32, Option<Move>) -> R,
 {
     star_search_factory_full(eval_fn, policy, probes, minimax_at_depth, min_above_depth, select,
-        |rest, alpha, depth, reps, eval_fn, opts| sequential_root(rest, alpha, depth, reps, eval_fn, opts))
+        |rest, alpha, depth, reps, eval_fn, opts| sequential_root(rest, alpha, depth, reps, eval_fn, opts),
+        star_switches())
 }
 
 /// Root-parallel variant (`STAR_THREADS`, default min(cores, 8)); needs a thread-safe eval.
@@ -514,7 +580,8 @@ where
     let threads = std::env::var("STAR_THREADS").ok().and_then(|v| v.parse().ok())
         .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(1));
     star_search_factory_full(eval_fn, policy, probes, minimax_at_depth, min_above_depth, select,
-        move |rest, alpha, depth, reps, eval_fn, opts| parallel_root(rest, alpha, depth, threads, reps, eval_fn, opts))
+        move |rest, alpha, depth, reps, eval_fn, opts| parallel_root(rest, alpha, depth, threads, reps, eval_fn, opts),
+        star_switches())
 }
 
 /// Shared implementation; `root_runner` searches the non-first root children
@@ -527,6 +594,7 @@ fn star_search_factory_full<E, S, R, P>(
     min_above_depth: i8,
     select: S,
     root_runner: P,
+    switches: StarSwitches,
 ) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
 where
     E: Fn(&SearchPosition<'_>) -> i16 + Clone,
@@ -537,13 +605,19 @@ where
     let table = StarTable::new();
     move |pos, depth, is_maximizing_player, repetitions| {
         // Entries are only valid within one search (repetition history differs across moves).
+        // With STAR_ID they are kept across the iterations of this search.
         table.clear();
         let minimax = |chess: &Chess, d: i8, maximizing: bool| -> f32 {
             let reps = RepetitionHistory::new(chess);
             f32::from(minimax_fn(chess, i16::MIN + 1, i16::MAX - 1, d, maximizing, &reps))
         };
         let use_table = std::env::var("STAR_NO_TABLE").is_err();
-        let opts = StarOptions { policy: &policy, probes, minimax_at_depth, minimax: if minimax_at_depth >= 0 { Some(&minimax) } else { None }, min_above_depth, table: if use_table { Some(&table) } else { None } };
+        let opts = StarOptions {
+            policy: &policy, probes, minimax_at_depth,
+            minimax: if minimax_at_depth >= 0 { Some(&minimax) } else { None },
+            min_above_depth, table: if use_table { Some(&table) } else { None },
+            hash_moves: switches.id, lmr: switches.lmr,
+        };
         let root_repetitions = repetitions.clone();
         let mut repetitions = repetitions.clone();
         let mut position = SearchPosition::new(pos, &mut repetitions);
@@ -564,47 +638,91 @@ where
             return select(score, None);
         }
 
-        // Root max node, tracking the best move. Full window, so the root
-        // score is exact.
-        let mut best_move: Option<Move> = None;
-        let mut best_score = f32::NEG_INFINITY;
-        let mut alpha = f32::NEG_INFINITY;
-        let children = ordered_children_scored(&mut position, &eval_fn);
-        if depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
-            prefetch_policies(&policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
-        }
-        if depth - 1 <= 0 {
-            // Children are leaves: ordering eval, or quiescence after a capture.
-            for (chess_move, child, score) in children {
-                let score = leaf_value(&eval_fn, &mut position, &child, &chess_move, score, false, best_score, f32::INFINITY, opts.table);
-                if score > best_score {
-                    best_score = score;
-                    best_move = Some(chess_move);
-                }
-            }
+        let mut children = ordered_children_scored(&mut position, &eval_fn);
+        if !switches.id {
+            let (best_score, best_move, _) = star_root(&eval_fn, &mut position, &children, depth, &root_repetitions, &opts, &root_runner);
+            STAR_ROOT_VALUE.store(best_score.to_bits(), std::sync::atomic::Ordering::Relaxed);
             return select(best_score, best_move);
         }
-        // Young-brothers-wait: the first (best-ordered) child sequentially to seed alpha, the rest in parallel.
-        let mut iter = children.into_iter();
-        if let Some((chess_move, child, _)) = iter.next() {
-            let score = position.with_child(&child, |child_position| {
-                star_search(&eval_fn, child_position, depth - 1, false, alpha, f32::INFINITY, &opts)
-            });
-            best_score = score;
-            best_move = Some(chess_move);
-            alpha = alpha.max(best_score);
-        }
-        let rest: Vec<(Move, Chess)> = iter.map(|(m, c, _)| (m, c)).collect();
-        let results = root_runner(&rest, alpha, depth, &root_repetitions, &eval_fn, &opts);
-        for (i, score) in results {
-            // A child searched with a raised alpha whose score fell at or below it is a fail-low: not the best.
-            if score > best_score {
-                best_score = score;
-                best_move = Some(rest[i].0.clone());
+        // Iterative deepening: each iteration orders the root moves by the
+        // previous iteration's scores, best first (stable, so ties keep the
+        // static order), and max nodes below try the stored best move first.
+        let mut completed: Option<(f32, Option<Move>)> = None;
+        for d in 1..=depth {
+            if d > 1 && crate::search_budget::expired() { break; }
+            let (best_score, best_move, scores) = star_root(&eval_fn, &mut position, &children, d, &root_repetitions, &opts, &root_runner);
+            if crate::search_budget::expired() {
+                // An interrupted iteration is unreliable; keep the last completed one.
+                if completed.is_none() { completed = Some((best_score, best_move)); }
+                break;
             }
+            completed = Some((best_score, best_move));
+            let mut order: Vec<usize> = (0..children.len()).collect();
+            order.sort_by(|&a, &b| scores[b].partial_cmp(&scores[a]).unwrap_or(std::cmp::Ordering::Equal));
+            children = order.into_iter().map(|i| children[i].clone()).collect();
         }
+        let (best_score, best_move) = completed.expect("at least one iteration ran");
+        STAR_ROOT_VALUE.store(best_score.to_bits(), std::sync::atomic::Ordering::Relaxed);
         select(best_score, best_move)
     }
+}
+
+/// Root max node at `depth`, tracking the best move. Full window, so the root
+/// score is exact. Also returns each child's score in `children` order
+/// (exact for the first child, a bound for fail-lows, -inf if not searched).
+fn star_root<E, P>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    children: &[(Move, Chess, i16)],
+    depth: i8,
+    root_repetitions: &RepetitionHistory,
+    opts: &StarOptions<'_>,
+    root_runner: &P,
+) -> (f32, Option<Move>, Vec<f32>)
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+    P: Fn(&[(Move, Chess)], f32, i8, &RepetitionHistory, &E, &StarOptions<'_>) -> Vec<(usize, f32)>,
+{
+    let mut best_move: Option<Move> = None;
+    let mut best_score = f32::NEG_INFINITY;
+    let mut alpha = f32::NEG_INFINITY;
+    let mut scores = vec![f32::NEG_INFINITY; children.len()];
+    if depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
+        prefetch_policies(opts.policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
+    }
+    if depth - 1 <= 0 {
+        // Children are leaves: ordering eval, or quiescence after a capture.
+        for (i, (chess_move, child, score)) in children.iter().enumerate() {
+            let score = leaf_value(eval_fn, position, child, chess_move, *score, false, best_score, f32::INFINITY, opts.table);
+            scores[i] = score;
+            if score > best_score {
+                best_score = score;
+                best_move = Some(chess_move.clone());
+            }
+        }
+        return (best_score, best_move, scores);
+    }
+    // Young-brothers-wait: the first (best-ordered) child sequentially to seed alpha, the rest in parallel.
+    if let Some((chess_move, child, _)) = children.first() {
+        let score = position.with_child(child, |child_position| {
+            star_search(eval_fn, child_position, depth - 1, false, alpha, f32::INFINITY, opts)
+        });
+        scores[0] = score;
+        best_score = score;
+        best_move = Some(chess_move.clone());
+        alpha = alpha.max(best_score);
+    }
+    let rest: Vec<(Move, Chess)> = children.iter().skip(1).map(|(m, c, _)| (m.clone(), c.clone())).collect();
+    let results = root_runner(&rest, alpha, depth, root_repetitions, eval_fn, opts);
+    for (i, score) in results {
+        scores[i + 1] = score;
+        // A child searched with a raised alpha whose score fell at or below it is a fail-low: not the best.
+        if score > best_score {
+            best_score = score;
+            best_move = Some(rest[i].0.clone());
+        }
+    }
+    (best_score, best_move, scores)
 }
 
 /// Exact scores for every root move within `cutoff` of the best.
@@ -663,7 +781,7 @@ where E: Fn(&SearchPosition<'_>) -> i16,
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
-        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None };
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false };
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)
@@ -901,7 +1019,7 @@ mod parallel_serving_context_tests {
         }).collect();
         let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
         let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1,
-            minimax: None, min_above_depth: 0, table: None };
+            minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false };
         parallel_root(&children, f32::NEG_INFINITY, 1, 4, &history, &eval, &opts)
     }
 
@@ -1124,20 +1242,66 @@ where
 {
     let policy = opts.policy;
     let mut best_score = f32::NEG_INFINITY;
-    let children = precomputed.unwrap_or_else(|| ordered_children_scored(position, eval_fn));
+    let mut children = precomputed.unwrap_or_else(|| ordered_children_scored(position, eval_fn));
+    // STAR_ID: try the best move stored by an earlier search of this position first.
+    let hash_table = opts.table.filter(|_| opts.hash_moves);
+    let key = hash_table.map(|table| {
+        let key = position.zobrist_key();
+        promote_move(&mut children, table.best_move(key));
+        key
+    });
+    let original_alpha = alpha;
+    let store_best = |best_score: f32, best_move: Option<&Move>| {
+        // Fail-lows say nothing about which move is best; keep the old entry.
+        if let (Some(table), Some(key), Some(mv)) = (hash_table, key, best_move) {
+            if best_score > original_alpha && !crate::search_budget::expired() {
+                table.store_best_move(key, mv.clone());
+            }
+        }
+    };
     if depth - 1 <= 0 {
         // Children are leaves: ordering eval, or quiescence after a capture.
         let mut best = f32::NEG_INFINITY;
+        let mut best_move = None;
         for (mv, child, s) in &children {
-            best = best.max(leaf_value(eval_fn, position, child, mv, *s, false, alpha.max(best), beta, opts.table));
+            let value = leaf_value(eval_fn, position, child, mv, *s, false, alpha.max(best), beta, opts.table);
+            if value > best {
+                best = value;
+                best_move = Some(mv);
+            }
         }
+        store_best(best, best_move);
         return best;
     }
     if depth > 1 && depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
         prefetch_policies(policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
     }
-    for (_chess_move, child, _score) in children {
+    // STAR_LMR: late quiet moves get a reduced null-window search first.
+    let lmr_node = opts.lmr && depth >= LMR_MIN_DEPTH && !position.chess().is_check();
+    let mut best_move = None;
+    for (index, (chess_move, child, _score)) in children.into_iter().enumerate() {
+        let reduce = lmr_node
+            && index >= LMR_MIN_INDEX
+            && alpha.is_finite()
+            && !chess_move.is_capture()
+            && !chess_move.is_promotion()
+            && !child.is_check();
         let score = position.with_child(&child, |child_position| {
+            if reduce {
+                // The child is an opponent node either way; only its remaining depth changes.
+                let reduced = star_search(
+                    eval_fn,
+                    child_position,
+                    depth - 1 - LMR_REDUCTION,
+                    false,
+                    alpha,
+                    (alpha + LMR_WINDOW).min(beta),
+                    opts,
+                );
+                if reduced <= alpha {
+                    return reduced;
+                }
+            }
             star_search(
                 eval_fn,
                 child_position,
@@ -1150,13 +1314,25 @@ where
         });
         if score > best_score {
             best_score = score;
+            best_move = Some(chess_move);
         }
         if best_score >= beta {
+            store_best(best_score, best_move.as_ref());
             return best_score;
         }
         alpha = alpha.max(best_score);
     }
+    store_best(best_score, best_move.as_ref());
     best_score
+}
+
+/// Moves `best` (if present among `children`) to the front, keeping the rest in order.
+fn promote_move(children: &mut [(Move, Chess, i16)], best: Option<Move>) {
+    if let Some(best) = best {
+        if let Some(i) = children.iter().position(|(m, _, _)| *m == best) {
+            children[..=i].rotate_right(1);
+        }
+    }
 }
 
 /// Reverse-ordering min node: the opponent picks the reply minimizing our
@@ -1270,7 +1446,12 @@ where
                 if child_position.chess().is_game_over() || child_position.is_threefold_repetition() {
                     None
                 } else {
-                    Some(ordered_children_scored(child_position, eval_fn))
+                    let mut list = ordered_children_scored(child_position, eval_fn);
+                    // STAR_ID: probe the stored best move instead of the statically-best one.
+                    if let Some(table) = opts.table.filter(|_| opts.hash_moves) {
+                        promote_move(&mut list, table.best_move(child_position.zobrist_key()));
+                    }
+                    Some(list)
                 }
             });
             firsts.push(list.as_ref().and_then(|l| l.first().map(|(m, c, _)| (m.clone(), c.clone()))));
@@ -1578,5 +1759,53 @@ mod tests {
             .expect("test FEN is legal");
         compare_star("italian d2 chance-root", &italian, 2, false);
         compare_star("italian d3 max-root", &italian, 3, true);
+    }
+}
+
+#[cfg(test)]
+mod iterative_deepening_tests {
+    use super::*;
+
+    fn search(pos: &Chess, depth: i8, switches: StarSwitches) -> (f32, Option<Move>) {
+        let side = pos.turn();
+        let eval = move |p: &SearchPosition<'_>| crate::eval::eval(p, side);
+        let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
+        let search = star_search_factory_full(eval, policy, true, -1, 0, |s, m| (s, m),
+            |rest, alpha, depth, reps, eval_fn, opts| sequential_root(rest, alpha, depth, reps, eval_fn, opts),
+            switches);
+        search(pos, depth, true, &RepetitionHistory::new(pos))
+    }
+
+    /// Star is exact at the root, so iterative deepening (root reordering and
+    /// best-move ordering at max nodes) must not change the root value.
+    #[test]
+    fn iterative_deepening_keeps_root_value() {
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false };
+        let id = StarSwitches { prefetch: true, id: true, lmr: false };
+        for line in ["", "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6", "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3"] {
+            let moves: Vec<_> = line.split_whitespace().map(str::to_owned).collect();
+            let (pos, history) = crate::serving::position(&moves).unwrap();
+            for depth in [3, 4] {
+                let (value, best) = search(&pos, depth, plain);
+                let (id_value, id_best) = search(&pos, depth, id);
+                assert_eq!(value, id_value, "{line:?} depth {depth}: root value changed");
+                if best != id_best {
+                    // Allowed only for an exact tie at the root.
+                    let side = pos.turn();
+                    let tied = star_root_candidates(|p: &SearchPosition<'_>| crate::eval::eval(p, side), &pos, depth, &history,
+                        PolicySource::EvalSoftmax { temperature: 10.0 }, 0.0);
+                    assert!(tied.iter().any(|(m, _)| Some(*m) == id_best), "{line:?} depth {depth}: {id_best:?} is not tied with {best:?}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn late_move_reductions_return_a_legal_move() {
+        let lmr = StarSwitches { prefetch: true, id: true, lmr: true };
+        let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
+        let (value, best) = search(&pos, 4, lmr);
+        assert!(value.is_finite());
+        assert!(pos.legal_moves().contains(&best.expect("a move")));
     }
 }

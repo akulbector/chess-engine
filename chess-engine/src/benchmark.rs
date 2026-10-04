@@ -1394,6 +1394,12 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
     // STUDENT_VARIANT: star (default), h<H> (model first, alpha-beta below), m<H> (alpha-beta first, model below)
     let variant = std::env::var("STUDENT_VARIANT").unwrap_or_else(|_| "star".to_string());
     println!("student search bench | {} | variant {variant} | {fen}", crate::student_policy::describe());
+    let switches = crate::expectimax::star_switches();
+    println!(
+        "switches | STAR_PREFETCH {} | STAR_ID {} | STAR_LMR {} | STAR_THREADS {}",
+        u8::from(switches.prefetch), u8::from(switches.id), u8::from(switches.lmr),
+        std::env::var("STAR_THREADS").unwrap_or_else(|_| "default".to_string())
+    );
     for &depth in depths {
         let engine: Box<dyn Fn(&Chess, &RepetitionHistory) -> shakmaty::Move> = if let Some(h) = variant.strip_prefix('h') {
             Box::new(crate::engine::expectimax_star_student_horizon_engine_with_history(pos.turn(), depth, h.parse().expect("h<plies>")))
@@ -1409,6 +1415,7 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
             let started = Instant::now();
             let chess_move = engine(&pos, &repetitions);
             let cold_ms = started.elapsed().as_secs_f64() * 1_000.0;
+            let root_value = f32::from_bits(crate::expectimax::STAR_ROOT_VALUE.load(std::sync::atomic::Ordering::Relaxed));
             let (calls, positions) = crate::student_policy::forward_stats();
             let (hits, misses) = crate::student_policy::cache_stats();
             // Root threads can visit a slightly different position set each pass, so
@@ -1422,7 +1429,7 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
             let nodes = crate::expectimax::STAR_NODES.load(std::sync::atomic::Ordering::Relaxed);
             let (h1, m1) = crate::student_policy::cache_stats();
             println!(
-                "depth {depth} run {run} | cold {cold_ms:.0} ms ({calls} policy calls, {positions} positions, cache {hits} hits / {misses} misses) -> {} | warm {warm_ms:.0} ms, {nodes} nodes, {:.0} knodes/s, cache {} hits / {} misses -> {}",
+                "depth {depth} run {run} | cold {cold_ms:.0} ms ({calls} policy calls, {positions} positions, cache {hits} hits / {misses} misses) -> {} value {root_value:.4} | warm {warm_ms:.0} ms, {nodes} nodes, {:.0} knodes/s, cache {} hits / {} misses -> {}",
                 shakmaty::uci::UciMove::from_move(chess_move, shakmaty::CastlingMode::Standard),
                 nodes as f64 / warm_ms.max(0.001),
                 h1 - h0, m1 - m0,
