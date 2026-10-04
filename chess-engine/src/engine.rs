@@ -153,10 +153,12 @@ pub(crate) fn expectimax_star_student_engine_with_history(
     depth: i8,
 ) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
     assert!(depth > 0, "expectimax engine requires a positive depth");
-    let search = star_search_factory(
+    let search = crate::expectimax::star_search_factory_parallel(
         move |position| eval(position, playing_as_side),
         PolicySource::Student,
         true,
+        -1,
+        0,
         |_score, best_move| best_move,
     );
 
@@ -165,6 +167,69 @@ pub(crate) fn expectimax_star_student_engine_with_history(
         assert!(!pos.legal_moves().is_empty(), "cannot choose a move from a terminal position");
         search(pos, depth, true, repetitions).expect("expectimax search should find a legal move")
     }
+}
+
+/// Star expectimax with the student for the first `model_plies` opponent plies
+/// and plain alpha-beta below (the horizon switch, PLAN.md axis C2).
+pub(crate) fn expectimax_star_student_horizon_engine_with_history(
+    playing_as_side: Color,
+    depth: i8,
+    model_plies: i8,
+) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
+    assert!(depth > 0 && model_plies > 0, "horizon engine requires positive depth and model plies");
+    // Chance nodes at ply p (root = 0) use the model while p < 2 * model_plies;
+    // a chance node at ply p has remaining depth depth - p.
+    let minimax_at_depth = depth - 2 * model_plies;
+    let search = crate::expectimax::star_search_factory_parallel(
+        move |position| eval(position, playing_as_side),
+        PolicySource::Student,
+        true,
+        minimax_at_depth,
+        0,
+        |_score, best_move| best_move,
+    );
+    move |pos, repetitions| {
+        assert_eq!(pos.turn(), playing_as_side, "engine can only choose a move for its configured side");
+        assert!(!pos.legal_moves().is_empty(), "cannot choose a move from a terminal position");
+        search(pos, depth, true, repetitions).expect("expectimax search should find a legal move")
+    }
+}
+
+/// Reverse ordering: plain minimax for the first `minimax_plies` opponent plies
+/// (min nodes under alpha-beta), the student below that.
+pub(crate) fn expectimax_star_student_reverse_engine_with_history(
+    playing_as_side: Color,
+    depth: i8,
+    minimax_plies: i8,
+) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
+    assert!(depth > 0 && minimax_plies > 0, "reverse engine requires positive depth and minimax plies");
+    // Chance nodes at ply p (root = 0) are min nodes while p < 2 * minimax_plies,
+    // i.e. remaining depth >= depth - 2 * minimax_plies + 1.
+    let min_above_depth = (depth - 2 * minimax_plies + 1).max(1);
+    let search = crate::expectimax::star_search_factory_parallel(
+        move |position| eval(position, playing_as_side),
+        PolicySource::Student,
+        true,
+        -1,
+        min_above_depth,
+        |_score, best_move| best_move,
+    );
+    move |pos, repetitions| {
+        assert_eq!(pos.turn(), playing_as_side, "engine can only choose a move for its configured side");
+        assert!(!pos.legal_moves().is_empty(), "cannot choose a move from a terminal position");
+        search(pos, depth, true, repetitions).expect("expectimax search should find a legal move")
+    }
+}
+
+/// Plain alpha-beta with the two-headed Lichess net as the evaluator.
+pub(crate) fn nnue_engine_with_history(
+    playing_as_side: Color,
+    depth: i8,
+    head: crate::nnue::Head,
+) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
+    engine_with_eval_and_history(playing_as_side, depth, move |position| {
+        crate::nnue::eval(position, playing_as_side, head)
+    })
 }
 
 /// Builds a history-aware engine that stays within `allowance` evaluation

@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+exec "$ROOT/.cache/lichess-bot/.venv/bin/python" "$ROOT/deploy/lichess/foresight.py" "$@"

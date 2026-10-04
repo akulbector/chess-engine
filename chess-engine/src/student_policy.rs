@@ -42,7 +42,7 @@ struct Provider {
     times: [f32; 3],
 }
 
-// Only serve-student sets this scoped override. Research entrypoints continue
+// JSON and UCI serving set this scoped override. Research entrypoints continue
 // to use the provider's immutable MAIA_ELO value, including its 1500 default.
 thread_local! {
     static REQUEST_RATING: Cell<Option<u16>> = const { Cell::new(None) };

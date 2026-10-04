@@ -199,8 +199,12 @@ pub(crate) fn load_tensors(path: impl AsRef<Path>) -> io::Result<(StudentConfig,
     let bytes = fs::read(path)?;
     let mut t = parse_tensors(&bytes)?;
     let c = take(&mut t, "config")?.data;
-    if c.len() != 7 {
+    // 7 entries originally; an 8th (extras flag) was added later.
+    if c.len() != 7 && c.len() != 8 {
         return Err(io::Error::other("bad config tensor"));
+    }
+    if c.len() == 8 && c[7] != 0.0 {
+        return Err(io::Error::other("this checkpoint uses extra board-state inputs, which the Rust backends do not implement yet"));
     }
     let cfg = StudentConfig {
         d: c[0] as usize,

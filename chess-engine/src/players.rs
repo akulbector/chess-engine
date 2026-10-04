@@ -92,6 +92,13 @@ impl Stockfish {
         engine.wait_for("uciok")?;
         engine.send("setoption name Threads value 1")?;
         engine.send("setoption name Hash value 16")?;
+        // `STOCKFISH_OPTIONS="Name=Value;Name=Value"` sets further options, e.g. the trappy fork's.
+        if let Ok(options) = env::var("STOCKFISH_OPTIONS") {
+            for pair in options.split(';').filter(|p| !p.trim().is_empty()) {
+                let (name, value) = pair.split_once('=').unwrap_or_else(|| panic!("STOCKFISH_OPTIONS entry {pair:?} needs Name=Value"));
+                engine.send(&format!("setoption name {} value {}", name.trim(), value.trim()))?;
+            }
+        }
         engine.send("isready")?;
         engine.wait_for("readyok")?;
         Ok(engine)

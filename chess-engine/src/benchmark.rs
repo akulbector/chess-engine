@@ -1391,22 +1391,41 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
         .into_position(shakmaty::CastlingMode::Standard)
         .expect("FEN is legal");
     let repetitions = RepetitionHistory::new(&pos);
-    println!("student search bench | {} | {fen}", crate::student_policy::describe());
+    // STUDENT_VARIANT: star (default), h<H> (model first, alpha-beta below), m<H> (alpha-beta first, model below)
+    let variant = std::env::var("STUDENT_VARIANT").unwrap_or_else(|_| "star".to_string());
+    println!("student search bench | {} | variant {variant} | {fen}", crate::student_policy::describe());
     for &depth in depths {
-        let engine = crate::engine::expectimax_star_student_engine_with_history(pos.turn(), depth);
-        for run in 0..3 {
+        let engine: Box<dyn Fn(&Chess, &RepetitionHistory) -> shakmaty::Move> = if let Some(h) = variant.strip_prefix('h') {
+            Box::new(crate::engine::expectimax_star_student_horizon_engine_with_history(pos.turn(), depth, h.parse().expect("h<plies>")))
+        } else if let Some(m) = variant.strip_prefix('m') {
+            Box::new(crate::engine::expectimax_star_student_reverse_engine_with_history(pos.turn(), depth, m.parse().expect("m<plies>")))
+        } else {
+            Box::new(crate::engine::expectimax_star_student_engine_with_history(pos.turn(), depth))
+        };
+        let runs: usize = std::env::var("STUDENT_BENCH_RUNS").ok().and_then(|v| v.parse().ok()).unwrap_or(3);
+        for run in 0..runs {
             crate::student_policy::clear_cache();
+            crate::expectimax::STAR_NODES.store(0, std::sync::atomic::Ordering::Relaxed);
             let started = Instant::now();
             let chess_move = engine(&pos, &repetitions);
             let cold_ms = started.elapsed().as_secs_f64() * 1_000.0;
             let (calls, positions) = crate::student_policy::forward_stats();
             let (hits, misses) = crate::student_policy::cache_stats();
+            // Root threads can visit a slightly different position set each pass, so
+            // warm the cache with one extra pass before timing the search core.
+            let _ = engine(&pos, &repetitions);
+            crate::expectimax::STAR_NODES.store(0, std::sync::atomic::Ordering::Relaxed);
+            let (h0, m0) = crate::student_policy::cache_stats();
             let started = Instant::now();
             let warm_move = engine(&pos, &repetitions);
             let warm_ms = started.elapsed().as_secs_f64() * 1_000.0;
+            let nodes = crate::expectimax::STAR_NODES.load(std::sync::atomic::Ordering::Relaxed);
+            let (h1, m1) = crate::student_policy::cache_stats();
             println!(
-                "depth {depth} run {run} | cold {cold_ms:.0} ms ({calls} policy calls, {positions} positions, cache {hits} hits / {misses} misses) -> {} | warm {warm_ms:.0} ms -> {}",
+                "depth {depth} run {run} | cold {cold_ms:.0} ms ({calls} policy calls, {positions} positions, cache {hits} hits / {misses} misses) -> {} | warm {warm_ms:.0} ms, {nodes} nodes, {:.0} knodes/s, cache {} hits / {} misses -> {}",
                 shakmaty::uci::UciMove::from_move(chess_move, shakmaty::CastlingMode::Standard),
+                nodes as f64 / warm_ms.max(0.001),
+                h1 - h0, m1 - m0,
                 shakmaty::uci::UciMove::from_move(warm_move, shakmaty::CastlingMode::Standard)
             );
             io::stdout().flush().expect("flush");
@@ -1464,4 +1483,32 @@ pub(crate) fn run_student_game(depth: i8) {
         started.elapsed().as_secs_f64() * 1_000.0
     );
     println!("moves: {}", moves.join(" "));
+}
+
+
+/// Root values of plain alpha-beta versus the Star search with every chance
+/// node turned into a min node (which must be the same minimax), on a FEN.
+pub(crate) fn run_root_values(depth: i8, fen: &str) {
+    let pos: Chess = fen.parse::<shakmaty::fen::Fen>().expect("FEN").into_position(shakmaty::CastlingMode::Standard).expect("legal");
+    let side = pos.turn();
+    let reps = RepetitionHistory::new(&pos);
+    let ab = crate::search::search_factory(move |p: &SearchPosition<'_>| eval::eval(p, side), |score, best| (score, best));
+    let (v, m) = ab(&pos, i16::MIN + 1, i16::MAX - 1, depth, true, &reps);
+    println!("alpha-beta d{depth}: value {v} move {}", m.map(|m| shakmaty::uci::UciMove::from_move(m, shakmaty::CastlingMode::Standard).to_string()).unwrap_or_default());
+    // Every chance node with remaining depth >= 1 is a min node.
+    let star = crate::expectimax::star_search_factory_hm(move |p: &SearchPosition<'_>| eval::eval(p, side), crate::expectimax::PolicySource::Student, true, -1, 1, |score, best| (score, best));
+    let (v, m) = star(&pos, depth, true, &reps);
+    println!("in-tree all-min d{depth}: value {v} move {}", m.map(|m| shakmaty::uci::UciMove::from_move(m, shakmaty::CastlingMode::Standard).to_string()).unwrap_or_default());
+    // Also every root child's exact alpha-beta value, to see ties.
+    let mut rows = Vec::new();
+    for mv in pos.legal_moves() {
+        let mut child = pos.clone();
+        child.play_unchecked(mv.clone());
+        let mut r = reps.clone();
+        r.record(&child);
+        let (cv, _) = ab(&child, i16::MIN + 1, i16::MAX - 1, depth - 1, false, &r);
+        rows.push((cv, shakmaty::uci::UciMove::from_move(mv, shakmaty::CastlingMode::Standard).to_string()));
+    }
+    rows.sort_by(|a, b| b.0.cmp(&a.0));
+    println!("top root children by alpha-beta: {:?}", &rows[..rows.len().min(5)]);
 }

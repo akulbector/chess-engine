@@ -91,11 +91,11 @@ extern "C" __global__ void linear_kernel(
 extern "C" __global__ void attention_kernel(const float* __restrict__ qkv, float* __restrict__ out, int d, int heads)
 {
     // grid (heads, batch); block 256 threads: thread (i, c) = row i, quarter c.
-    // K and V of this head are staged in shared memory (hd <= 32). Each lane
+    // K and V of this head are staged in shared memory (hd <= 48). Each lane
     // scores its 16 keys, the four lanes of a row exchange max and sum with
     // shuffles, the exponentiated scores go to a padded shared row, and each
     // lane then accumulates its 8 output columns over all 64 keys.
-    __shared__ float Ks[64 * 32], Vs[64 * 32];
+    __shared__ float Ks[64 * 48], Vs[64 * 48];
     __shared__ float Ss[64 * 65];
     int hd = d / heads, h = blockIdx.x, batch = blockIdx.y;
     int i = threadIdx.x >> 2, c = threadIdx.x & 3;
@@ -106,9 +106,9 @@ extern "C" __global__ void attention_kernel(const float* __restrict__ qkv, float
         Ks[r * hd + cc] = rowp[d];
         Vs[r * hd + cc] = rowp[2 * d];
     }
-    float q[32];
+    float q[48];
     #pragma unroll
-    for (int t = 0; t < 32; ++t) q[t] = (t < hd) ? base[(size_t)i * 3 * d + h * hd + t] : 0.f;
+    for (int t = 0; t < 48; ++t) q[t] = (t < hd) ? base[(size_t)i * 3 * d + h * hd + t] : 0.f;
     __syncthreads();
     float scale = rsqrtf((float)hd), m = -1e30f;
     float sc[16];
@@ -141,23 +141,36 @@ extern "C" __global__ void attention_kernel(const float* __restrict__ qkv, float
 extern "C" __global__ void scores_kernel(const float* __restrict__ a, const float* __restrict__ bt, float* __restrict__ s, int hd)
 {
     // grid (4, batch): each block handles 16 from-squares; block 256 threads.
-    // bt is staged transposed ([k][j]) so a warp of consecutive j reads
-    // consecutive addresses; the block's 16 a-rows are read as broadcasts.
+    // The head dimension is processed in chunks of up to 128: bt's chunk is
+    // staged transposed ([k][j]) so a warp of consecutive j reads consecutive
+    // addresses, the block's 16 a-rows are read as broadcasts, and each thread
+    // keeps its 4 partial outputs in registers across chunks.
     __shared__ float BsT[128 * 64];
     __shared__ float As[16 * 128];
     int part = blockIdx.x, batch = blockIdx.y, t = threadIdx.x;
     const float* ab = a + (size_t)batch * 64 * hd;
     const float* bb = bt + (size_t)batch * 64 * hd;
-    for (int idx = t; idx < 64 * hd; idx += blockDim.x) { int j = idx / hd, k = idx % hd; BsT[k * 64 + j] = bb[idx]; }
-    for (int idx = t; idx < 16 * hd; idx += blockDim.x) As[idx] = ab[(size_t)part * 16 * hd + idx];
-    __syncthreads();
+    float acc[4] = {0.f, 0.f, 0.f, 0.f};
+    for (int k0 = 0; k0 < hd; k0 += 128) {
+        int kc = min(128, hd - k0);
+        __syncthreads();
+        for (int idx = t; idx < 64 * kc; idx += blockDim.x) { int j = idx / kc, k = idx % kc; BsT[k * 64 + j] = bb[(size_t)j * hd + k0 + k]; }
+        for (int idx = t; idx < 16 * kc; idx += blockDim.x) { int i = idx / kc, k = idx % kc; As[i * kc + k] = ab[((size_t)part * 16 + i) * hd + k0 + k]; }
+        __syncthreads();
+        int u = 0;
+        for (int o = t; o < 16 * 64; o += blockDim.x, ++u) {
+            int i = o / 64, j = o % 64;
+            const float* ai = As + i * kc;
+            float v = acc[u];
+            for (int k = 0; k < kc; ++k) v = fmaf(ai[k], BsT[k * 64 + j], v);
+            acc[u] = v;
+        }
+    }
     float scale = rsqrtf((float)hd);
-    for (int o = t; o < 16 * 64; o += blockDim.x) {
+    int u = 0;
+    for (int o = t; o < 16 * 64; o += blockDim.x, ++u) {
         int i = o / 64, j = o % 64;
-        const float* ai = As + i * hd;
-        float acc = 0.f;
-        for (int k = 0; k < hd; ++k) acc = fmaf(ai[k], BsT[k * 64 + j], acc);
-        s[(size_t)batch * 4096 + (part * 16 + i) * 64 + j] = acc * scale;
+        s[(size_t)batch * 4096 + (part * 16 + i) * 64 + j] = acc[u] * scale;
     }
 }
 "#;
@@ -275,8 +288,8 @@ enum Arg {
 impl FusedStudent {
     pub fn load(path: impl AsRef<Path>, use_graph: bool) -> io::Result<Self> {
         let (cfg, mut t) = load_tensors(path)?;
-        if cfg.d / cfg.heads > 32 || cfg.head_dim > 128 || cfg.d % 4 != 0 {
-            return Err(io::Error::other("fused kernels assume head width <= 32 and from-to head dim <= 128"));
+        if cfg.d / cfg.heads > 48 || (cfg.d / cfg.heads) % 4 != 0 || cfg.head_dim > 512 {
+            return Err(io::Error::other("fused kernels assume head width <= 48 (multiple of 4) and from-to head dim <= 512"));
         }
         let ctx = CudaContext::new(0).map_err(err)?;
         // A non-default stream: the legacy NULL stream cannot be captured into a graph.

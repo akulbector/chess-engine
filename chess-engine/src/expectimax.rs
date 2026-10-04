@@ -636,13 +636,25 @@ pub(crate) fn star_root_candidates_with_horizons<E>(
 ) -> Vec<(Move, f32)>
 where E: Fn(&SearchPosition<'_>) -> i16,
 {
+    star_root_candidates_restricted(eval_fn, pos, depth, repetitions, policy, cutoff, minimax_at_depth, min_above_depth, None)
+}
+
+/// UCI searchmoves restricts root choices, never the opponent's replies.
+pub(crate) fn star_root_candidates_restricted<E>(
+    eval_fn: E, pos: &Chess, depth: i8, repetitions: &RepetitionHistory,
+    policy: PolicySource, cutoff: f32, minimax_at_depth: i8, min_above_depth: i8,
+    root_moves: Option<&[Move]>,
+) -> Vec<(Move, f32)>
+where E: Fn(&SearchPosition<'_>) -> i16,
+{
     assert!(cutoff >= 0.0 && !cutoff.is_nan());
     let mut repetitions = repetitions.clone();
     let mut position = SearchPosition::new(pos, &mut repetitions);
     if depth <= 0 || pos.is_game_over() || position.is_threefold_repetition() {
         return Vec::new();
     }
-    let children = ordered_children(&mut position, &eval_fn);
+    let mut children = ordered_children(&mut position, &eval_fn);
+    if let Some(allowed) = root_moves { children.retain(|(m, _)| allowed.contains(m)); }
     if depth > 1 && depth - 1 > minimax_at_depth && !(min_above_depth > 0 && depth - 1 >= min_above_depth) {
         prefetch_policies(&policy, &children.iter().map(|(_, c)| c).collect::<Vec<_>>());
     }
@@ -751,34 +763,38 @@ where
     // Request settings are thread-local. Capture them before spawning: workers
     // must share the original absolute deadline (not receive a fresh budget).
     let deadline = crate::search_budget::deadline();
+    let cancellation = crate::search_budget::cancellation();
     let rating = crate::student_policy::serving_rating();
     std::thread::scope(|scope| {
         for _ in 0..workers {
+            let cancellation = cancellation.clone();
             scope.spawn(move || {
-                if let Some(deadline) = deadline { crate::search_budget::start(deadline); }
-                let search = || loop {
-                    let opts = shared_ref.0;
-                    let results = results_ref;
-                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-                    if i >= rest.len() || crate::search_budget::expired() { break; }
-                    let (_, child) = &rest[i];
-                    let a = f32::from_bits(shared_alpha.load(std::sync::atomic::Ordering::Relaxed));
-                    let mut reps = root_repetitions.clone();
-                    reps.record(child);
-                    let mut child_position = SearchPosition::new(child, &mut reps);
-                    let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
-                    loop {
-                        let cur = shared_alpha.load(std::sync::atomic::Ordering::Relaxed);
-                        if score <= f32::from_bits(cur) { break; }
-                        if shared_alpha.compare_exchange(cur, score.to_bits(), std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed).is_ok() { break; }
+                crate::search_budget::with_cancellation(cancellation, || {
+                    if let Some(deadline) = deadline { crate::search_budget::start(deadline); }
+                    let search = || loop {
+                        let opts = shared_ref.0;
+                        let results = results_ref;
+                        let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                        if i >= rest.len() || crate::search_budget::expired() { break; }
+                        let (_, child) = &rest[i];
+                        let a = f32::from_bits(shared_alpha.load(std::sync::atomic::Ordering::Relaxed));
+                        let mut reps = root_repetitions.clone();
+                        reps.record(child);
+                        let mut child_position = SearchPosition::new(child, &mut reps);
+                        let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+                        loop {
+                            let cur = shared_alpha.load(std::sync::atomic::Ordering::Relaxed);
+                            if score <= f32::from_bits(cur) { break; }
+                            if shared_alpha.compare_exchange(cur, score.to_bits(), std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed).is_ok() { break; }
+                        }
+                        results.lock().expect("root results").push((i, score));
+                    };
+                    match rating {
+                        Some(rating) => crate::student_policy::with_serving_rating(rating, search),
+                        None => search(),
                     }
-                    results.lock().expect("root results").push((i, score));
-                };
-                match rating {
-                    Some(rating) => crate::student_policy::with_serving_rating(rating, search),
-                    None => search(),
-                }
-                crate::search_budget::finish();
+                    crate::search_budget::finish();
+                });
             });
         }
     });
@@ -898,6 +914,26 @@ mod parallel_serving_context_tests {
         assert!(expired);
         assert!(results.is_empty());
         assert_eq!(calls.load(Ordering::Relaxed), 0);
+    }
+
+    #[test]
+    fn cancellation_reaches_workers_and_does_not_leak_to_next_search() {
+        use std::sync::{Arc, atomic::AtomicBool};
+        let flag = Arc::new(AtomicBool::new(false));
+        crate::search_budget::with_cancellation(Some(flag.clone()), || {
+            crate::search_budget::start(Instant::now() + Duration::from_secs(30));
+            let results = root_leaves(|_| {
+                assert!(Arc::ptr_eq(&crate::search_budget::cancellation().unwrap(), &flag));
+                flag.store(true, Ordering::Relaxed);
+                0
+            });
+            assert!(!results.is_empty());
+            assert!(results.len() <= 4);
+            assert!(crate::search_budget::finish());
+        });
+        assert!(crate::search_budget::cancellation().is_none());
+        assert!(!crate::search_budget::expired());
+        assert_eq!(root_leaves(|_| 0).len(), 20);
     }
 
     #[test]

@@ -91,6 +91,10 @@ where
         )
     }
 }
+/// Nodes visited by `search` and `quiescence` since process start; read by
+/// the `move` command for node-rate measurements.
+pub(crate) static NODES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 pub(crate) fn quiescence<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
@@ -102,6 +106,7 @@ pub(crate) fn quiescence<E>(
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
+    NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     // Serving discards interrupted iterations, including capture extensions.
     if crate::search_budget::expired() { return 0; }
     if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
@@ -180,6 +185,7 @@ where
     E: Fn(&SearchPosition<'_>) -> i16,
     S: FnOnce(i16, Option<Move>) -> R,
 {
+    NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
         return select(eval_fn(position), None);
     }

@@ -1,0 +1,12 @@
+backoff==2.2.1
+certifi==2026.7.22
+charset-normalizer==3.5.1
+chess==1.11.2
+idna==3.19
+markdown-it-py==4.2.0
+mdurl==0.1.2
+pygments==2.21.0
+pyyaml==6.0.3
+requests==2.34.2
+rich==15.0.0
+urllib3==2.8.0

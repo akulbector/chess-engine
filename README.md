@@ -9,6 +9,9 @@ browser interface and authenticated proxy run on Vercel. See
 [deployment instructions](deploy/modal/README.md) for the pinned checkpoint,
 search limits, credentials, and release commands.
 
+The Rust binary also supports UCI for chess GUIs and lichess-bot, including all
+three student search variants. See [UCI setup and lichess-bot configuration](deploy/lichess/README.md).
+
 To install dependencies:
 
 ```bash

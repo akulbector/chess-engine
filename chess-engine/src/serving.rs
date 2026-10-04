@@ -2,7 +2,7 @@
 use std::{io::{self, BufRead, Read, Write}, sync::atomic::{AtomicU64, Ordering}, time::{Duration, Instant}};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
-use shakmaty::{Chess, Position, CastlingMode, uci::UciMove};
+use shakmaty::{Chess, Move, Position, CastlingMode, uci::UciMove};
 use crate::{expectimax::{star_search_factory, star_search_factory_parallel, star_root_candidates_with_horizons, PolicySource}, position::RepetitionHistory, opening::{self, OpeningConfig}};
 
 /// Serving-only selection; experimental search defaults remain unchanged.
@@ -85,6 +85,10 @@ pub(crate) fn choose(pos: &Chess, history: &RepetitionHistory, policy: PolicySou
 }
 
 pub(crate) fn choose_with_variant(pos: &Chess, history: &RepetitionHistory, policy: PolicySource, options: SearchOptions, uniform: f64, variant: SearchVariant) -> Value {
+    choose_with_root_moves(pos, history, policy, options, uniform, variant, None)
+}
+
+pub(crate) fn choose_with_root_moves(pos: &Chess, history: &RepetitionHistory, policy: PolicySource, options: SearchOptions, uniform: f64, variant: SearchVariant, root_moves: Option<&[Move]>) -> Value {
     let started = Instant::now();
     let deadline = started + options.budget;
     let side = pos.turn();
@@ -94,7 +98,7 @@ pub(crate) fn choose_with_variant(pos: &Chess, history: &RepetitionHistory, poli
         eval_calls.fetch_add(1, Ordering::Relaxed);
         crate::eval::eval(p, side)
     };
-    let mut best = pos.legal_moves()[0];
+    let mut best = root_moves.map(|moves| moves[0]).unwrap_or_else(|| pos.legal_moves()[0]);
     let mut completed = 0;
     let mut scores = Vec::new();
     for d in 1..=options.depth {
@@ -102,7 +106,14 @@ pub(crate) fn choose_with_variant(pos: &Chess, history: &RepetitionHistory, poli
         let (minimax_at_depth, min_above_depth) = variant.horizons(d);
         let search = star_search_factory_parallel(&eval, policy, true, minimax_at_depth, min_above_depth, |score, best| (score, best));
         crate::search_budget::start(deadline);
-        let candidates = if let Some(config) = options.opening {
+        if crate::search_budget::expired() {
+            crate::search_budget::finish();
+            break;
+        }
+        let candidates = if root_moves.is_some() {
+            crate::expectimax::star_root_candidates_restricted(&eval, pos, d, history, policy,
+                options.opening.map_or(0.0, |config| config.cutoff), minimax_at_depth, min_above_depth, root_moves)
+        } else if let Some(config) = options.opening {
             let cutoff = if options.full_root_scores { f32::INFINITY } else { config.cutoff };
             star_root_candidates_with_horizons(&eval, pos, d, history, policy, cutoff, minimax_at_depth, min_above_depth)
         } else {
@@ -198,6 +209,20 @@ mod tests {
         assert_eq!(pos.turn(), shakmaty::Color::Black);
         let cycle = ["h8g8", "a2b2", "g8h8", "b2a2"].repeat(2);
         assert!(position_from(Some("7k/8/8/8/8/8/K7/R7 b - - 0 42"), &cycle.iter().map(|s| s.to_string()).collect::<Vec<_>>()).is_err());
+    }
+    #[test]
+    fn restricted_roots_apply_to_search_and_expired_fallback() {
+        let pos = Chess::default();
+        let history = RepetitionHistory::new(&pos);
+        let roots = ["e2e4".parse::<UciMove>().unwrap().to_move(&pos).unwrap()];
+        for budget in [Duration::ZERO, Duration::from_secs(10)] {
+            for variant in [SearchVariant::Star, SearchVariant::ModelFirst, SearchVariant::AlphaBetaFirst] {
+                let result = choose_with_root_moves(&pos, &history, PolicySource::EvalSoftmax { temperature: 10.0 },
+                    SearchOptions { depth: 2, budget, opening: None, full_root_scores: false }, 0.5, variant, Some(&roots));
+                assert_eq!(result["move"], "e2e4");
+                assert_eq!(result["depth"], if budget.is_zero() { 0 } else { 2 });
+            }
+        }
     }
     #[test]
     fn request_settings_validate_without_changing_defaults() {

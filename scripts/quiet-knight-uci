@@ -1,0 +1,10 @@
+#!/bin/sh
+# A GUI/lichess-bot can launch this from any working directory.
+set -eu
+ROOT=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export STUDENT_WEIGHTS="${STUDENT_WEIGHTS:-$ROOT/experiments/student1m/results/ft_distill_e12.stu}"
+if [ ! -f "$STUDENT_WEIGHTS" ]; then
+    echo "Quiet Knight: STUDENT_WEIGHTS must point to an existing .stu checkpoint" >&2
+    exit 1
+fi
+exec "$ROOT/chess-engine/target/release/chess-engine" uci

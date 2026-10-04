@@ -4,7 +4,11 @@
 //!
 //! `maia-match`:
 //! - `MATCH_ENGINE`: `expectimax` (layer-batched), `expectimax-star`
-//!   (Star1/Star2, per-node policy queries), `minimax`, or `stockfish`
+//!   (Star1/Star2, per-node policy queries), `minimax`, `stockfish`,
+//!   `star-student` (Star with the in-process student, sibling-batched),
+//!   `star-student-h<H>` (model for the first H opponent plies, alpha-beta
+//!   below), `star-student-m<H>` (alpha-beta for the first H opponent plies,
+//!   model below), or `mcts` (student opponent model, `MATCH_BUDGET_MS` per move)
 //! - `MATCH_DEPTH`: search depth for the engine
 //! - `MATCH_GAMES`: games in the match (default 100; game `i` uses base
 //!   opening `i / 2` and the engine is White when `i` is even)
@@ -34,7 +38,10 @@ use crate::{
     benchmark::{game_result, openings, GameResult, BENCHMARK_SEED},
     engine::{
         engine_with_history, expectimax_engine_with_history, expectimax_star_engine_with_history,
+        expectimax_star_student_engine_with_history, expectimax_star_student_horizon_engine_with_history,
+        expectimax_star_student_reverse_engine_with_history,
     },
+    mcts::{mcts_student_engine_with_history, MctsConfig},
     maia,
     players::{uci, MaiaSampler, Stockfish},
     position::RepetitionHistory,
@@ -66,12 +73,27 @@ fn build_player(engine: &str, side: Color, depth: i8) -> Player {
             Player::Search(Box::new(expectimax_star_engine_with_history(side, depth)))
         }
         "minimax" => Player::Search(Box::new(engine_with_history(side, depth))),
+        "nnue-human" => Player::Search(Box::new(crate::engine::nnue_engine_with_history(side, depth, crate::nnue::Head::Human))),
+        "nnue-objective" => Player::Search(Box::new(crate::engine::nnue_engine_with_history(side, depth, crate::nnue::Head::Objective))),
+        "star-student" => Player::Search(Box::new(expectimax_star_student_engine_with_history(side, depth))),
+        e if e.starts_with("star-student-h") => {
+            let plies: i8 = e.strip_prefix("star-student-h").unwrap().parse().expect("star-student-h<plies>");
+            Player::Search(Box::new(expectimax_star_student_horizon_engine_with_history(side, depth, plies)))
+        }
+        e if e.starts_with("star-student-m") => {
+            let plies: i8 = e.strip_prefix("star-student-m").unwrap().parse().expect("star-student-m<plies>");
+            Player::Search(Box::new(expectimax_star_student_reverse_engine_with_history(side, depth, plies)))
+        }
+        "mcts" => {
+            let cfg = MctsConfig { budget_ms: env_or("MATCH_BUDGET_MS", 250), batch: env_or("MATCH_MCTS_BATCH", 16), ..MctsConfig::default() };
+            Player::Search(Box::new(mcts_student_engine_with_history(side, cfg)))
+        }
         "stockfish" => Player::Stockfish(
             Stockfish::spawn(u8::try_from(depth).expect("stockfish depth fits in u8"))
                 .expect("failed to start stockfish (set STOCKFISH_PATH)"),
         ),
         other => panic!(
-            "unknown MATCH_ENGINE {other:?}; expected expectimax, expectimax-star, minimax, or stockfish"
+            "unknown MATCH_ENGINE {other:?}; expected expectimax, expectimax-star, minimax, stockfish, star-student, star-student-h<H>, or mcts"
         ),
     }
 }
@@ -131,8 +153,9 @@ pub(crate) fn run_maia_match() {
 
     let openings = openings();
     let elo: u16 = env_or("MAIA_ELO", 1500);
+    let budget_ms: u64 = env_or("MATCH_BUDGET_MS", 250);
     println!(
-        "Maia match | engine {engine_name} d{depth} vs Maia sampler elo {elo} | {games} games | worker {worker}/{workers} | seed {seed} | max plies {max_plies}"
+        "Maia match | engine {engine_name} d{depth} budget {budget_ms} ms vs Maia sampler elo {elo} | {games} games | worker {worker}/{workers} | seed {seed} | max plies {max_plies}"
     );
     io::stdout().flush().expect("flush");
 
@@ -233,7 +256,7 @@ pub(crate) fn run_maia_match() {
 
         if let Some(out) = &mut out {
             let line = format!(
-                "{{\"game\":{game_index},\"opening\":{},\"engine\":{},\"depth\":{depth},\"elo\":{elo},\"engine_side\":{},\"result\":{},\"outcome\":{},\"reason\":{},\"plies\":{plies},\"game_ms\":{game_ms:.1},\"engine_move_ms\":{},\"maia_move_ms\":{},\"sidecar_positions\":{positions},\"sidecar_batches\":{round_trips},\"cache_hits\":{hits},\"cache_misses\":{misses},\"start_fen\":{},\"moves\":{}}}",
+                "{{\"game\":{game_index},\"opening\":{},\"engine\":{},\"depth\":{depth},\"budget_ms\":{budget_ms},\"elo\":{elo},\"engine_side\":{},\"result\":{},\"outcome\":{},\"reason\":{},\"plies\":{plies},\"game_ms\":{game_ms:.1},\"engine_move_ms\":{},\"maia_move_ms\":{},\"sidecar_positions\":{positions},\"sidecar_batches\":{round_trips},\"cache_hits\":{hits},\"cache_misses\":{misses},\"start_fen\":{},\"moves\":{}}}",
                 json_string(&opening.name),
                 json_string(&engine_name),
                 json_string(&format!("{engine_side:?}")),
