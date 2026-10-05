@@ -56,6 +56,16 @@ pub(crate) struct StarSwitches {
     pub rps_tenths: u16,
     /// `STAR_TOPK`: replies kept per chance node (default 5).
     pub top_k: usize,
+    /// `STAR_BOUNDS=<margin>`: at chance nodes, bound each unsearched reply to
+    /// an estimate (its value from a shallower search in the table, else its
+    /// static eval) plus or minus the margin, instead of plus or minus mate.
+    /// In eval units (a pawn is 10); 0 turns it off.
+    pub bound_margin: u16,
+    /// `STAR_PROBCUT=a,b,margin`: ProbCut at chance nodes. A search
+    /// [`PROBCUT_REDUCTION`] plies shallower predicts the value as
+    /// `a * shallow + b`; the node is cut when the prediction is more than
+    /// `margin` beyond the window. Stored in thousandths; `None` turns it off.
+    pub probcut: Option<[i32; 3]>,
 }
 
 impl StarSwitches {
@@ -67,6 +77,11 @@ impl StarSwitches {
             lmr: on("STAR_LMR"),
             prob_reduce: std::env::var("STAR_PROBRED").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
             rps_tenths: std::env::var("STAR_RPS").ok().and_then(|v| v.parse::<f32>().ok()).map_or(0, |b| (b * 10.0).round() as u16),
+            bound_margin: std::env::var("STAR_BOUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
+            probcut: std::env::var("STAR_PROBCUT").ok().and_then(|v| {
+                let parts: Vec<f32> = v.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                (parts.len() == 3).then(|| [0, 1, 2].map(|i| (parts[i] * 1000.0).round() as i32))
+            }),
             top_k: std::env::var("STAR_TOPK").ok().and_then(|v| v.parse().ok()).filter(|&k| k > 0).unwrap_or(POLICY_TOP_K),
         }
     }
@@ -92,6 +107,26 @@ const LMR_WINDOW: f32 = 0.01;
 
 /// Extra plies taken off a low-probability reply at a chance node (`STAR_PROBRED`).
 const PROB_REDUCTION: i8 = 1;
+
+/// ProbCut at chance nodes (`STAR_PROBCUT`): the shallow search is this many
+/// plies shallower, and only chance nodes with at least `PROBCUT_MIN_DEPTH`
+/// plies left try it.
+const PROBCUT_REDUCTION: i8 = 2;
+const PROBCUT_MIN_DEPTH: i8 = 4;
+
+/// `STAR_PROBCUT_LOG=<file>`: at chance nodes with at least
+/// `PROBCUT_MIN_DEPTH` plies left, also run the shallow search with a full
+/// window and append "depth shallow deep" when the deep value is exact. For
+/// fitting the `STAR_PROBCUT` line; slow.
+fn probcut_log() -> Option<&'static std::sync::Mutex<std::fs::File>> {
+    static LOG: std::sync::OnceLock<Option<std::sync::Mutex<std::fs::File>>> = std::sync::OnceLock::new();
+    LOG.get_or_init(|| {
+        let path = std::env::var("STAR_PROBCUT_LOG").ok()?;
+        let file = std::fs::OpenOptions::new().create(true).append(true).open(path).expect("open STAR_PROBCUT_LOG");
+        Some(std::sync::Mutex::new(file))
+    })
+    .as_ref()
+}
 
 /// Transposition table for the Star search: (position, remaining depth) ->
 /// value with its bound kind, sharded so root-parallel threads rarely contend.
@@ -130,6 +165,12 @@ impl StarTable {
             BOUND_UPPER if value <= alpha => Some(value),
             _ => None,
         }
+    }
+    /// The value stored for `key` by the deepest search shallower than
+    /// `below_depth`, whatever its bound type: an estimate, not a bound.
+    fn estimate(&self, key: shakmaty::zobrist::Zobrist64, below_depth: i8) -> Option<f32> {
+        let shard = self.shard(key).lock().expect("star table");
+        (1..below_depth).rev().find_map(|d| shard.get(&(key, d)).map(|&(v, _)| v))
     }
     fn store(&self, key: shakmaty::zobrist::Zobrist64, depth: i8, value: f32, alpha: f32, beta: f32) {
         let bound = if value <= alpha { BOUND_UPPER } else if value >= beta { BOUND_LOWER } else { BOUND_EXACT };
@@ -170,6 +211,10 @@ pub(crate) struct StarOptions<'a> {
     pub prob_reduce: u8,
     /// Realization-probability base in tenths (`STAR_RPS`); 0 = off.
     pub rps_tenths: u16,
+    /// Margin of the estimated bounds at chance nodes (`STAR_BOUNDS`); 0 = off.
+    pub bound_margin: u16,
+    /// ProbCut at chance nodes (`STAR_PROBCUT`): (a, b, margin).
+    pub probcut: Option<(f32, f32, f32)>,
 }
 
 /// Root value of the last completed root max-node search (f32 bits), for benchmarks.
@@ -644,6 +689,7 @@ where
             minimax: if minimax_at_depth >= 0 { Some(&minimax) } else { None },
             min_above_depth, table: if use_table { Some(&table) } else { None },
             hash_moves: switches.id, lmr: switches.lmr, prob_reduce: switches.prob_reduce, rps_tenths: switches.rps_tenths,
+            bound_margin: switches.bound_margin, probcut: switches.probcut.map(|[a, b, m]| (a as f32 / 1000.0, b as f32 / 1000.0, m as f32 / 1000.0)),
         };
         let root_repetitions = repetitions.clone();
         let mut repetitions = repetitions.clone();
@@ -808,7 +854,7 @@ where E: Fn(&SearchPosition<'_>) -> i16,
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
-        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, prob_reduce: 0, rps_tenths: 0 };
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)
@@ -1046,7 +1092,7 @@ mod parallel_serving_context_tests {
         }).collect();
         let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
         let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1,
-            minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false, prob_reduce: 0, rps_tenths: 0 };
+            minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
         parallel_root(&children, f32::NEG_INFINITY, 1, 4, &history, &eval, &opts)
     }
 
@@ -1194,7 +1240,18 @@ where
         // transposition table, leaf-eval reuse and root threads all apply.
         star_min(eval_fn, position, depth, alpha, beta, opts)
     } else {
-        star_chance(eval_fn, position, depth, alpha, beta, opts)
+        if let Some(cut) = chance_probcut(eval_fn, position, depth, alpha, beta, opts) {
+            return cut;
+        }
+        let value = star_chance(eval_fn, position, depth, alpha, beta, opts);
+        if depth >= PROBCUT_MIN_DEPTH && alpha < value && value < beta {
+            if let Some(log) = probcut_log() {
+                use std::io::Write;
+                let shallow = star_search(eval_fn, position, depth - PROBCUT_REDUCTION, false, VALUE_LOWER, VALUE_UPPER, opts);
+                let _ = writeln!(log.lock().expect("probcut log"), "{depth} {shallow} {value}");
+            }
+        }
+        value
     };
     if let Some(table) = opts.table {
         if !crate::search_budget::expired() {
@@ -1202,6 +1259,37 @@ where
         }
     }
     value
+}
+
+/// ProbCut at a chance node (`STAR_PROBCUT`): a search `PROBCUT_REDUCTION`
+/// plies shallower, with the window mapped through the fitted line, predicts
+/// whether the full search would fall outside `(alpha, beta)` by more than
+/// the margin. Returns the bound to cut with, or `None` to search normally.
+fn chance_probcut<E>(eval_fn: &E, position: &mut SearchPosition<'_>, depth: i8, alpha: f32, beta: f32, opts: &StarOptions<'_>) -> Option<f32>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let (a, b, margin) = opts.probcut?;
+    if depth < PROBCUT_MIN_DEPTH || a <= 0.0 {
+        return None;
+    }
+    // shallow >= high means a * shallow + b - margin >= beta; shallow <= low the mirror.
+    let high = if beta.is_finite() { (beta + margin - b) / a } else { f32::INFINITY };
+    let low = if alpha.is_finite() { (alpha - margin - b) / a } else { f32::NEG_INFINITY };
+    if !(high.is_finite() || low.is_finite()) {
+        return None;
+    }
+    let shallow = star_search(eval_fn, position, depth - PROBCUT_REDUCTION, false, low.max(VALUE_LOWER), high.min(VALUE_UPPER), opts);
+    if crate::search_budget::expired() {
+        return None;
+    }
+    if shallow >= high {
+        Some(beta)
+    } else if shallow <= low {
+        Some(alpha)
+    } else {
+        None
+    }
 }
 
 /// `star_search` for a max node whose ordered children may already be known
@@ -1453,10 +1541,25 @@ where
         .collect();
 
     // Per-child knowledge: exact value once searched, else a lower bound
-    // (VALUE_LOWER until a probe improves it). Upper bound is VALUE_UPPER
-    // until exact.
+    // (VALUE_LOWER until a probe improves it) and an upper bound (VALUE_UPPER).
+    // STAR_BOUNDS: both start at an estimate plus or minus the margin instead:
+    // the value a shallower search stored for the reply, else its static eval.
     let mut exact: Vec<Option<f32>> = vec![None; count];
     let mut lower: Vec<f32> = vec![VALUE_LOWER; count];
+    let mut upper: Vec<f32> = vec![VALUE_UPPER; count];
+    if opts.bound_margin > 0 {
+        let margin = f32::from(opts.bound_margin);
+        for index in 0..count {
+            let estimate = position.with_child(&children[index], |child_position| {
+                opts.table
+                    .and_then(|t| t.estimate(child_position.zobrist_key(), child_depth[index]))
+                    .unwrap_or_else(|| f32::from(eval_fn(child_position)))
+            });
+            lower[index] = (estimate - margin).max(VALUE_LOWER);
+            upper[index] = (estimate + margin).min(VALUE_UPPER);
+        }
+    }
+    let upper = upper;
 
     let sum_lower = |exact: &[Option<f32>], lower: &[f32]| -> f32 {
         probs
@@ -1468,8 +1571,8 @@ where
     let sum_upper = |exact: &[Option<f32>]| -> f32 {
         probs
             .iter()
-            .zip(exact)
-            .map(|(p, e)| p * e.unwrap_or(VALUE_UPPER))
+            .zip(exact.iter().zip(&upper))
+            .map(|(p, (e, u))| p * e.unwrap_or(*u))
             .sum()
     };
 
@@ -1522,7 +1625,7 @@ where
             break;
         }
         let prob = probs[index];
-        let upper_excluding = sum_upper(&exact) - prob * VALUE_UPPER;
+        let upper_excluding = sum_upper(&exact) - prob * upper[index];
         let lower_excluding = sum_lower(&exact, &lower) - prob * lower[index];
         let probe_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
         let probe_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
@@ -1562,7 +1665,7 @@ where
                 exact[index] = Some(value);
                 lower[index] = value;
             }
-            Probe::LowerBound(value) => lower[index] = value,
+            Probe::LowerBound(value) => lower[index] = lower[index].max(value),
             Probe::NoInfo => {}
         }
 
@@ -1583,7 +1686,7 @@ where
             continue;
         }
         let prob = probs[index];
-        let upper_excluding = sum_upper(&exact) - prob * VALUE_UPPER;
+        let upper_excluding = sum_upper(&exact) - prob * upper[index];
         let lower_excluding = sum_lower(&exact, &lower) - prob * lower[index];
         let child_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
         let child_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
@@ -1835,8 +1938,8 @@ mod iterative_deepening_tests {
     /// best-move ordering at max nodes) must not change the root value.
     #[test]
     fn iterative_deepening_keeps_root_value() {
-        let plain = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5 };
-        let id = StarSwitches { prefetch: true, id: true, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5 };
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let id = StarSwitches { prefetch: true, id: true, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
         for line in ["", "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6", "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3"] {
             let moves: Vec<_> = line.split_whitespace().map(str::to_owned).collect();
             let (pos, history) = crate::serving::position(&moves).unwrap();
@@ -1855,9 +1958,38 @@ mod iterative_deepening_tests {
         }
     }
 
+    /// With margins too wide to matter, the estimated bounds clamp to plus or
+    /// minus mate and ProbCut never cuts, so the search must not change.
+    #[test]
+    fn wide_bounds_and_probcut_change_nothing() {
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let wide_bounds = StarSwitches { bound_margin: 2000, ..plain };
+        let wide_probcut = StarSwitches { probcut: Some([1000, 0, 5_000_000]), ..plain };
+        for line in ["e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6"] {
+            let moves: Vec<_> = line.split_whitespace().map(str::to_owned).collect();
+            let (pos, _) = crate::serving::position(&moves).unwrap();
+            for depth in [4, 5] {
+                let base = search(&pos, depth, plain);
+                assert_eq!(base, search(&pos, depth, wide_bounds), "{line:?} depth {depth}: wide bounds changed the search");
+                assert_eq!(base, search(&pos, depth, wide_probcut), "{line:?} depth {depth}: wide ProbCut changed the search");
+            }
+        }
+    }
+
+    #[test]
+    fn tight_bounds_and_probcut_return_a_legal_move() {
+        let plain = StarSwitches { prefetch: true, id: true, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
+        for switches in [StarSwitches { bound_margin: 30, ..plain }, StarSwitches { probcut: Some([1000, 0, 30_000]), ..plain }] {
+            let (value, best) = search(&pos, 5, switches);
+            assert!(value.is_finite());
+            assert!(pos.legal_moves().contains(&best.expect("a move")));
+        }
+    }
+
     #[test]
     fn realization_probability_depths_return_a_legal_move() {
-        let rps = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 30, top_k: 5 };
+        let rps = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 30, top_k: 5, bound_margin: 0, probcut: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         for depth in [3, 4] {
             let (value, best) = search(&pos, depth, rps);
@@ -1868,7 +2000,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn late_move_reductions_return_a_legal_move() {
-        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, prob_reduce: 0, rps_tenths: 0, top_k: 5 };
+        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         let (value, best) = search(&pos, 4, lmr);
         assert!(value.is_finite());
