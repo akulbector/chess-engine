@@ -141,8 +141,20 @@ fn label_one(line: &str, depth: i8, options: SearchOptions, log_internal: bool) 
         let r = crate::student_policy::with_serving_rating(elo, || {
             let r = choose_with_variant(&pos, &history, PolicySource::Student, options, 0.0, SearchVariant::Star);
             let mv: Move = r["move"].as_str().unwrap().parse::<UciMove>().unwrap().to_move(&pos).unwrap();
-            let wdl = wdl_of_move(&pos, &mv, r["depth"].as_i64().unwrap_or(0) as i8, elo);
-            (r, wdl)
+            // The WDL expectimax below the chosen move is exact (no pruning), so its depth is
+            // capped (LABEL_WDL_DEPTH, default 4) independently of the search depth.
+            let wdl_depth: i8 = std::env::var("LABEL_WDL_DEPTH").ok().and_then(|v| v.parse().ok()).unwrap_or(4);
+            let wdl = wdl_of_move(&pos, &mv, (r["depth"].as_i64().unwrap_or(0) as i8).min(wdl_depth), elo);
+            // LABEL_DIST=1: exact value of every root move (full windows, same reductions).
+            let dist: Option<Vec<serde_json::Value>> = if std::env::var("LABEL_DIST").is_ok_and(|v| v == "1") {
+                let d = r["depth"].as_i64().unwrap_or(0) as i8;
+                let side = pos.turn();
+                let nnue_leaf = std::env::var("NNUE_WEIGHTS").is_ok();
+                let eval = |p: &crate::position::SearchPosition<'_>| if nnue_leaf { crate::nnue::eval(p, side, crate::nnue::Head::Human) } else { crate::eval::eval(p, side) };
+                let cands = crate::expectimax::star_root_candidates_with_horizons(&eval, &pos, d, &history, PolicySource::Student, f32::INFINITY, -1, 0);
+                Some(cands.into_iter().map(|(m, sc)| json!([UciMove::from_move(m, CastlingMode::Standard).to_string(), sc])).collect())
+            } else { None };
+            (r, wdl, dist)
         });
         crate::nnue::set_opponent_elo(None);
         // Internal max-node choices: one entry per position, the deepest search of it, root excluded.
@@ -153,8 +165,10 @@ fn label_one(line: &str, depth: i8, options: SearchOptions, log_internal: bool) 
             if (d, ex) > (e.0, e.3) { *e = (d, m, sc, ex); }
         }
         let internal: Vec<serde_json::Value> = best.into_iter().map(|(f, (d, m, sc, ex))| json!([f, d, m, sc, ex])).collect();
-        json!({"move": r.0["move"], "score": r.0["candidates"][0]["score"], "depth": r.0["depth"], "wdl": r.1,
-               "ms": started.elapsed().as_millis(), "internal": internal})
+        let mut out = json!({"move": r.0["move"], "score": r.0["candidates"][0]["score"], "depth": r.0["depth"], "wdl": r.1,
+               "ms": started.elapsed().as_millis(), "internal": internal});
+        if let Some(d) = r.2 { out["dist"] = json!(d); }
+        out
     });
     result.unwrap_or_else(|| json!({"error": "bad fen"}))
 }

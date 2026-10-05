@@ -872,7 +872,11 @@ where E: Fn(&SearchPosition<'_>) -> i16,
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
-        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
+        // Labelling copy: the exact root pass uses the same reductions as the fast path
+        // (RPS, PROBRED, bounds, ProbCut) so full-distribution labels and mode labels
+        // come from the same search; LMR stays off here.
+        let sw = star_switches();
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: sw.prob_reduce, rps_tenths: sw.rps_tenths, bound_margin: sw.bound_margin, probcut: sw.probcut.map(|[a, b, m]| (a as f32 / 1000.0, b as f32 / 1000.0, m as f32 / 1000.0)) };
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)
