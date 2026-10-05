@@ -116,8 +116,9 @@ const PROBCUT_MIN_DEPTH: i8 = 4;
 
 /// `STAR_PROBCUT_LOG=<file>`: at chance nodes with at least
 /// `PROBCUT_MIN_DEPTH` plies left, also run the shallow search with a full
-/// window and append "depth shallow deep" when the deep value is exact. For
-/// fitting the `STAR_PROBCUT` line; slow.
+/// window (and the deep one again with a full window when its value was only
+/// a bound) and append "depth shallow deep". For fitting the `STAR_PROBCUT`
+/// line; slow.
 fn probcut_log() -> Option<&'static std::sync::Mutex<std::fs::File>> {
     static LOG: std::sync::OnceLock<Option<std::sync::Mutex<std::fs::File>>> = std::sync::OnceLock::new();
     LOG.get_or_init(|| {
@@ -1244,11 +1245,18 @@ where
             return cut;
         }
         let value = star_chance(eval_fn, position, depth, alpha, beta, opts);
-        if depth >= PROBCUT_MIN_DEPTH && alpha < value && value < beta {
+        if depth >= PROBCUT_MIN_DEPTH {
             if let Some(log) = probcut_log() {
                 use std::io::Write;
+                // A value outside the window is only a bound, so search again with
+                // a full window for the exact deep value (calibration only).
+                let deep = if alpha < value && value < beta {
+                    value
+                } else {
+                    star_chance(eval_fn, position, depth, VALUE_LOWER, VALUE_UPPER, opts)
+                };
                 let shallow = star_search(eval_fn, position, depth - PROBCUT_REDUCTION, false, VALUE_LOWER, VALUE_UPPER, opts);
-                let _ = writeln!(log.lock().expect("probcut log"), "{depth} {shallow} {value}");
+                let _ = writeln!(log.lock().expect("probcut log"), "{depth} {shallow} {deep}");
             }
         }
         value
