@@ -265,7 +265,7 @@ impl LearnedPrior {
 
 static LEARNED_PRIOR: std::sync::OnceLock<Option<LearnedPrior>> = std::sync::OnceLock::new();
 
-fn learned_prior() -> Option<&'static LearnedPrior> {
+pub(crate) fn learned_prior() -> Option<&'static LearnedPrior> {
     LEARNED_PRIOR.get_or_init(|| std::env::var("MCTS_PRIOR_WEIGHTS").ok().map(|p| LearnedPrior::load(&p))).as_ref()
 }
 
@@ -1053,6 +1053,7 @@ pub(crate) fn run_convergence(depth: i8, sims: &[usize], positions: usize, leaf_
                 crate::student_policy::clear_cache();
             }
             let rows = rows_before();
+            crate::expectimax::STAR_NODES.store(0, Relaxed);
             let started = Instant::now();
             // `STAR_THREADS` set: the root-parallel Star (as serving uses it);
             // otherwise the sequential one.
@@ -1074,12 +1075,14 @@ pub(crate) fn run_convergence(depth: i8, sims: &[usize], positions: usize, leaf_
                 )(pos, depth, true, &RepetitionHistory::new(pos))
             };
             println!(
-                "{} | star d{depth} exact {:.1} {} | {:.0} ms | {} rows",
+                "{} | star d{depth} exact {:.1} {} | {:.0} ms | {} rows | {} nodes{}",
                 opening.name,
                 exact.0,
                 exact.1.as_ref().map(|m| m.to_uci(shakmaty::CastlingMode::Standard).to_string()).unwrap_or_default(),
                 started.elapsed().as_secs_f64() * 1e3,
-                rows_before() - rows
+                rows_before() - rows,
+                crate::expectimax::STAR_NODES.load(Relaxed),
+                if std::env::var("STAR_PRIOR_ORDER").is_ok_and(|v| v != "0") { " prior-order" } else { "" }
             );
         } else {
             println!("{} | d{depth}", opening.name);

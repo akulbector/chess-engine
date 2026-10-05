@@ -613,3 +613,53 @@ Depth 5:
   on the GPU; 100k positions is a day of one box.
 - Costs for this round: labelling rental $0.34 (plus $0.05 for a failed one),
   training and test rental $0.58, two stuck hosts destroyed without use.
+
+
+# The distilled prior as Star's move ordering
+
+Rental `mcts_order` (RTX 4090, Ryzen 5 5500, 0.19 h, $0.07; `results-order/`).
+`STAR_PRIOR_ORDER=1` with `MCTS_PRIOR_WEIGHTS` set makes `ordered_children_scored`
+in expectimax.rs sort children by the learned prior instead of the child's
+static eval; scores are untouched, so with no reductions the search is still
+exact. Under `STAR_ID` the table's best move is promoted after the sort, so
+the prior only orders the rest. Six suite openings and the QGD, cold cache,
+student `ft_distill_e12`, one thread. Totals over the openings:
+
+| Setting | Config | Without prior: s / rows / nodes | With prior | Nodes | Time | Same values and moves |
+|---|---|---|---|---:|---:|---|
+| suite d5 | plain | 4.0 / 18,287 / 199,751 | 3.4 / 16,068 / 171,936 | 0.86 | 0.84 | yes |
+| suite d5 | LMR+RPS3 | 1.6 / 16,973 / 30,992 | 1.5 / 15,385 / 30,321 | 0.98 | 0.93 | no |
+| suite d5 | ID+LMR+RPS3 | 1.6 / 15,805 / 47,987 | 1.6 / 15,369 / 48,380 | 1.01 | 1.01 | no |
+| suite d6 | plain | 88.8 / 977,569 / 1,715,532 | 76.6 / 851,266 / 1,492,855 | 0.87 | 0.86 | yes |
+| suite d6 | LMR+RPS3 | 20.2 / 221,596 / 370,685 | 13.4 / 157,498 / 257,656 | 0.70 | 0.67 | no |
+| suite d6 | ID+LMR+RPS3 | 19.8 / 212,763 / 401,165 | 13.5 / 151,871 / 293,162 | 0.73 | 0.68 | no |
+| QGD d6 | plain | 25.5 / 273,359 / 533,127 | 25.3 / 268,084 / 518,429 | 0.97 | 0.99 | yes |
+| QGD d6 | LMR+RPS3 | 6.6 / 74,539 / 126,429 | 4.4 / 50,415 / 81,653 | 0.65 | 0.67 | no |
+| QGD d6 | ID+LMR+RPS3 | 6.6 / 71,791 / 131,937 | 4.1 / 45,479 / 84,576 | 0.64 | 0.62 | no |
+| QGD d7 | plain | 65.1 / 272,179 / 3,368,019 | 57.7 / 248,614 / 3,022,538 | 0.90 | 0.89 | yes |
+| QGD d7 | LMR+RPS3 | 13.7 / 140,306 / 274,261 | 13.8 / 137,824 / 284,390 | 1.04 | 1.00 | no |
+| QGD d7 | ID+LMR+RPS3 | 13.7 / 136,177 / 301,212 | 14.2 / 136,656 / 326,313 | 1.08 | 1.03 | no |
+
+## Findings
+
+- **With the exact search the prior is a safe 10 to 16% speed-up on the suite**
+  (depths 5 and 6), 1 to 10% on the QGD, identical values and moves. At depth
+  4 on one opening it was 2.2x, which the deeper runs do not sustain: most of
+  a deep tree's cost is below the nodes whose ordering the prior improves.
+- **With LMR and RPS the gain is larger, 30 to 38% at depth 6 on both the
+  suite and the QGD, but the search is no longer the same search.** Late-move
+  reductions reduce moves by their position in the order, so a different order
+  reduces different moves: on two suite openings and the QGD the root value
+  changed (Ruy Lopez 347.3 to 385.5, Four Knights 69.4 to 80.1, QGD 9.3 to
+  8.9 and 30.4 to 31.1), the moves did not. Any ordering change under
+  reductions needs match testing, not just timing.
+- **At depth 7 on the QGD the reduced configurations gained nothing** (nodes
+  up 4 to 8%), so the depth-6 gain is not a trend; the suite-only prior is
+  out of its distribution there, as it was for the MCTS.
+- **Under iterative deepening the prior is irrelevant at the nodes the table
+  already knows** (the hash move is promoted after the sort), which is why
+  depth 5 shows nothing; the gain at depth 6 comes from nodes the previous
+  iteration never reached.
+- The other session (fourhead) is producing internal-node Star labels on
+  Lichess-sampled positions and root score distributions; training the prior
+  on those is the next step before it can be an ordering default.

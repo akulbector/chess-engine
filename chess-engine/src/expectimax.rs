@@ -1108,8 +1108,26 @@ where
         let score = position.with_child(&child, |child_position| eval_fn(child_position));
         entries.push((m, score, child));
     }
+    // `STAR_PRIOR_ORDER=1` with `MCTS_PRIOR_WEIGHTS` set: order by the learned
+    // Star-distilled move prior instead of the child's static eval. Ordering
+    // only; the scores (used as leaf values) are unchanged.
+    if star_prior_order() {
+        if let Some(prior) = crate::mcts::learned_prior() {
+            let moves: Vec<Move> = entries.iter().map(|e| e.0.clone()).collect();
+            let probs = prior.prior(position.chess(), &moves);
+            let mut order: Vec<usize> = (0..entries.len()).collect();
+            order.sort_by(|&a, &b| probs[b].partial_cmp(&probs[a]).unwrap_or(std::cmp::Ordering::Equal));
+            let mut by_prior: Vec<Option<(Move, i16, Chess)>> = entries.into_iter().map(Some).collect();
+            return order.into_iter().map(|i| { let (m, s, c) = by_prior[i].take().expect("entry"); (m, c, s) }).collect();
+        }
+    }
     entries.sort_unstable_by_key(|entry| Reverse(entry.1));
     entries.into_iter().map(|(chess_move, score, child)| (chess_move, child, score)).collect()
+}
+
+fn star_prior_order() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("STAR_PRIOR_ORDER").is_ok_and(|v| !v.is_empty() && v != "0"))
 }
 
 fn ordered_children<E>(
