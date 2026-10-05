@@ -1,0 +1,34 @@
+Ruy Lopez | star d4 exact 287.0 d2d4 | 28031 ms
+  mcts   1000 sims d4       | value  284.6 | move a4c6 |    512 nodes |     3 ms
+  mcts   1000 sims uncapped | value  281.3 | move a4c6 |    991 nodes |  3031 ms
+  mcts   5000 sims d4       | value  284.6 | move a4c6 |   1270 nodes |     8 ms
+  mcts   5000 sims uncapped | value  284.0 | move a4c6 |   4990 nodes | 19265 ms
+  mcts  20000 sims d4       | value  285.7 | move a4c6 |   2512 nodes |    19 ms
+  mcts  20000 sims uncapped | value  285.2 | move a4c6 |  19980 nodes | 65064 ms
+Italian Game | star d4 exact 331.2 f3g1 | 48673 ms
+  mcts   1000 sims d4       | value  285.5 | move f3e5 |    856 nodes |     7 ms
+  mcts   1000 sims uncapped | value  285.4 | move f3e5 |   1006 nodes |  1242 ms
+  mcts   5000 sims d4       | value  286.7 | move f3e5 |   3476 nodes |    72 ms
+  mcts   5000 sims uncapped | value  283.9 | move c4f7 |   5003 nodes |  7966 ms
+  mcts  20000 sims d4       | value  286.8 | move d2d4 |   9122 nodes |   142 ms
+  mcts  20000 sims uncapped | value  285.4 | move d2d4 |  19995 nodes | 66350 ms
+Scotch Game | star d4 exact 305.0 f1c4 | 60235 ms
+  mcts   1000 sims d4       | value  285.1 | move d4c6 |    545 nodes |     4 ms
+  mcts   1000 sims uncapped | value  285.2 | move d4c6 |    994 nodes |  3957 ms
+  mcts   5000 sims d4       | value  285.0 | move d4c6 |   1189 nodes |    35 ms
+  mcts   5000 sims uncapped | value  283.6 | move d4c6 |   4990 nodes | 25161 ms
+  mcts  20000 sims d4       | value  285.2 | move d4c6 |   3513 nodes |    94 ms
+  mcts  20000 sims uncapped | value  284.4 | move d4c6 |  19979 nodes | 77086 ms
+Four Knights | star d4 exact 284.9 e1g1 | 41812 ms
+  mcts   1000 sims d4       | value  283.6 | move b5c6 |    598 nodes |     4 ms
+  mcts   1000 sims uncapped | value  281.1 | move b5c6 |    991 nodes |  2551 ms
+  mcts   5000 sims d4       | value  284.1 | move b5c6 |   1380 nodes |    35 ms
+  mcts   5000 sims uncapped | value  281.9 | move b5c6 |   4990 nodes | 20406 ms
+  mcts  20000 sims d4       | value  284.8 | move b5c6 |   2968 nodes |    41 ms
+  mcts  20000 sims uncapped | value  284.0 | move b5c6 |  19981 nodes | 72394 ms
+Petroff Defense | star d4 exact 286.5 d1e2 | 35896 ms
+  mcts   1000 sims d4       | value  284.4 | move b1c3 |    899 nodes |     7 ms
+  mcts   1000 sims uncapped | value  283.0 | move f1c4 |   1009 nodes |   597 ms
+  mcts   5000 sims d4       | value  284.6 | move b1c3 |   3621 nodes |    25 ms
+  mcts   5000 sims uncapped | value  284.1 | move b1c3 |   5009 nodes |  9407 ms
+  mcts  20000 sims d4       | value  285.2 | move b1c3 |   8655 nodes |    57 ms

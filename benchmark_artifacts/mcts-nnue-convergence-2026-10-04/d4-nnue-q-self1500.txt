@@ -1,0 +1,25 @@
+Ruy Lopez | star d4 exact 63.4 d2d4 | 29013 ms
+  brute d4 top-5 | value   63.4 |  2528 ms
+  mcts 100000 sims d4       | value   63.4 | move d2d4 |   2775 nodes |    66 ms
+  mcts 500000 sims d4       | value   63.4 | move d2d4 |   4100 nodes |   162 ms
+Italian Game | star d4 exact 81.8 f3g5 | 43341 ms
+  brute d4 top-5 | value   81.8 |  4989 ms
+  mcts 100000 sims d4       | value   81.8 | move f3g5 |   4837 nodes |   113 ms
+  mcts 500000 sims d4       | value   81.8 | move f3g5 |   9015 nodes |   274 ms
+Scotch Game | star d4 exact 58.7 c1g5 | 65969 ms
+  brute d4 top-5 | value   58.7 | 18983 ms
+  mcts 100000 sims d4       | value   58.1 | move b1c3 |   3677 nodes |   132 ms
+  mcts 500000 sims d4       | value   58.7 | move b1c3 |   6566 nodes |   354 ms
+Four Knights | star d4 exact 41.5 e1g1 | 62687 ms
+  brute d4 top-5 | value   41.5 |  7681 ms
+  mcts 100000 sims d4       | value   41.5 | move e1g1 |   3377 nodes |   170 ms
+  mcts 500000 sims d4       | value   41.5 | move e1g1 |   5663 nodes |   357 ms
+Petroff Defense | star d4 exact 51.7 c2c3 | 55268 ms
+  brute d4 top-5 | value   51.7 |  7854 ms
+  mcts 100000 sims d4       | value   51.7 | move c2c3 |   7724 nodes |   170 ms
+  mcts 500000 sims d4       | value   51.7 | move c2c3 |  10957 nodes |   396 ms
+Philidor Defense | star d4 exact 78.2 f1c4 | 100679 ms
+  brute d4 top-5 | value   78.2 | 16406 ms
+  mcts 100000 sims d4       | value   78.2 | move f1c4 |   5791 nodes |   204 ms
+  mcts 500000 sims d4       | value   78.2 | move f1c4 |  10435 nodes |   503 ms
+exit 0

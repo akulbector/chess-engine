@@ -1,0 +1,28 @@
+Ruy Lopez | star d4 exact 8.0 a4c6 | 27787 ms
+  mcts   1000 sims d4       | value   12.7 | move a4c6 |    514 nodes |     1 ms
+  mcts   1000 sims uncapped | value   14.0 | move a4c6 |    990 nodes |  3269 ms
+  mcts   5000 sims d4       | value    8.0 | move a4c6 |   1200 nodes |     3 ms
+  mcts   5000 sims uncapped | value   10.5 | move a4c6 |   4986 nodes | 19846 ms
+  mcts  20000 sims d4       | value    8.0 | move a4c6 |   2135 nodes |     9 ms
+  mcts  20000 sims uncapped | value   12.4 | move a4c6 |  19974 nodes | 66389 ms
+Italian Game | star d4 exact 64.6 f3g1 | 49685 ms
+  mcts   1000 sims d4       | value    6.6 | move f3e5 |    861 nodes |     3 ms
+  mcts   1000 sims uncapped | value   11.0 | move f3e5 |   1001 nodes |  1146 ms
+  mcts   5000 sims d4       | value    5.5 | move b2b4 |   3521 nodes |    11 ms
+  mcts   5000 sims uncapped | value   16.9 | move b2b4 |   4996 nodes | 12349 ms
+  mcts  20000 sims d4       | value    4.9 | move b2b4 |   8641 nodes |    21 ms
+  mcts  20000 sims uncapped | value   17.0 | move b2b4 |  19969 nodes | 74022 ms
+Scotch Game | star d4 exact 37.4 f1c4 | 56316 ms
+  mcts   1000 sims d4       | value   13.0 | move d4c6 |    581 nodes |     2 ms
+  mcts   1000 sims uncapped | value   18.4 | move d4c6 |    981 nodes |  3529 ms
+  mcts   5000 sims d4       | value    5.8 | move d4c6 |   1276 nodes |    29 ms
+  mcts   5000 sims uncapped | value    8.0 | move d4c6 |   4958 nodes | 26065 ms
+  mcts  20000 sims d4       | value    2.8 | move d4c6 |   3670 nodes |   138 ms
+  mcts  20000 sims uncapped | value   49.0 | move d4c6 |  19207 nodes | 99156 ms
+Four Knights | star d4 exact 8.4 c3d5 | 41943 ms
+  mcts   1000 sims d4       | value   13.0 | move b5c6 |    651 nodes |     2 ms
+  mcts   1000 sims uncapped | value   22.2 | move b5c6 |    984 nodes |  2682 ms
+  mcts   5000 sims d4       | value    2.6 | move b5c6 |   1501 nodes |     5 ms
+  mcts   5000 sims uncapped | value   21.9 | move b5c6 |   4967 nodes | 19331 ms
+  mcts  20000 sims d4       | value    2.1 | move b5c6 |   3894 nodes |    29 ms
+  mcts  20000 sims uncapped | value   21.5 | move b5c6 |  19930 nodes | 75959 ms

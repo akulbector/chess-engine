@@ -1,0 +1,6 @@
+Ruy Lopez | star d4 exact 8.0 a4c6 | 26855 ms
+  brute d4 top-5 | value    8.0 |  1016 ms
+  mcts  20000 sims d4       | value    8.0 | move a4c6 |   2135 nodes |     8 ms
+Italian Game | star d4 exact 64.6 f3g1 | 41472 ms
+  brute d4 top-5 | value    4.9 |   718 ms
+  mcts  20000 sims d4       | value    4.9 | move b2b4 |   8641 nodes |    18 ms

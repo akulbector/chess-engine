@@ -1,0 +1,19 @@
+Ruy Lopez | star d5 exact 106.8 d2d4 | 33021 ms
+  brute d5 top-5 | value  113.5 |  5311 ms
+  mcts   5000 sims d5       | value   91.5 | move a4c6 |   2845 nodes |    17 ms
+  mcts   5000 sims uncapped | value   92.3 | move d2d4 |   4968 nodes | 28935 ms
+  mcts  20000 sims d5       | value  106.1 | move d2d4 |   4733 nodes |    37 ms
+  mcts  20000 sims uncapped | value   99.6 | move d2d4 |  19919 nodes | 101585 ms
+Italian Game | star d5 exact 126.4 f3g5 | 44025 ms
+  brute d5 top-5 | value  126.4 |  9379 ms
+  mcts   5000 sims d5       | value  100.6 | move d2d4 |   2151 nodes |    14 ms
+  mcts   5000 sims uncapped | value   84.5 | move d2d4 |   4958 nodes | 28697 ms
+  mcts  20000 sims d5       | value  102.2 | move d2d4 |   4442 nodes |    44 ms
+  mcts  20000 sims uncapped | value  196.9 | move d2d4 |  19157 nodes | 123994 ms
+Scotch Game | star d5 exact 94.6 d4c6 | 77017 ms
+  brute d5 top-5 | value  126.0 | 23463 ms
+  mcts   5000 sims d5       | value   98.1 | move d4c6 |   1446 nodes |    15 ms
+  mcts   5000 sims uncapped | value  276.5 | move d4c6 |   4345 nodes | 39218 ms
+  mcts  20000 sims d5       | value   98.1 | move d4c6 |   2852 nodes |    32 ms
+  mcts  20000 sims uncapped | value  345.9 | move d4c6 |  13873 nodes | 94228 ms
+exit 0

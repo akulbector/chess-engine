@@ -1,0 +1,6 @@
+Ruy Lopez | star d4 exact 8.0 a4c6 | 27976 ms
+  mcts   1000 sims d4       | value   12.7 | move a4c6 |    514 nodes |     1 ms
+  mcts   1000 sims uncapped | value   14.0 | move a4c6 |    990 nodes |  3006 ms
+Italian Game | star d4 exact 64.6 f3g1 | 41260 ms
+  mcts   1000 sims d4       | value    6.6 | move f3e5 |    861 nodes |     3 ms
+  mcts   1000 sims uncapped | value   11.0 | move f3e5 |   1001 nodes |   962 ms

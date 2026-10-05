@@ -1,0 +1,32 @@
+   Compiling chess-engine v0.1.0 ($HOME/Projects/chess-engine/chess-engine)
+warning: field `minimax` is never read
+   --> src/expectimax.rs:141:9
+    |
+134 | pub(crate) struct StarOptions<'a> {
+    |                   ----------- field in this struct
+...
+141 |     pub minimax: Option<&'a dyn Fn(&Chess, i8, bool) -> f32>,
+    |         ^^^^^^^
+    |
+    = note: `#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default
+
+warning: `chess-engine` (bin "chess-engine" test) generated 1 warning
+    Finished `release` profile [optimized] target(s) in 5.57s
+     Running unittests src/main.rs (target/release/deps/chess_engine-305d19be7a5db499)
+
+running 12 tests
+test expectimax::tests::layered_matches_recursive ... ignored, requires the Maia3 sidecar (uv on PATH, downloads weights on first run)
+test expectimax::tests::layered_matches_recursive_deep ... ignored, slow; requires the Maia3 sidecar
+test expectimax::tests::star_matches_layered ... ignored, requires the Maia3 sidecar
+test expectimax::parallel_serving_context_tests::expired_deadline_prevents_worker_evaluation ... ok
+test expectimax::capture_cache_tests::interrupted_capture_is_not_cached ... ok
+test expectimax::capture_cache_tests::cached_capture_matches_uncached_and_reuses_evaluation ... ok
+test expectimax::parallel_serving_context_tests::cancellation_reaches_workers_and_does_not_leak_to_next_search ... ok
+test expectimax::parallel_serving_context_tests::concurrent_requests_propagate_rating_and_deadline_without_leaking_defaults ... ok
+test expectimax::opening_candidate_tests::cutoff_scores_match_full_window_and_best_move_search ... ok
+test expectimax::iterative_deepening_tests::late_move_reductions_return_a_legal_move ... ok
+test expectimax::parallel_serving_context_tests::workers_stop_taking_children_when_request_deadline_passes ... ok
+test expectimax::iterative_deepening_tests::iterative_deepening_keeps_root_value ... ok
+
+test result: ok. 9 passed; 0 failed; 3 ignored; 0 measured; 53 filtered out; finished in 0.54s
+

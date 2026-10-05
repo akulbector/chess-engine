@@ -1,0 +1,4 @@
+Legal moves: 20
+Evaluation for White: 0
+Best move at depth 1: Normal { role: Knight, from: B1, capture: None, to: C3, promotion: None }
+exit 0

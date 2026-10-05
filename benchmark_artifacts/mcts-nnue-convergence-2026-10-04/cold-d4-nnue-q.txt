@@ -1,0 +1,37 @@
+Ruy Lopez | star d4 exact 63.4 d2d4 | 49637 ms | 2501 rows
+  brute d4 top-5 | value   63.4 | 55073 ms | 2706 rows
+  mcts   5000 sims d4       | value   64.0 | move d2d4 |   1027 nodes |  8622 ms | 418 rows
+  mcts  20000 sims d4       | value   63.4 | move d2d4 |   1890 nodes | 14582 ms | 708 rows
+  mcts 100000 sims d4       | value   63.4 | move d2d4 |   2775 nodes | 19682 ms | 931 rows
+  mcts 500000 sims d4       | value   63.4 | move d2d4 |   4100 nodes | 30679 ms | 1386 rows
+Italian Game | star d4 exact 81.8 f3g5 | 91072 ms | 3726 rows
+  brute d4 top-5 | value   81.8 | 92015 ms | 4101 rows
+  mcts   5000 sims d4       | value   77.8 | move d2d4 |    951 nodes | 10372 ms | 478 rows
+  mcts  20000 sims d4       | value   81.7 | move f3g5 |   2424 nodes | 27407 ms | 1267 rows
+  mcts 100000 sims d4       | value   81.8 | move f3g5 |   4837 nodes | 48706 ms | 2229 rows
+  mcts 500000 sims d4       | value   81.8 | move f3g5 |   9015 nodes | 69803 ms | 3129 rows
+Scotch Game | star d4 exact 58.7 c1g5 | 102546 ms | 4499 rows
+  brute d4 top-5 | value   58.7 | 124037 ms | 5411 rows
+  mcts   5000 sims d4       | value   43.3 | move d4c6 |    951 nodes | 10310 ms | 452 rows
+  mcts  20000 sims d4       | value   52.0 | move f1e2 |   1838 nodes | 16786 ms | 729 rows
+  mcts 100000 sims d4       | value   58.1 | move b1c3 |   3677 nodes | 33346 ms | 1437 rows
+  mcts 500000 sims d4       | value   58.7 | move b1c3 |   6566 nodes | 53936 ms | 2505 rows
+Four Knights | star d4 exact 41.5 e1g1 | 55243 ms | 3114 rows
+  brute d4 top-5 | value   41.5 | 61349 ms | 3440 rows
+  mcts   5000 sims d4       | value   39.7 | move b5c6 |   1072 nodes |  7034 ms | 409 rows
+  mcts  20000 sims d4       | value   41.5 | move e1g1 |   1907 nodes | 11410 ms | 622 rows
+  mcts 100000 sims d4       | value   41.5 | move e1g1 |   3377 nodes | 22723 ms | 1366 rows
+  mcts 500000 sims d4       | value   41.5 | move e1g1 |   5663 nodes | 35979 ms | 2150 rows
+Petroff Defense | star d4 exact 51.7 c2c3 | 43637 ms | 2642 rows
+  brute d4 top-5 | value   51.7 | 49046 ms | 2982 rows
+  mcts   5000 sims d4       | value   51.7 | move c2c3 |   2330 nodes | 19078 ms | 1166 rows
+  mcts  20000 sims d4       | value   51.7 | move c2c3 |   3889 nodes | 26940 ms | 1634 rows
+  mcts 100000 sims d4       | value   51.7 | move c2c3 |   7724 nodes | 37503 ms | 2285 rows
+  mcts 500000 sims d4       | value   51.7 | move c2c3 |  10957 nodes | 41967 ms | 2521 rows
+Philidor Defense | star d4 exact 78.2 f1c4 | 69510 ms | 4163 rows
+  brute d4 top-5 | value   78.2 | 80969 ms | 4788 rows
+  mcts   5000 sims d4       | value   78.0 | move f1c4 |   1935 nodes | 14571 ms | 860 rows
+  mcts  20000 sims d4       | value   78.2 | move f1c4 |   3123 nodes | 24253 ms | 1429 rows
+  mcts 100000 sims d4       | value   78.2 | move f1c4 |   5791 nodes | 42732 ms | 2515 rows
+  mcts 500000 sims d4       | value   78.2 | move f1c4 |  10435 nodes | 61782 ms | 3600 rows
+exit 0
