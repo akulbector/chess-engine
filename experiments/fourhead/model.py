@@ -107,13 +107,22 @@ class FourHead(nn.Module):
         self.star = PolicyHead(d, hid)
         if star_residual:  # Star logits = detached opponent logits + a zero-initialised delta on detached features
             nn.init.zeros_(self.star.proj_from.weight); nn.init.zeros_(self.star.promo.weight)
+        # Luce model with depth-dependent noise: the Star head sees the label's search depth
+        # (plies left, 0..7) and each (depth, exact) class has its own temperature; class 4
+        # exact (depth-4 root labels) is the reference used at inference.
+        self.star_depth = nn.Embedding(8, d); nn.init.zeros_(self.star_depth.weight)
+        self.star_log_sigma = nn.Parameter(torch.zeros(16))  # index = depth + 8 * (1 - exact)
         self.result = ScalarHead(d, hid, 3, init_from=(maia.last_ln, maia.fc_value_hid, maia.fc_value) if maia is not None else None)
         self.trappy = ScalarHead(d, hid, 3)
 
     def forward(self, batch):
         x = self.trunk(batch)
         opp = self.opp(x)
-        star = opp.detach() + self.star(x.detach()) if self.star_residual else self.star(x)
+        depth = batch.get("star_depth")
+        if depth is None: depth = torch.full((x.shape[0],), 4, device=x.device, dtype=torch.long)  # inference: depth-4 class
+        xs = x.detach() if self.star_residual else x
+        xs = xs + self.star_depth(depth.long().clamp(0, 7))[:, None, :]
+        star = opp.detach() + self.star(xs) if self.star_residual else self.star(xs)
         return {"x": x, "opp": opp, "star": star, "result": self.result(x, batch["elos"]), "trappy": self.trappy(x, torch.cat([torch.full_like(batch["elos"][:, :1], 2500), batch["elos"][:, 1:2]], 1))}
 
 

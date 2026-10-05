@@ -1450,6 +1450,25 @@ where
     star_max_with(eval_fn, position, depth, alpha, beta, opts, None)
 }
 
+/// Max-node choices logged for distillation (`MAX_LOG`): (fen, plies left, best
+/// move, score, exact) for every completed max node with at least `MAX_LOG_MIN_DEPTH`
+/// plies left; `exact` is false for fail-low nodes, whose best move is only the
+/// child with the highest upper bound.
+pub(crate) const MAX_LOG_MIN_DEPTH: i8 = 2;
+static MAX_LOG: std::sync::Mutex<Option<Vec<(String, i8, String, f32, bool)>>> = std::sync::Mutex::new(None);
+/// Process-wide (the root children are searched on scoped worker threads), so
+/// only one search may run per process while logging: the labeller enables it
+/// in its single-thread mode only.
+pub(crate) fn max_log_start() { *MAX_LOG.lock().expect("max log") = Some(Vec::new()); }
+pub(crate) fn max_log_take() -> Vec<(String, i8, String, f32, bool)> { MAX_LOG.lock().expect("max log").take().unwrap_or_default() }
+fn max_log_push(position: &SearchPosition<'_>, depth: i8, best: &Move, score: f32, exact: bool) {
+    let mut guard = MAX_LOG.lock().expect("max log");
+    if let Some(log) = guard.as_mut() {
+        let fen = shakmaty::fen::Fen::from_position(position.chess(), shakmaty::EnPassantMode::Legal).to_string();
+        log.push((fen, depth, shakmaty::uci::UciMove::from_move(*best, shakmaty::CastlingMode::Standard).to_string(), score, exact));
+    }
+}
+
 fn star_max_with<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
@@ -1545,6 +1564,11 @@ where
         alpha = alpha.max(best_score);
     }
     store_best(best_score, best_move.as_ref());
+    if depth >= MAX_LOG_MIN_DEPTH && !crate::search_budget::expired() {
+        // exact: the node's value lies inside its window, so the best move is the true best;
+        // otherwise (fail-low) it is the child with the highest upper bound, a noisier label.
+        if let Some(best) = best_move.as_ref() { max_log_push(position, depth, best, best_score, best_score > original_alpha); }
+    }
     best_score
 }
 

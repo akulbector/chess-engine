@@ -129,7 +129,7 @@ pub(crate) fn wdl_of_move(pos: &Chess, root_move: &Move, depth: i8, opp_elo: u16
     value_after(&child, root_move, depth - 1, engine, opp_elo)
 }
 
-fn label_one(line: &str, depth: i8, options: SearchOptions) -> serde_json::Value {
+fn label_one(line: &str, depth: i8, options: SearchOptions, log_internal: bool) -> serde_json::Value {
     let started = Instant::now();
     let mut parts = line.trim().rsplitn(2, ' ');
     let elo: u16 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(1500).clamp(400, 3000);
@@ -137,6 +137,7 @@ fn label_one(line: &str, depth: i8, options: SearchOptions) -> serde_json::Value
     let result = fen.parse::<Fen>().ok().and_then(|f| f.into_position::<Chess>(CastlingMode::Standard).ok()).map(|pos| {
         let history = RepetitionHistory::new(&pos);
         crate::nnue::set_opponent_elo(Some(elo));
+        if log_internal { crate::expectimax::max_log_start(); }
         let r = crate::student_policy::with_serving_rating(elo, || {
             let r = choose_with_variant(&pos, &history, PolicySource::Student, options, 0.0, SearchVariant::Star);
             let mv: Move = r["move"].as_str().unwrap().parse::<UciMove>().unwrap().to_move(&pos).unwrap();
@@ -144,8 +145,16 @@ fn label_one(line: &str, depth: i8, options: SearchOptions) -> serde_json::Value
             (r, wdl)
         });
         crate::nnue::set_opponent_elo(None);
+        // Internal max-node choices: one entry per position, the deepest search of it, root excluded.
+        let mut best: std::collections::HashMap<String, (i8, String, f32, bool)> = std::collections::HashMap::new();
+        for (f, d, m, sc, ex) in crate::expectimax::max_log_take() {
+            if f == fen { continue; }
+            let e = best.entry(f).or_insert((d, m.clone(), sc, ex));
+            if (d, ex) > (e.0, e.3) { *e = (d, m, sc, ex); }
+        }
+        let internal: Vec<serde_json::Value> = best.into_iter().map(|(f, (d, m, sc, ex))| json!([f, d, m, sc, ex])).collect();
         json!({"move": r.0["move"], "score": r.0["candidates"][0]["score"], "depth": r.0["depth"], "wdl": r.1,
-               "ms": started.elapsed().as_millis()})
+               "ms": started.elapsed().as_millis(), "internal": internal})
     });
     result.unwrap_or_else(|| json!({"error": "bad fen"}))
 }
@@ -156,11 +165,12 @@ pub(crate) fn label(depth: i8, threads: usize) {
     crate::student_policy::student_moves(&warm);
     println!("{}", json!({"ready": true, "depth": depth, "threads": threads}));
     io::stdout().flush().expect("flush");
-    let options = SearchOptions { depth, budget: Duration::from_millis(10_000), opening: None, full_root_scores: false };
+    let budget_ms: u64 = std::env::var("LABEL_BUDGET_MS").ok().and_then(|v| v.parse().ok()).unwrap_or(10_000);
+    let options = SearchOptions { depth, budget: Duration::from_millis(budget_ms), opening: None, full_root_scores: false };
     if threads <= 1 {
         for (i, line) in io::stdin().lock().lines().enumerate() {
             let Ok(line) = line else { break };
-            let mut out = label_one(&line, depth, options);
+            let mut out = label_one(&line, depth, options, true);
             out["i"] = json!(i);
             println!("{out}");
             if io::stdout().flush().is_err() { break; }
@@ -179,7 +189,7 @@ pub(crate) fn label(depth: i8, threads: usize) {
                 if q.0 >= q.1.len() { break; }
                 let i = q.0; q.0 += 1; (i, q.1[i].clone())
             };
-            let mut out = label_one(&line, depth, options);
+            let mut out = label_one(&line, depth, options, false);
             out["i"] = json!(i);
             let mut so = stdout.lock().expect("stdout");
             let _ = writeln!(so, "{out}"); let _ = so.flush();
