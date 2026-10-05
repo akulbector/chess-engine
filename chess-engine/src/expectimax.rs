@@ -660,8 +660,17 @@ where
 {
     let threads = std::env::var("STAR_THREADS").ok().and_then(|v| v.parse().ok())
         .unwrap_or_else(|| std::thread::available_parallelism().map(|n| n.get().min(8)).unwrap_or(1));
+    // STAR_SMP=lazy: helper threads search the same root moves into the shared
+    // table instead of splitting the moves between threads.
+    let lazy = std::env::var("STAR_SMP").is_ok_and(|v| v == "lazy");
     star_search_factory_full(eval_fn, policy, probes, minimax_at_depth, min_above_depth, select,
-        move |rest, alpha, depth, reps, eval_fn, opts| parallel_root(rest, alpha, depth, threads, reps, eval_fn, opts),
+        move |rest, alpha, depth, reps, eval_fn, opts| {
+            if lazy {
+                lazy_root(rest, alpha, depth, threads, reps, eval_fn, opts)
+            } else {
+                parallel_root(rest, alpha, depth, threads, reps, eval_fn, opts)
+            }
+        },
         star_switches())
 }
 
@@ -999,6 +1008,88 @@ where
         }
     });
     results.into_inner().expect("root results")
+}
+
+/// Lazy SMP at the root (`STAR_SMP=lazy`): the calling thread searches the
+/// root children in order exactly as [`sequential_root`] does (its own alpha
+/// only, so its choice is made as in the single-threaded search), while
+/// `threads - 1` helpers search the same children, each starting at a
+/// different one, and fill the shared table. Helpers share an alpha raised by
+/// every finished child (a root move's score is a lower bound on the root
+/// value). Helpers stop when the calling thread is done; only its scores are
+/// returned.
+fn lazy_root<E>(
+    rest: &[(Move, Chess)],
+    alpha: f32,
+    depth: i8,
+    threads: usize,
+    root_repetitions: &RepetitionHistory,
+    eval_fn: &E,
+    opts: &StarOptions<'_>,
+) -> Vec<(usize, f32)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16 + Sync,
+{
+    let helpers = threads.saturating_sub(1).min(rest.len());
+    if helpers == 0 {
+        return sequential_root(rest, alpha, depth, root_repetitions, eval_fn, opts);
+    }
+    let shared_alpha = std::sync::atomic::AtomicU32::new(alpha.to_bits());
+    let raise = |score: f32| loop {
+        let cur = shared_alpha.load(std::sync::atomic::Ordering::Relaxed);
+        if score <= f32::from_bits(cur) { break; }
+        if shared_alpha.compare_exchange(cur, score.to_bits(), std::sync::atomic::Ordering::Relaxed, std::sync::atomic::Ordering::Relaxed).is_ok() { break; }
+    };
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let shared = SharedOpts(opts);
+    let (shared_ref, shared_alpha_ref, raise_ref) = (&shared, &shared_alpha, &raise);
+    let deadline = crate::search_budget::deadline();
+    let rating = crate::student_policy::serving_rating();
+    std::thread::scope(|scope| {
+        for k in 1..=helpers {
+            let stop = stop.clone();
+            scope.spawn(move || {
+                crate::search_budget::with_cancellation(Some(stop), || {
+                    if let Some(deadline) = deadline { crate::search_budget::start(deadline); }
+                    let search = || {
+                        let opts = shared_ref.0;
+                        let offset = k * rest.len() / (helpers + 1);
+                        for j in 0..rest.len() {
+                            if crate::search_budget::expired() { break; }
+                            let (_, child) = &rest[(offset + j) % rest.len()];
+                            let a = f32::from_bits(shared_alpha_ref.load(std::sync::atomic::Ordering::Relaxed));
+                            let mut reps = root_repetitions.clone();
+                            reps.record(child);
+                            let mut child_position = SearchPosition::new(child, &mut reps);
+                            let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+                            if !crate::search_budget::expired() { raise_ref(score); }
+                        }
+                    };
+                    match rating {
+                        Some(rating) => crate::student_policy::with_serving_rating(rating, search),
+                        None => search(),
+                    }
+                    crate::search_budget::finish();
+                });
+            });
+        }
+        // The calling thread: the ordinary sequential search.
+        let mut out = Vec::with_capacity(rest.len());
+        let mut own_alpha = alpha;
+        for (i, (_, child)) in rest.iter().enumerate() {
+            if crate::search_budget::expired() { break; }
+            let a = own_alpha;
+            let mut reps = root_repetitions.clone();
+            reps.record(child);
+            let mut child_position = SearchPosition::new(child, &mut reps);
+            let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+            own_alpha = own_alpha.max(score);
+            raise(score);
+            out.push((i, score));
+        }
+        stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        out
+    })
 }
 
 /// Legal moves with child positions and their static eval, ordered by

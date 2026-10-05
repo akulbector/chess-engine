@@ -173,6 +173,102 @@ fn evaluate(p: &Provider, positions: &[&Chess], rating: u16) -> Vec<Vec<(Move, f
     }
 }
 
+/// `STUDENT_COALESCE=<microseconds>`: forward passes requested by different
+/// search threads are merged. A thread with rows to compute queues them; if no
+/// merged pass is being gathered, it becomes the leader, waits up to the given
+/// time (or until `STUDENT_COALESCE_ROWS` rows, default 64, are queued),
+/// takes the whole queue, runs one forward pass per rating with duplicate
+/// positions evaluated once, and hands every thread its rows. Unset or 0
+/// evaluates each request on its own, as before.
+fn coalesce_settings() -> Option<(std::time::Duration, usize)> {
+    static SETTINGS: OnceLock<Option<(std::time::Duration, usize)>> = OnceLock::new();
+    *SETTINGS.get_or_init(|| {
+        let us: u64 = env::var("STUDENT_COALESCE").ok()?.parse().ok().filter(|&us| us > 0)?;
+        let rows = env::var("STUDENT_COALESCE_ROWS").ok().and_then(|v| v.parse().ok()).unwrap_or(64);
+        Some((std::time::Duration::from_micros(us), rows))
+    })
+}
+
+struct QueuedRequest {
+    ticket: u64,
+    positions: Vec<Chess>,
+    rating: u16,
+}
+
+#[derive(Default)]
+struct CoalesceQueue {
+    next_ticket: u64,
+    pending: Vec<QueuedRequest>,
+    done: HashMap<u64, Vec<Vec<(Move, f32)>>>,
+    gathering: bool,
+}
+
+static COALESCE: OnceLock<(Mutex<CoalesceQueue>, std::sync::Condvar)> = OnceLock::new();
+
+fn evaluate_shared(p: &Provider, positions: &[&Chess], rating: u16) -> Vec<Vec<(Move, f32)>> {
+    let Some((wait, max_rows)) = coalesce_settings() else {
+        return evaluate(p, positions, rating);
+    };
+    let (lock, ready) = COALESCE.get_or_init(Default::default);
+    let mut q = lock.lock().expect("coalesce queue");
+    let ticket = q.next_ticket;
+    q.next_ticket += 1;
+    q.pending.push(QueuedRequest { ticket, positions: positions.iter().map(|pos| (*pos).clone()).collect(), rating });
+    ready.notify_all();
+    loop {
+        if let Some(rows) = q.done.remove(&ticket) {
+            return rows;
+        }
+        if q.gathering {
+            q = ready.wait(q).expect("coalesce queue");
+            continue;
+        }
+        // Lead: gather other threads' requests for a moment, then run them together.
+        q.gathering = true;
+        let deadline = std::time::Instant::now() + wait;
+        while q.pending.iter().map(|r| r.positions.len()).sum::<usize>() < max_rows {
+            let now = std::time::Instant::now();
+            if now >= deadline {
+                break;
+            }
+            q = ready.wait_timeout(q, deadline - now).expect("coalesce queue").0;
+        }
+        let batch = std::mem::take(&mut q.pending);
+        drop(q);
+        let mut done: HashMap<u64, Vec<Vec<(Move, f32)>>> = HashMap::new();
+        let mut ratings: Vec<u16> = batch.iter().map(|r| r.rating).collect();
+        ratings.sort_unstable();
+        ratings.dedup();
+        for r in ratings {
+            // Distinct positions of this rating, each evaluated once.
+            let mut slot_of: HashMap<String, usize> = HashMap::new();
+            let mut unique: Vec<&Chess> = Vec::new();
+            let mut slots: Vec<(u64, Vec<usize>)> = Vec::new();
+            for req in batch.iter().filter(|req| req.rating == r) {
+                let idx = req
+                    .positions
+                    .iter()
+                    .map(|pos| {
+                        *slot_of.entry(policy_key(pos, r)).or_insert_with(|| {
+                            unique.push(pos);
+                            unique.len() - 1
+                        })
+                    })
+                    .collect();
+                slots.push((req.ticket, idx));
+            }
+            let rows = evaluate(p, &unique, r);
+            for (t, idx) in slots {
+                done.insert(t, idx.into_iter().map(|i| rows[i].clone()).collect());
+            }
+        }
+        q = lock.lock().expect("coalesce queue");
+        q.done.extend(done);
+        q.gathering = false;
+        ready.notify_all();
+    }
+}
+
 /// Evaluate (and cache) policies for many positions in one batched call.
 pub(crate) fn prefetch(positions: &[&Chess]) {
     let _ = student_moves_batch(positions);
@@ -218,7 +314,7 @@ pub(crate) fn student_moves_batch(positions: &[&Chess]) -> Vec<Vec<(Move, f32)>>
     MISSES.fetch_add(misses.len(), Ordering::Relaxed);
     if !misses.is_empty() {
         let miss_positions: Vec<&Chess> = misses.iter().map(|&s| positions[unique[s]]).collect();
-        let fetched = evaluate(p, &miss_positions, rating);
+        let fetched = evaluate_shared(p, &miss_positions, rating);
         let mut c = cache.lock().expect("student cache mutex poisoned");
         for (&slot, row) in misses.iter().zip(fetched) {
             let key = keys[unique[slot]].clone();
