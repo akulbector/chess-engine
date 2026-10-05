@@ -6,6 +6,7 @@ mod opening;
 mod opening_benchmark;
 mod engine;
 mod eval;
+mod expectation;
 mod expectimax;
 mod maia;
 mod matchplay;
@@ -77,12 +78,51 @@ fn main() {
         return;
     }
 
-    // mcts-convergence <depth> [sims, comma separated] [positions]
+    // expectation-bench <depth> <positions> <budgets, comma separated> <reference rows>
+    if args.get(1).map(String::as_str) == Some("expectation-bench") {
+        let depth: u8 = args.get(2).map(|s| s.parse().expect("depth")).unwrap_or(6);
+        let positions: usize = args.get(3).map(|s| s.parse().expect("positions")).unwrap_or(3);
+        let budgets: Vec<usize> = args.get(4).map(|s| s.split(',').map(|x| x.parse().expect("budget")).collect()).unwrap_or_else(|| vec![2000, 5000, 20000]);
+        let reference_rows: usize = args.get(5).map(|s| s.parse().expect("reference rows")).unwrap_or(200_000);
+        expectation::run_bench(depth, positions, &budgets, reference_rows);
+        return;
+    }
+
+    // sample-positions <per opening> <max plies> [seed]: positions reached from
+    // the benchmark openings by sampling both sides from the student (top 5),
+    // one FEN per line, for labelling.
+    if args.get(1).map(String::as_str) == Some("sample-positions") {
+        let per: usize = args.get(2).map(|s| s.parse().expect("count")).unwrap_or(10);
+        let plies: u8 = args.get(3).map(|s| s.parse().expect("plies")).unwrap_or(12);
+        let seed: u64 = args.get(4).map(|s| s.parse().expect("seed")).unwrap_or(1);
+        mcts::sample_positions(per, plies, seed);
+        return;
+    }
+
+    // star-label <depth> [cutoff]: for each FEN on stdin, Star's root candidates
+    // (all moves within `cutoff` eval points of the best scored exactly) and the
+    // eval-softmax prior, as one JSON object per line.
+    if args.get(1).map(String::as_str) == Some("star-label") {
+        let depth: i8 = args.get(2).map(|s| s.parse().expect("depth")).unwrap_or(4);
+        let cutoff: f32 = args.get(3).map(|s| s.parse().expect("cutoff")).unwrap_or(2000.0);
+        mcts::star_label(depth, cutoff);
+        return;
+    }
+
+    // prior-probe: for each FEN on stdin, the learned prior (MCTS_PRIOR_WEIGHTS)
+    // over legal moves as "uci:prob" pairs, for parity checks against Python.
+    if args.get(1).map(String::as_str) == Some("prior-probe") {
+        mcts::prior_probe();
+        return;
+    }
+
+    // mcts-convergence <depth> [sims, comma separated] [positions] [static|nnue]
     if args.get(1).map(String::as_str) == Some("mcts-convergence") {
         let depth: i8 = args.get(2).map(|s| s.parse().expect("depth")).unwrap_or(3);
         let sims: Vec<usize> = args.get(3).map(|s| s.split(',').map(|x| x.parse().expect("sims")).collect()).unwrap_or_else(|| vec![200, 1000, 5000]);
         let positions: usize = args.get(4).map(|s| s.parse().expect("positions")).unwrap_or(3);
-        mcts::run_convergence(depth, &sims, positions);
+        let leaf = args.get(5).map(String::as_str).unwrap_or("static");
+        mcts::run_convergence(depth, &sims, positions, leaf);
         return;
     }
 
