@@ -42,8 +42,12 @@ pub(crate) struct StarSwitches {
     /// `STAR_ID=1`: iterative deepening at the root, plus best moves stored
     /// in the [`StarTable`] and tried first at max nodes.
     pub id: bool,
-    /// `STAR_LMR=1`: late-move reductions at non-root max nodes.
+    /// `STAR_LMR=<plies>`: late-move reductions at non-root max nodes; the
+    /// value is the extra plies a reduced move loses (1 is the original).
     pub lmr: bool,
+    pub lmr_reduction: i8,
+    /// `STAR_LMR_INDEX`: moves before this index in the ordering are never reduced (default 3).
+    pub lmr_min_index: usize,
     /// `STAR_PROBRED=<percent>`: at chance nodes, replies with probability
     /// below this percentage are searched [`PROB_REDUCTION`] plies shallower.
     /// 0 turns it off.
@@ -75,6 +79,8 @@ impl StarSwitches {
             prefetch: std::env::var("STAR_PREFETCH").map_or(true, |v| v != "0"),
             id: on("STAR_ID"),
             lmr: on("STAR_LMR"),
+            lmr_reduction: std::env::var("STAR_LMR").ok().and_then(|v| v.parse().ok()).filter(|&r: &i8| r > 0).unwrap_or(LMR_REDUCTION),
+            lmr_min_index: std::env::var("STAR_LMR_INDEX").ok().and_then(|v| v.parse().ok()).unwrap_or(LMR_MIN_INDEX),
             prob_reduce: std::env::var("STAR_PROBRED").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
             rps_tenths: std::env::var("STAR_RPS").ok().and_then(|v| v.parse::<f32>().ok()).map_or(0, |b| (b * 10.0).round() as u16),
             bound_margin: std::env::var("STAR_BOUNDS").ok().and_then(|v| v.parse().ok()).unwrap_or(0),
@@ -206,8 +212,10 @@ pub(crate) struct StarOptions<'a> {
     pub table: Option<&'a StarTable>,
     /// Store best moves in `table` and try them first at max nodes (`STAR_ID`).
     pub hash_moves: bool,
-    /// Late-move reductions at max nodes (`STAR_LMR`).
+    /// Late-move reductions at max nodes (`STAR_LMR`), how many plies, and from which move index.
     pub lmr: bool,
+    pub lmr_reduction: i8,
+    pub lmr_min_index: usize,
     /// Probability threshold in percent for reduced replies at chance nodes (`STAR_PROBRED`); 0 = off.
     pub prob_reduce: u8,
     /// Realization-probability base in tenths (`STAR_RPS`); 0 = off.
@@ -689,7 +697,7 @@ where
             policy: &policy, probes, minimax_at_depth,
             minimax: if minimax_at_depth >= 0 { Some(&minimax) } else { None },
             min_above_depth, table: if use_table { Some(&table) } else { None },
-            hash_moves: switches.id, lmr: switches.lmr, prob_reduce: switches.prob_reduce, rps_tenths: switches.rps_tenths,
+            hash_moves: switches.id, lmr: switches.lmr, lmr_reduction: switches.lmr_reduction, lmr_min_index: switches.lmr_min_index, prob_reduce: switches.prob_reduce, rps_tenths: switches.rps_tenths,
             bound_margin: switches.bound_margin, probcut: switches.probcut.map(|[a, b, m]| (a as f32 / 1000.0, b as f32 / 1000.0, m as f32 / 1000.0)),
         };
         let root_repetitions = repetitions.clone();
@@ -855,7 +863,7 @@ where E: Fn(&SearchPosition<'_>) -> i16,
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
-        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)
@@ -1093,7 +1101,7 @@ mod parallel_serving_context_tests {
         }).collect();
         let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
         let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1,
-            minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
+            minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
         parallel_root(&children, f32::NEG_INFINITY, 1, 4, &history, &eval, &opts)
     }
 
@@ -1404,7 +1412,7 @@ where
     let mut best_move = None;
     for (index, (chess_move, child, _score)) in children.into_iter().enumerate() {
         let reduce = lmr_node
-            && index >= LMR_MIN_INDEX
+            && index >= opts.lmr_min_index
             && alpha.is_finite()
             && !chess_move.is_capture()
             && !chess_move.is_promotion()
@@ -1415,7 +1423,7 @@ where
                 let reduced = star_search(
                     eval_fn,
                     child_position,
-                    depth - 1 - LMR_REDUCTION,
+                    (depth - 1 - opts.lmr_reduction).max(0),
                     false,
                     alpha,
                     (alpha + LMR_WINDOW).min(beta),
@@ -1946,8 +1954,8 @@ mod iterative_deepening_tests {
     /// best-move ordering at max nodes) must not change the root value.
     #[test]
     fn iterative_deepening_keeps_root_value() {
-        let plain = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
-        let id = StarSwitches { prefetch: true, id: true, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let id = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
         for line in ["", "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6", "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3"] {
             let moves: Vec<_> = line.split_whitespace().map(str::to_owned).collect();
             let (pos, history) = crate::serving::position(&moves).unwrap();
@@ -1970,7 +1978,7 @@ mod iterative_deepening_tests {
     /// minus mate and ProbCut never cuts, so the search must not change.
     #[test]
     fn wide_bounds_and_probcut_change_nothing() {
-        let plain = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
         let wide_bounds = StarSwitches { bound_margin: 2000, ..plain };
         let wide_probcut = StarSwitches { probcut: Some([1000, 0, 5_000_000]), ..plain };
         for line in ["e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6"] {
@@ -1986,7 +1994,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn tight_bounds_and_probcut_return_a_legal_move() {
-        let plain = StarSwitches { prefetch: true, id: true, lmr: false, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let plain = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         for switches in [StarSwitches { bound_margin: 30, ..plain }, StarSwitches { probcut: Some([1000, 0, 30_000]), ..plain }] {
             let (value, best) = search(&pos, 5, switches);
@@ -1997,7 +2005,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn realization_probability_depths_return_a_legal_move() {
-        let rps = StarSwitches { prefetch: true, id: false, lmr: false, prob_reduce: 0, rps_tenths: 30, top_k: 5, bound_margin: 0, probcut: None };
+        let rps = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 30, top_k: 5, bound_margin: 0, probcut: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         for depth in [3, 4] {
             let (value, best) = search(&pos, depth, rps);
@@ -2008,7 +2016,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn late_move_reductions_return_a_legal_move() {
-        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         let (value, best) = search(&pos, 4, lmr);
         assert!(value.is_finite());

@@ -1396,8 +1396,8 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
     println!("student search bench | {} | variant {variant} | {fen}", crate::student_policy::describe());
     let switches = crate::expectimax::star_switches();
     println!(
-        "switches | STAR_PREFETCH {} | STAR_ID {} | STAR_LMR {} | STAR_PROBRED {} | STAR_RPS {} | STAR_TOPK {} | STAR_BOUNDS {} | STAR_PROBCUT {:?} | STAR_THREADS {}",
-        u8::from(switches.prefetch), u8::from(switches.id), u8::from(switches.lmr), switches.prob_reduce,
+        "switches | STAR_PREFETCH {} | STAR_ID {} | STAR_LMR {} (reduction {}, from move {}) | STAR_PROBRED {} | STAR_RPS {} | STAR_TOPK {} | STAR_BOUNDS {} | STAR_PROBCUT {:?} | STAR_THREADS {}",
+        u8::from(switches.prefetch), u8::from(switches.id), u8::from(switches.lmr), switches.lmr_reduction, switches.lmr_min_index, switches.prob_reduce,
         f32::from(switches.rps_tenths) / 10.0, switches.top_k, switches.bound_margin, switches.probcut,
         std::env::var("STAR_THREADS").unwrap_or_else(|_| "default".to_string())
     );
