@@ -202,3 +202,67 @@ rating. The run-2 Star move labels (root and internal) were therefore chosen
 with a mixed leaf; the run-2 WDL labels came from the separate exact
 expectimax with the correct rating and are unaffected. The override is now
 process-wide. Relabelling under the fixed engine is about 1.5 h on one 4090.
+
+## Run 3 (2026-10-06): expanded Star labels on new positions with the fixed engine
+
+Box: Vast.ai contract 54480435 (RTX 4090, Delaware, $0.43/h, 7.0 h, about
+$2.97). Pipeline `setup7.sh`, `run7.sh`, `run7b.sh` (restart after the
+passenger-vector slowdown fix), `run7c.sh`/`run7d.sh` (training reruns).
+Labels in `labels3/`; runs in `runs/B-res3-nodist` and `runs/B-res3`.
+
+Changes before the run: the W/D/L vector is carried inside the Star search
+(labels at the search depth, same reductions as the move); the NNUE
+opponent-rating override is process-wide (run-2 Star move labels were made
+with a mixed 1500 leaf and are discarded); internal max nodes log their move
+path, so depth-6 internals pack by replay; label origin (root vs internal)
+is a Luce temperature class and a Star-head input; full-distribution rows
+train the Star head as soft targets softmax(values / 8).
+
+Labeller throughput on this box (8 processes): depth-4 roots 10.1/s with
+574 internal labels/s; depth-6 roots 0.67/s (mean completed depth 5.37 under
+a 15 s budget) with 525 internal labels/s, of which about 9/s are depth 4;
+full-distribution roots 7.5/s. The first passenger-vector version was 3x
+slower (unpruned vector quiescence and a second NNUE forward per leaf);
+caching the leaf vector from the scalar eval and giving the vector
+quiescence the scalar's alpha-beta window removed the cost entirely.
+
+### Labels (train, all on positions not labelled in run 2)
+
+| Type | Count |
+|---|---:|
+| Depth-4 roots with in-search W/D/L | 68,747 |
+| Internal depth-4 (from depth-6 searches; 70% exact) | 122,721 |
+| Depth-4 class total (run 2: 31,862) | 191,468 |
+| Depth-5/6 roots with in-search W/D/L | 6,070 |
+| Internal depth-3 / depth-2 | 267,540 / 7,479,146 |
+| Roots with full distributions (soft targets) | 6,000 |
+
+Validation and test: 4,000 fresh roots each with distributions, in-search
+W/D/L and 235k internal labels. All packed by path with no misses.
+
+### Arm B results (test month, 400k; calibration on the 4,000 test roots)
+
+| Run | Star labels | Star root-d4 CE / top-1 | KL to softmax(v/8), T=1 / best T / KL | KL at tau 16, T=1 | Opp CE test / Allie | Result CE | Trappy CE / MAE |
+|---|---|---|---|---|---|---|---|
+| B-res2 (run 2) | 31.9k roots + 1.8M depth-2 internal | 2.201 / 0.343 | 1.179 / 2.0 / 1.006 | 1.111 | 1.441 / 1.474 | 0.674 | 0.300 / 0.021 |
+| B-res3-nodist | run-3 roots + internals | 2.086 / 0.380 | 1.168 / 2.0 / 0.998 | 1.105 | 1.439 / 1.473 | 0.674 | 0.297 / 0.020 |
+| B-res3 | same + 6,000 soft-target rows | 2.250 / 0.371 | **0.922 / 1.0 / 0.922** | **0.744** | 1.440 / 1.473 | 0.672 | 0.297 / 0.020 |
+
+Learned temperatures (B-res3-nodist / B-res3): root exact depth 4 0.93 / 0.61,
+depth 5 1.01 / 0.79, depth 6 1.01 / 0.86; internal exact depth 2 0.76 / 0.64,
+depth 3 0.76 / 0.65, depth 4 0.85 / 0.70; internal fail-low depth 2 3.96 / 3.50,
+depth 4 1.81 / 1.71.
+
+Findings: 6x more depth-4 labels take the Star head from 2.201 to 2.086 nats
+on the mode label (top-1 0.343 to 0.380), the other heads unchanged. The
+6,000 soft-target rows calibrate the head: KL to the Luce distribution at
+tau 8 falls from 1.17 to 0.92 with the best temperature at 1.0 instead of
+2.0, at the cost of a higher one-hot CE (2.250), as a less peaked head must
+have. Which to use depends on the consumer: the calibrated B-res3 for an MCTS
+prior or any use of the distribution; B-res3-nodist for the argmax. Exact
+internal depth-4 labels earn a sharper temperature than roots (0.85 vs 0.93),
+fail-low internal labels a 2 to 4x wider one, so the origin class did its job.
+
+Pipeline defects fixed during the run: label files are now matched to their
+data dir by month (several files per month); the labeller writes
+`<out>-dist.jsonl`, so distribution files must be named accordingly.

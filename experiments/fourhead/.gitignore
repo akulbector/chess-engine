@@ -5,3 +5,5 @@ runs/*/checkpoint.pt
 labels/valmeta/
 results/known_hosts
 labels2/*-internal.jsonl
+labels3/*-internal.jsonl
+data-local/

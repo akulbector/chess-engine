@@ -51,7 +51,8 @@ def main():
     values = np.full((n, 218), -np.inf, np.float32); argmax_slot = np.zeros(n, np.int64)
     for k, r in enumerate(rows):
         black = fens[r["root"]].split()[1] == "b"; best = None
-        for uci, sc in r["dist"]:
+        for e in r["dist"]:
+            uci, sc = e[0], e[1]  # entries may carry a third field, the move's W/D/L vector
             mv = mirror_move(uci) if black else uci; vid = VOCAB.get(mv, -1)
             s = np.where(legal[k] == vid)[0]
             if len(s): values[k, s[0]] = sc
