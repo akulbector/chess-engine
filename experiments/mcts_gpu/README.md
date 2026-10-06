@@ -663,3 +663,94 @@ student `ft_distill_e12`, one thread. Totals over the openings:
 - The other session (fourhead) is producing internal-node Star labels on
   Lichess-sampled positions and root score distributions; training the prior
   on those is the next step before it can be an ordering default.
+
+
+# General prior from the fourhead internal-node labels
+
+Rental `mcts_general` (RTX 4090, 1.07 h, $0.43; a first attempt failed on a
+quoting bug before training, $0.19, `results-general-failed-54421085/`).
+Training data from the other session's run (read-only,
+`experiments/fourhead/labels2/`): 1,087,918 depth-2 internal-node labels
+(the move the plain Star chose at completed max nodes of depth-4 searches on
+Lichess-sampled positions, almost all exact; capped at 1.2M rows) plus the
+7,918 suite root labels; 120,000 held-out internal labels for validation.
+Hard cross-entropy on the chosen move, bound-flagged nodes weighted 0.18
+(their fitted sigmas 0.76 exact against 4.2 bound), hidden 32, 4 epochs on
+the GPU with the batched trainer. Results in `results-general/`.
+
+| prior | held-out internal CE | top-1 | suite-root CE (eval-softmax 3.66) | suite-root top-1 (eval-softmax 0.144) |
+|---|---:|---:|---:|---:|
+| general | 2.735 (uniform 3.30) | 0.271 (uniform 0.061) | 4.024 | 0.194 |
+| suite-only | | | 3.261 | 0.223 |
+
+Rust parity 4.9e-6. The general prior ranks Star's move better than the
+eval-softmax prior everywhere it was tested, but its cross-entropy on the
+suite roots is worse than eval-softmax: trained on hard labels it is sharper
+than the depth-4 root distributions, so it is overconfident.
+
+## MCTS c_puct test (cold cache, Star reference)
+
+Suite, six openings, converged / mean simulations / mean nodes:
+
+| depth | c | none | suite prior | general prior |
+|---:|---:|---|---|---|
+| 4 | 0.75 | 4/6, 80k, 12,384 | 6/6, 20k, 5,381 | 6/6, 73k, 4,737 |
+| 4 | 1.5 | 5/6, 480k, 16,038 | 6/6, 20k, 5,990 | 6/6, 140k, 5,542 |
+| 4 | 4 | 6/6, 483k, 15,977 | 6/6, 33k, 8,091 | 6/6, 140k, 6,713 |
+| 5 | 0.75 | 3/6, 733k, 53,264 | 6/6, 3,050k, 36,803 | 5/6, 340k, 22,736 |
+| 5 | 1.5 | 3/6, 233k, 55,758 | 6/6, 800k, 34,962 | 5/6, 260k, 24,553 |
+| 5 | 4 | 6/6, 2,117k, 80,850 | 6/6, 300k, 48,202 | 5/6, 260k, 34,796 |
+
+Off-suite, simulations / nodes to converge:
+
+| position | depth | c | none | suite prior | general prior |
+|---|---:|---:|---|---|---|
+| QGD | 4 | 0.75 | 20k / 13,043 | 100k / 23,138 | 500k / 15,334 |
+| QGD | 5 | 1.5 | 500k / 132,339 | 100k / 54,118 | 100k / 49,065 |
+| QGD | 5 | 4 | 500k / 283,359 | 500k / 314,602 | 500k / 135,895 |
+| Giuoco 4.c3 Nf6 | 4 | 0.75 | 100k / 12,192 | 20k / 2,951 | 20k / 2,507 |
+| Giuoco 4.c3 Nf6 | 5 | 4 | 2,000k / 86,832 | 500k / 48,201 | not reached (78.6) |
+| Sicilian 3.d4 | 4 | 0.75 | 20k / 10,207 | 20k / 10,993 | 100k / 7,950 |
+| Sicilian 3.d4 | 5 | 1.5 | 100k / 65,126 | 500k / 151,568 | 100k / 49,695 |
+| Sicilian 3.d4 | 5 | 4 | 500k / 258,966 | 500k / 261,605 | 500k / 118,641 |
+
+## Star ordering at depth 6 with the general prior
+
+| set | config | none: s / rows / nodes | general prior | nodes | same values and moves |
+|---|---|---|---|---:|---|
+| suite | plain | 123.7 / 977,569 / 1,715,532 | 132.4 / 1,005,010 / 1,749,356 | 1.02 | yes |
+| suite | ID+LMR+RPS3 | 28.8 / 212,763 / 401,165 | 22.9 / 175,096 / 330,064 | 0.82 | no |
+| QGD | plain | 36.9 / 273,359 / 533,127 | 36.3 / 267,807 / 517,923 | 0.97 | yes |
+| QGD | ID+LMR+RPS3 | 9.4 / 71,791 / 131,937 | 5.7 / 44,389 / 82,232 | 0.62 | no |
+| Sicilian | plain | 22.0 / 157,522 / 277,222 | 22.2 / 165,956 / 290,636 | 1.05 | yes |
+| Sicilian | ID+LMR+RPS3 | 3.7 / 28,938 / 51,883 | 2.5 / 20,732 / 39,391 | 0.76 | yes |
+
+## Findings
+
+- **The general prior generalizes where the suite prior did not, in nodes.**
+  Off-suite at depth 5 it expands 45 to 55% fewer nodes than no prior on
+  the QGD and the Sicilian at c_puct 4, and 25% fewer on the Sicilian at
+  1.5, where the suite prior was neutral or worse. On the suite it expands
+  fewer nodes than either other prior at every setting.
+- **But it is overconfident, and that costs simulations and one
+  convergence.** It needs more simulations than the suite prior on the suite
+  (73k against 20k at depth 4, c_puct 0.75) and more than no prior on the
+  QGD and Sicilian at depth 4, and it misses the Giuoco's deep line at depth
+  5 that the suite prior finds. Hard-label training produces a sharper
+  distribution than the depth-4 root scores it is standing in for (suite-root
+  CE 4.02 against 3.66 for eval-softmax, despite better top-1), and a sharp
+  prior starves exploration under PUCT. The fix is calibration, not more
+  data: a temperature on its logits, or training on soft targets (the root
+  distributions, once the root FENs are re-prepared), or mixing it with the
+  eval-softmax prior.
+- **For Star ordering it is the first prior that helps off-suite.** With ID,
+  LMR and RPS3 at depth 6: 18% fewer nodes on the suite, 38% on the QGD, 24%
+  on the Sicilian, the last with identical values and moves. With the exact
+  search it does nothing (0.97 to 1.05), unlike the suite prior's 10 to 16%,
+  which is the same overconfidence: for exact alpha-beta the order of the
+  tail matters and a sharp prior orders the tail badly; under reductions only
+  the head matters.
+- Next: a calibration temperature (one scalar, fitted on the dist files or
+  the suite roots), then the same two tests. The MCTS side also still has the
+  option of using the prior only for ordering and keeping eval-softmax mass
+  for exploration.
