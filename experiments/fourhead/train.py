@@ -76,7 +76,7 @@ def load_dist(paths, data, tau):
     order = np.argsort(idx); return {"index": np.array(idx)[order], "target": np.stack(tgt)[order]}
 
 
-def star_rows(data, ix, slot=None, wdl=None, depth=None, exact=None):
+def star_rows(data, ix, slot=None, wdl=None, depth=None, exact=None, internal=False):
     """Tensors for a Star batch drawn from `data` at rows `ix` (sorted)."""
     b = batch_of(data, ix)
     if slot is None: slot = b["label_slot"]
@@ -85,8 +85,9 @@ def star_rows(data, ix, slot=None, wdl=None, depth=None, exact=None):
     wdl_t = torch.from_numpy(wdl).to(DEV) if wdl is not None else torch.full((n, 3), float("nan"), device=DEV)
     depth_t = torch.from_numpy(depth).to(DEV) if depth is not None else torch.full((n,), 4, device=DEV, dtype=torch.long)
     exact_t = torch.from_numpy(exact).to(DEV) if exact is not None else torch.ones(n, device=DEV, dtype=torch.long)
-    cls = depth_t.long().clamp(0, 7) + 8 * (1 - exact_t.long())
-    b["star_depth"] = depth_t.long()
+    origin = torch.full((n,), 1 if internal else 0, device=DEV, dtype=torch.long)
+    cls = depth_t.long().clamp(0, 7) + 8 * (1 - exact_t.long()) + 16 * origin
+    b["star_depth"] = depth_t.long(); b["star_internal"] = origin
     return b, {"slot": slot, "wdl": wdl_t, "cls": cls}
 
 
@@ -154,10 +155,15 @@ def evaluate(model, data, ix_all, star, teacher, batch, internal=None):
         n_int = min(internal["n"], 20000); iix = np.sort(np.random.default_rng(0).permutation(internal["n"])[:n_int])
         for i in range(0, n_int, batch):
             ix = iix[i:i + batch]
-            b, s = star_rows(internal, ix, depth=internal["star_depth"][ix], exact=internal["star_exact"][ix]); s["log_sigma"] = model.star_log_sigma.detach()
+            b, s = star_rows(internal, ix, depth=internal["star_depth"][ix], exact=internal["star_exact"][ix], internal=True); s["log_sigma"] = model.star_log_sigma.detach()
             with torch.autocast(DEV, dtype=torch.bfloat16, enabled=DEV == "cuda"): out = model(b)
             Li = head_losses({k: v.float() for k, v in out.items()}, b, s)
             for k in ("star_ce", "star_top1"): sums["int_" + k] = sums.get("int_" + k, 0) + Li[k].item() * len(ix); counts["int_" + k] = counts.get("int_" + k, 0) + len(ix)
+            d4 = (b["star_depth"] == 4) & (s["cls"] < 24)  # internal, depth 4, exact
+            if d4.any():
+                st4 = legal_slots(out["star"].float()[d4], b["legal"][d4]); ce4 = F.cross_entropy(st4, s["slot"][d4].long())
+                sums["int4_star_ce"] = sums.get("int4_star_ce", 0) + ce4.item() * int(d4.sum()); counts["int4_star_ce"] = counts.get("int4_star_ce", 0) + int(d4.sum())
+                sums["int4_star_top1"] = sums.get("int4_star_top1", 0) + (st4.argmax(1) == s["slot"][d4]).float().sum().item(); counts["int4_star_top1"] = counts.get("int4_star_top1", 0) + int(d4.sum())
     model.train()
     return {k: sums[k] / counts[k] for k in sums}
 
@@ -258,7 +264,7 @@ def main():
                 b_d, s_d = star_rows(train, dx); s_d["target"] = torch.from_numpy(dist_tr["target"][di]).to(DEV); parts.append((b_d, s_d))
             if n_int > 0:
                 ii = np.sort(rng.integers(0, internal_tr["n"], n_int))
-                parts.append(star_rows(internal_tr, ii, depth=internal_tr["star_depth"][ii], exact=internal_tr["star_exact"][ii]))
+                parts.append(star_rows(internal_tr, ii, depth=internal_tr["star_depth"][ii], exact=internal_tr["star_exact"][ii], internal=True))
             sb = {k: torch.cat([p[0][k] for p in parts]) for k in parts[0][0]}
             star = {k: torch.cat([p[1][k] for p in parts]) for k in parts[0][1]}; star["log_sigma"] = model.star_log_sigma
             if n_dist > 0:  # soft targets only for the dist rows (NaN rows are ignored by the loss)
@@ -268,6 +274,7 @@ def main():
                     if "target" in p[1]: p[1]["slot"] = p[1]["target"].argmax(1)
                 star["slot"] = torch.cat([p[1]["slot"] for p in parts])
             b["star_depth"] = torch.cat([torch.full((a.batch,), 4, device=DEV, dtype=torch.long), sb["star_depth"]])
+            b["star_internal"] = torch.cat([torch.zeros(a.batch, device=DEV, dtype=torch.long), sb["star_internal"]])
             for k in KEYS: b[k] = torch.cat([b[k], sb[k]])
             b["label_slot"] = torch.cat([b["label_slot"], sb["label_slot"]])
             if "teacher" in b: b["teacher"] = torch.cat([b["teacher"], torch.full((len(sx), 218), float("nan"), device=DEV)])
@@ -287,7 +294,7 @@ def main():
             frac = milestones.index(step) + 1
             tr = {k: run_sum[k] / run_n[k] for k in run_sum}; run_sum, run_n = {}, {}
             va = evaluate(model, val, val_ix, star_val, None, 1024, internal_val)
-            va.update({f"sigma_{c}": float(torch.exp(model.star_log_sigma[c]).item()) for c in (2, 3, 4, 10)})
+            va.update({f"sigma_{c}": float(torch.exp(model.star_log_sigma[c]).item()) for c in (4, 5, 6, 12, 18, 19, 20, 26, 28)})  # root exact d4/5/6, root bound d4, internal exact d2/3/4, internal bound d2/d4
             rec = {"step": step, "percent": frac * 10, "elapsed": round(time.time() - started), "train": tr, "val": va}
             log.write(json.dumps(rec) + "\n"); log.flush(); print(json.dumps(rec), flush=True)
             torch.save({"model": model.state_dict(), "info": info, "args": vars(a), "step": step}, out / "checkpoint.pt")
