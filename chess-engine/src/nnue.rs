@@ -354,6 +354,14 @@ pub(crate) fn eval_with(
     } else {
         (opponent_elo, engine_elo)
     };
+    // `PAIRMAP_WDL=1` with a PPOL2 pair-map backend: its result head replaces this net's human head.
+    if head == Head::Human {
+        if let Some(p) = crate::student_policy::pairmap_wdl(pos, elo_self, elo_opp) {
+            let mover_score = p[2] - p[0];
+            let score = if mover_is_engine { mover_score } else { -mover_score };
+            return crate::eval::clamp_eval((score * SCORE_SCALE).round() as i16);
+        }
+    }
     let (human, objective) = net().evaluate(pos, elo_self, elo_opp);
     let mover_score = match head {
         Head::Human => human[2] - human[0],

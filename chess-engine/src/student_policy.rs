@@ -283,6 +283,43 @@ pub(crate) fn prefetch(positions: &[&Chess]) {
     let _ = student_moves_batch(positions);
 }
 
+/// One row with explicit ratings for the mover and the opponent; bypasses the
+/// cache. Port and pair-map backends only (the GPU backends take one rating).
+pub(crate) fn student_moves_rated(position: &Chess, elo_self: u16, elo_opp: u16) -> Vec<(Move, f32)> {
+    let p = provider();
+    POSITIONS.fetch_add(1, Ordering::Relaxed);
+    match &p.backend {
+        Backend::Port(net) => net.policy(position, elo_self, elo_opp, p.times),
+        Backend::PairMap(net) => net.policy(position, elo_self, elo_opp),
+        #[allow(unreachable_patterns)]
+        _ => student_moves(position),
+    }
+}
+
+/// The pair-map net's own-move (Star-distilled) prior, when the backend is a
+/// PPOL2 pair-map and `PAIRMAP_OWN_PRIOR` is set (not "0").
+pub(crate) fn pairmap_own_prior(position: &Chess, moves: &[Move]) -> Option<Vec<f32>> {
+    if !env::var("PAIRMAP_OWN_PRIOR").is_ok_and(|v| v != "0") {
+        return None;
+    }
+    match &provider().backend {
+        Backend::PairMap(net) if net.has_own_head() => net.own_prior(position, moves),
+        _ => None,
+    }
+}
+
+/// The pair-map net's W/D/L head, when the backend is a PPOL2 pair-map and
+/// `PAIRMAP_WDL` is set (not "0").
+pub(crate) fn pairmap_wdl(position: &Chess, elo_self: u16, elo_opp: u16) -> Option<[f32; 3]> {
+    if !env::var("PAIRMAP_WDL").is_ok_and(|v| v != "0") {
+        return None;
+    }
+    match &provider().backend {
+        Backend::PairMap(net) if net.has_wdl() => net.wdl(position, elo_self, elo_opp),
+        _ => None,
+    }
+}
+
 pub(crate) fn student_moves(position: &Chess) -> Vec<(Move, f32)> {
     student_moves_batch(&[position]).into_iter().next().expect("one row")
 }

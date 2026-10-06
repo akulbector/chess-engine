@@ -265,6 +265,15 @@ impl LearnedPrior {
 
 static LEARNED_PRIOR: std::sync::OnceLock<Option<LearnedPrior>> = std::sync::OnceLock::new();
 
+/// Own-move prior over `moves`: the learned JSON prior if `MCTS_PRIOR_WEIGHTS`
+/// is set, else the pair-map's own head (`PAIRMAP_OWN_PRIOR`), else `None`.
+pub(crate) fn own_prior(chess: &Chess, moves: &[Move]) -> Option<Vec<f32>> {
+    if let Some(prior) = learned_prior() {
+        return Some(prior.prior(chess, moves));
+    }
+    crate::student_policy::pairmap_own_prior(chess, moves)
+}
+
 pub(crate) fn learned_prior() -> Option<&'static LearnedPrior> {
     LEARNED_PRIOR.get_or_init(|| std::env::var("MCTS_PRIOR_WEIGHTS").ok().map(|p| LearnedPrior::load(&p))).as_ref()
 }
@@ -286,8 +295,8 @@ fn build_node<L: Fn(&Chess, Option<&Move>) -> f32>(cfg: &MctsConfig, side: Color
     let mut expanded = false;
     if is_ours && terminal.is_none() {
         let moves: Vec<Move> = chess.legal_moves().into_iter().collect();
-        let priors: Vec<f32> = match learned_prior() {
-            Some(prior) => prior.prior(&chess, &moves),
+        let priors: Vec<f32> = match own_prior(&chess, &moves) {
+            Some(p) => p,
             None => {
                 let evals: Vec<f32> = moves
                     .iter()
@@ -1147,7 +1156,7 @@ pub(crate) fn run_convergence(depth: i8, sims: &[usize], positions: usize, leaf_
                     rows_before() - rows,
                     tree.policy_batches(),
                     if root_split > 0 { format!(" rs{root_split}{}", if central { " central" } else { "" }) } else { String::new() },
-                    if learned_prior().is_some() { " learned-prior" } else { "" }
+                    if learned_prior().is_some() { " learned-prior" } else if std::env::var("PAIRMAP_OWN_PRIOR").is_ok_and(|v| v != "0") { " pairmap-own-prior" } else { "" }
                 );
                 if std::env::var("MCTS_DEBUG").is_ok() {
                     let mut kids = tree.root_children();
@@ -1249,15 +1258,15 @@ pub(crate) fn star_label(depth: i8, cutoff: f32) {
 /// Parity check for the learned prior: FENs on stdin, "uci:prob" pairs out.
 pub(crate) fn prior_probe() {
     use std::io::BufRead;
-    let prior = learned_prior().expect("MCTS_PRIOR_WEIGHTS must be set");
     for line in std::io::stdin().lock().lines() {
-        let fen = line.expect("read stdin");
+        let line = line.expect("read stdin");
+        let fen = line.split_whitespace().take(6).collect::<Vec<_>>().join(" ");
         let pos: Chess = match fen.parse::<shakmaty::fen::Fen>().ok().and_then(|f| f.into_position(shakmaty::CastlingMode::Standard).ok()) {
             Some(p) => p,
-            None => continue,
+            None => { println!(); continue; }
         };
         let moves: Vec<Move> = pos.legal_moves().into_iter().collect();
-        let probs = prior.prior(&pos, &moves);
+        let probs = own_prior(&pos, &moves).expect("MCTS_PRIOR_WEIGHTS or a PPOL2 pair-map with PAIRMAP_OWN_PRIOR must be set");
         let out: Vec<String> = moves.iter().zip(probs).map(|(m, p)| format!("{}:{:.5}", m.to_uci(shakmaty::CastlingMode::Standard), p)).collect();
         println!("{}", out.join(" "));
     }

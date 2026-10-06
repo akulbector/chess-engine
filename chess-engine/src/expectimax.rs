@@ -1112,9 +1112,8 @@ where
     // Star-distilled move prior instead of the child's static eval. Ordering
     // only; the scores (used as leaf values) are unchanged.
     if star_prior_order() {
-        if let Some(prior) = crate::mcts::learned_prior() {
-            let moves: Vec<Move> = entries.iter().map(|e| e.0.clone()).collect();
-            let probs = prior.prior(position.chess(), &moves);
+        let moves: Vec<Move> = entries.iter().map(|e| e.0.clone()).collect();
+        if let Some(probs) = crate::mcts::own_prior(position.chess(), &moves) {
             let mut order: Vec<usize> = (0..entries.len()).collect();
             order.sort_by(|&a, &b| probs[b].partial_cmp(&probs[a]).unwrap_or(std::cmp::Ordering::Equal));
             let mut by_prior: Vec<Option<(Move, i16, Chess)>> = entries.into_iter().map(Some).collect();

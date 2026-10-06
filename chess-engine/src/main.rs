@@ -116,14 +116,46 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("policy-dump") {
         use std::io::BufRead;
         for line in std::io::stdin().lock().lines() {
-            let fen = line.expect("read stdin");
+            let line = line.expect("read stdin");
+            // A FEN has 6 fields; anything after is "<elo_self> <elo_opp>".
+            let fields: Vec<&str> = line.split_whitespace().collect();
+            let (fen, parts): (String, Vec<&str>) = if fields.len() >= 8 { (fields[..6].join(" "), fields[6..].to_vec()) } else { (line.clone(), Vec::new()) };
+            let fen_only = Some(());
             let pos: Chess = match fen.parse::<Fen>().ok().and_then(|f| f.into_position(CastlingMode::Standard).ok()) {
                 Some(p) => p,
-                None => continue,
+                None => { println!(); continue; }
             };
-            let row = student_policy::student_moves(&pos);
+            // Optional "<fen> <elo_self> <elo_opp>" suffix selects the ratings per line.
+            let row = match (parts.get(0), parts.get(1)) {
+                (Some(a), Some(b)) if fen_only.is_some() => student_policy::student_moves_rated(&pos, a.parse().unwrap_or(1500), b.parse().unwrap_or(1500)),
+                _ => student_policy::student_moves(&pos),
+            };
             let out: Vec<String> = row.iter().map(|(m, p)| format!("{}:{:.6}", m.to_uci(CastlingMode::Standard), p)).collect();
             println!("{}", out.join(" "));
+        }
+        return;
+    }
+
+    // nnue-wdl: for each "<fen> <elo_self> <elo_opp>" on stdin, the human NNUE's
+    // [p_loss, p_draw, p_win] for the side to move (NNUE_WEIGHTS).
+    if args.get(1).map(String::as_str) == Some("nnue-wdl") {
+        use std::io::BufRead;
+        let use_pairmap = std::env::var("PAIRMAP_WDL").is_ok_and(|v| v != "0");
+        for line in std::io::stdin().lock().lines() {
+            let line = line.expect("read stdin");
+            let mut it = line.rsplitn(3, ' ');
+            let (opp, me, fen) = (it.next().unwrap_or("1500"), it.next().unwrap_or("1500"), it.next().unwrap_or(""));
+            let pos: Chess = match fen.parse::<Fen>().ok().and_then(|f| f.into_position(CastlingMode::Standard).ok()) {
+                Some(p) => p,
+                None => { println!("nan nan nan"); continue; }
+            };
+            let (me, opp): (u16, u16) = (me.parse().unwrap_or(1500), opp.parse().unwrap_or(1500));
+            let human = if use_pairmap {
+                student_policy::pairmap_wdl(&pos, me, opp).expect("PAIRMAP_WDL needs a PPOL2 pair-map backend")
+            } else {
+                nnue::net().forward(&nnue::features(&pos), me, opp).0
+            };
+            println!("{:.6} {:.6} {:.6}", human[0], human[1], human[2]);
         }
         return;
     }

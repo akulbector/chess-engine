@@ -1,0 +1,8 @@
+data/all-fen-elos.txt
+data/val-2026-06-fen-elos.txt
+data/test-2026-07-fen-elos.txt
+data/shard-*
+data/student-e12-*
+data/*.npz
+results/known_hosts
+results/instance.json
