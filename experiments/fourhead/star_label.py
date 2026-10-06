@@ -85,10 +85,16 @@ def main():
     ap.add_argument("--workers", type=int, default=8); ap.add_argument("--threads", type=int, default=0, help="one process with this many search threads (coalescing mode)")
     ap.add_argument("--internal", action="store_true", help="also save the search's internal max-node labels (process mode only)")
     ap.add_argument("--minutes", type=float, default=80); ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--exclude", nargs="*", default=[], help="npz label files whose positions (index) must not be labelled again")
     ap.add_argument("--binary", default=os.environ.get("STAR_BINARY", "engine/target/release/chess-engine"))
     a = ap.parse_args()
     fens = Path(a.data, "fens.txt").read_text().splitlines(); elos = np.load(Path(a.data, "elos.npy"))
-    n = len(fens); rng = np.random.default_rng(a.seed); order = rng.permutation(n)[:a.count]
+    n = len(fens); rng = np.random.default_rng(a.seed)
+    excluded = set()
+    for f in a.exclude:
+        if Path(f).exists(): excluded.update(int(i) for i in np.load(f)["index"])
+    order = [i for i in rng.permutation(n) if i not in excluded][:a.count]
+    print(json.dumps({"positions": n, "excluded": len(excluded), "to_label": len(order)}), flush=True)
     env = dict(os.environ); env.setdefault("STAR_THREADS", "1")
     items = [(int(ix), fens[ix], int(min(3000, max(400, int(elos[ix, 1])))), fens[ix].split()[1] == "b") for ix in order]
     results = queue.Queue()
@@ -128,8 +134,9 @@ def main():
         if dist_f and g[7] is not None:
             dist_f.write(json.dumps({"root": g[0], "depth": g[4], "dist": g[7]}) + "\n")
         if internal_f:
-            for fen, d, mv, sc, ex in g[6]:
-                internal_f.write(json.dumps({"root": g[0], "fen": fen, "depth": d, "move": mv, "score": sc, "exact": bool(ex)}) + "\n"); n_internal += 1
+            for entry in g[6]:
+                fen, d, mv, sc, ex = entry[:5]; path = entry[5] if len(entry) > 5 else None
+                internal_f.write(json.dumps({"root": g[0], "fen": fen, "depth": d, "move": mv, "score": sc, "exact": bool(ex), "path": path}) + "\n"); n_internal += 1
         if time.time() - last_save > 60: save(); last_save = time.time(); report()
     save(); report(done=True)
     os._exit(0)

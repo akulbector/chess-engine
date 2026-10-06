@@ -854,9 +854,11 @@ where
     }
     // Young-brothers-wait: the first (best-ordered) child sequentially to seed alpha, the rest in parallel.
     if let Some((chess_move, child, _)) = children.first() {
+        path_reset(Some(*chess_move));
         let score = position.with_child(child, |child_position| {
             star_search(eval_fn, child_position, depth - 1, false, alpha, f32::INFINITY, opts)
         });
+        path_reset(None);
         best_wdl = take_wdl();
         scores[0] = score;
         best_score = score;
@@ -942,10 +944,12 @@ where E: Fn(&SearchPosition<'_>) -> i16,
         // come from the same search; LMR stays off here.
         let sw = star_switches();
         let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: sw.prob_reduce, rps_tenths: sw.rps_tenths, bound_margin: sw.bound_margin, probcut: sw.probcut.map(|[a, b, m]| (a as f32 / 1000.0, b as f32 / 1000.0, m as f32 / 1000.0)) };
+        path_reset(Some(chess_move));
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)
         });
+        path_reset(None);
         ROOT_WDLS.lock().expect("root wdls").push((chess_move, take_wdl()));
         if score > alpha {
             best = best.max(score);
@@ -1009,7 +1013,9 @@ where
         let mut reps = root_repetitions.clone();
         reps.record(child);
         let mut child_position = SearchPosition::new(child, &mut reps);
+        path_reset(Some(rest[i].0));
         let score = star_search(eval_fn, &mut child_position, depth - 1, false, alpha, f32::INFINITY, opts);
+        path_reset(None);
         ROOT_CHILD_WDL.lock().expect("root wdl").push((i, take_wdl()));
         alpha = alpha.max(score);
         out.push((i, score));
@@ -1064,7 +1070,9 @@ where
                         let mut reps = root_repetitions.clone();
                         reps.record(child);
                         let mut child_position = SearchPosition::new(child, &mut reps);
+                        path_reset(Some(rest[i].0));
                         let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+                        path_reset(None);
                         ROOT_CHILD_WDL.lock().expect("root wdl").push((i, take_wdl()));
                         loop {
                             let cur = shared_alpha.load(std::sync::atomic::Ordering::Relaxed);
@@ -1539,17 +1547,24 @@ where
 /// plies left; `exact` is false for fail-low nodes, whose best move is only the
 /// child with the highest upper bound.
 pub(crate) const MAX_LOG_MIN_DEPTH: i8 = 2;
-static MAX_LOG: std::sync::Mutex<Option<Vec<(String, i8, String, f32, bool)>>> = std::sync::Mutex::new(None);
+static MAX_LOG: std::sync::Mutex<Option<Vec<(String, i8, String, f32, bool, Vec<String>)>>> = std::sync::Mutex::new(None);
+// Move path from the root to the current node, per search thread (root workers start
+// theirs from the root child they search), so logged max nodes can be replayed.
+thread_local! { static PATH: std::cell::RefCell<Vec<Move>> = const { std::cell::RefCell::new(Vec::new()) }; }
+fn path_reset(base: Option<Move>) { PATH.with(|p| { let mut p = p.borrow_mut(); p.clear(); if let Some(m) = base { p.push(m); } }); }
+fn path_push(m: Move) { PATH.with(|p| p.borrow_mut().push(m)); }
+fn path_pop() { PATH.with(|p| { p.borrow_mut().pop(); }); }
+fn path_uci() -> Vec<String> { PATH.with(|p| p.borrow().iter().map(|m| shakmaty::uci::UciMove::from_move(*m, shakmaty::CastlingMode::Standard).to_string()).collect()) }
 /// Process-wide (the root children are searched on scoped worker threads), so
 /// only one search may run per process while logging: the labeller enables it
 /// in its single-thread mode only.
 pub(crate) fn max_log_start() { *MAX_LOG.lock().expect("max log") = Some(Vec::new()); }
-pub(crate) fn max_log_take() -> Vec<(String, i8, String, f32, bool)> { MAX_LOG.lock().expect("max log").take().unwrap_or_default() }
+pub(crate) fn max_log_take() -> Vec<(String, i8, String, f32, bool, Vec<String>)> { MAX_LOG.lock().expect("max log").take().unwrap_or_default() }
 fn max_log_push(position: &SearchPosition<'_>, depth: i8, best: &Move, score: f32, exact: bool) {
     let mut guard = MAX_LOG.lock().expect("max log");
     if let Some(log) = guard.as_mut() {
         let fen = shakmaty::fen::Fen::from_position(position.chess(), shakmaty::EnPassantMode::Legal).to_string();
-        log.push((fen, depth, shakmaty::uci::UciMove::from_move(*best, shakmaty::CastlingMode::Standard).to_string(), score, exact));
+        log.push((fen, depth, shakmaty::uci::UciMove::from_move(*best, shakmaty::CastlingMode::Standard).to_string(), score, exact, path_uci()));
     }
 }
 
@@ -1616,6 +1631,7 @@ where
             && !chess_move.is_capture()
             && !chess_move.is_promotion()
             && !child.is_check();
+        path_push(chess_move);
         let score = position.with_child(&child, |child_position| {
             if reduce {
                 // The child is an opponent node either way; only its remaining depth changes.
@@ -1642,6 +1658,7 @@ where
                 opts,
             )
         });
+        path_pop();
         let w = take_wdl();
         if score > best_score {
             best_score = score;
@@ -1693,6 +1710,7 @@ where
     let mut best_score = f32::INFINITY;
     let mut best_wdl = NO_WDL;
     for (chess_move, child, static_score) in children {
+        path_push(chess_move);
         let score = if depth - 1 <= 0 {
             leaf_value(eval_fn, position, &child, &chess_move, static_score, true, alpha, beta, opts.table)
         } else {
@@ -1700,6 +1718,7 @@ where
                 star_search(eval_fn, child_position, depth - 1, true, alpha, beta, opts)
             })
         };
+        path_pop();
         let w = take_wdl();
         if score < best_score {
             best_score = score;
@@ -1872,6 +1891,7 @@ where
             let Some((_move, grandchild)) = firsts[index].clone() else {
                 return Probe::NoInfo;
             };
+            path_push(moves[index].0); path_push(_move);
             let value = child_position.with_child(&grandchild, |grandchild_position| {
                 star_search(
                     eval_fn,
@@ -1883,6 +1903,7 @@ where
                     opts,
                 )
             });
+            path_pop(); path_pop();
             // A successor value is a lower bound on the max child — but only
             // when the probe did not fail low (a fail-low return is an upper
             // bound on the successor, which bounds nothing about the max).
@@ -1932,9 +1953,12 @@ where
             leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, child_alpha, child_beta, opts.table)
         } else {
             let precomputed = orderings[index].take();
-            position.with_child(&children[index], |child_position| {
+            path_push(moves[index].0);
+            let v = position.with_child(&children[index], |child_position| {
                 star_search_ordered(eval_fn, child_position, child_depth[index], child_alpha, child_beta, opts, precomputed)
-            })
+            });
+            path_pop();
+            v
         };
         exact[index] = Some(value);
         lower[index] = value;

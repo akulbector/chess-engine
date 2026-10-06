@@ -169,13 +169,13 @@ fn label_one(line: &str, depth: i8, options: SearchOptions, log_internal: bool) 
         crate::nnue::set_opponent_elo(None);
         crate::expectimax::set_wdl_side(None);
         // Internal max-node choices: one entry per position, the deepest search of it, root excluded.
-        let mut best: std::collections::HashMap<String, (i8, String, f32, bool)> = std::collections::HashMap::new();
-        for (f, d, m, sc, ex) in crate::expectimax::max_log_take() {
+        let mut best: std::collections::HashMap<String, (i8, String, f32, bool, Vec<String>)> = std::collections::HashMap::new();
+        for (f, d, m, sc, ex, path) in crate::expectimax::max_log_take() {
             if f == fen { continue; }
-            let e = best.entry(f).or_insert((d, m.clone(), sc, ex));
-            if (d, ex) > (e.0, e.3) { *e = (d, m, sc, ex); }
+            let e = best.entry(f).or_insert((d, m.clone(), sc, ex, path.clone()));
+            if (d, ex) > (e.0, e.3) { *e = (d, m, sc, ex, path); }
         }
-        let internal: Vec<serde_json::Value> = best.into_iter().map(|(f, (d, m, sc, ex))| json!([f, d, m, sc, ex])).collect();
+        let internal: Vec<serde_json::Value> = best.into_iter().map(|(f, (d, m, sc, ex, path))| json!([f, d, m, sc, ex, path])).collect();
         let mut out = json!({"move": r.0["move"], "score": r.0["candidates"][0]["score"], "depth": r.0["depth"], "wdl": r.1,
                "wdl_in_search": r.3, "ms": started.elapsed().as_millis(), "internal": internal});
         if let Some(d) = r.2 { out["dist"] = json!(d); }

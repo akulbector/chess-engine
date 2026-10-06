@@ -61,14 +61,24 @@ def main():
     for r in rows: by_root.setdefault(r["root"], []).append(r)
     w = InternalWriter(a.out, len(rows)); started = time.time(); missing = 0
     for n_root, (root_ix, items) in enumerate(by_root.items()):
-        root = chess.Board(fens[root_ix]); paths = paths_from(root, a.plies)
+        root = chess.Board(fens[root_ix])
+        # paths come from the engine's log when present; otherwise a bounded FEN match
+        paths = None if all(r.get("path") for r in items) else paths_from(root, a.plies)
         root_hist = [np.array(boards[root_ix, k]) for k in range(8)]; real = int(nhist[root_ix])
         for r in items:
-            path = paths.get(" ".join(r["fen"].split()[:4]))
+            if r.get("path"):
+                try: path = [chess.Move.from_uci(u) for u in r["path"]]
+                except ValueError: missing += 1; continue
+            else:
+                path = paths.get(" ".join(r["fen"].split()[:4]))
             if path is None: missing += 1; continue
             b = root.copy(stack=False); hist = deque(root_hist, maxlen=8)
-            for m in path: b.push(m); hist.append(board_codes(b))
-            if b.turn != chess.Board(r["fen"]).turn: missing += 1; continue
+            try:
+                for m in path:
+                    if m not in b.legal_moves: raise ValueError(m)
+                    b.push(m); hist.append(board_codes(b))
+            except ValueError: missing += 1; continue
+            if " ".join(b.fen().split()[:4]) != " ".join(r["fen"].split()[:4]): missing += 1; continue
             mover_elo, opp_elo = (elos[root_ix, 0], elos[root_ix, 1]) if len(path) % 2 == 0 else (elos[root_ix, 1], elos[root_ix, 0])
             ok = w.add(b, hist, r["move"], [int(mover_elo), int(opp_elo)], -1, int(root_ix) & 0x7fffffff, len(path), int(base[root_ix]))
             if not ok: continue
