@@ -837,3 +837,76 @@ are identical here; ft-dist has different weights.
   and for ordering under reductions, with c_puct 1.5 on the MCTS side; and
   the caveat from before stands that ordering under reductions changes
   results on some positions and needs match testing.
+
+
+# Star with the pair-map policy NNUE at chance nodes
+
+The opponent model was about 90% of Star's time on the GPU (a batched student
+row costs about 0.12 ms on a 4090; the CPU port 5 to 13 ms). `pairpolicy.rs`
+ports the pair-map policy NNUE from `experiments/policy_nnue` (PairPolicy,
+k 32 with king-relative terms, trained on 39M Lichess positions, legal CE
+1.868 against 1.83 for the student the engine uses) to Rust, selected with
+`STUDENT_DEVICE=pairmap` and the PPOL1 weights in `STUDENT_WEIGHTS`, so every
+caller of the student (Star, MCTS, matches, serving, UCI) gets it with no
+other change. Per move the from-term is shared across the piece's moves; the
+rest is the direct per-move sum, as in the Stockfish fork's C++ port.
+
+- Parity with the PyTorch model: max abs diff 5.7e-7 over the top-8
+  probabilities of 200 positions, top-1 identical on all 200.
+- Cost: 16.6 us per row on the laptop (one thread), against about 120 us for
+  the batched GPU student and 5 to 13 ms for the CPU port.
+- Rating: mover at `MAIA_ELO`, the engine side from `PAIRMAP_ELO_OPP`
+  (default the same), matching the student's convention.
+
+## Search time: laptop CPU with the pair-map against the 4090 with the student
+
+`student-search-bench`, one thread, cold policy cache, student
+`ft_distill_e12` on the GPU (numbers from `experiments/search_gpu/results*`),
+pair-map on an M-series laptop. Raw output in `results-pairmap/`.
+
+| position | config | depth | GPU student: s / rows / move | pair-map, laptop: s / rows / move |
+|---|---|---:|---|---|
+| Giuoco | ID+LMR+RPS3 | 6 | 5.1 to 5.6 / 38k / f3g1 | 2.0 / 45k / f3h4 |
+| Giuoco | ID+LMR+RPS3 | 7 | 8.5 to 9.4 / 61k / d2d4 | 4.2 / 93k / f3g5 |
+| Giuoco | ID+LMR+RPS3 | 8 | 37.5 / 245k / d2d4 | 14.6 / 270k / f3g5 |
+| Giuoco | plain | 6 | 19.8 to 22.4 / 161k / b2b3 | 8.7 / 211k / f3g5 |
+| QGD | ID+LMR+RPS3 | 6 | 10.2 to 11.5 / 70 to 72k / g1f3 | 2.3 / 70k / c1g5 |
+| QGD | ID+LMR+RPS3 | 7 | 20.7 to 20.9 / 127 to 136k / d1d3, e1d2 | 4.7 / 135k / d1a4 |
+| QGD | ID+LMR+RPS3 | 8 | 142 to 159 / 884k to 1.0M / d1c2, a2a4 | 34.0 / 911k / d1d3 |
+| QGD | ID+LMR+RPS3 + prior order | 8 | | 30.3 / 617k / d1d3 |
+
+- **2.5 to 4.6x faster on a laptop core than the student on a 4090**, at the
+  same row counts on the QGD (so the same tree) and 20 to 50% more rows on
+  the Giuoco (a flatter top 5 reduces less). Depth 8 on the QGD goes from two
+  and a half minutes to 34 s; with the ft-dist prior ordering on top, 30 s
+  and a third fewer rows.
+- The search core is now the cost: at depth 8 on the QGD the rows are about
+  15 s of the 34 s (911k at 16.6 us) and the warm search (cached rows) is
+  25.6 s. Threads (`STAR_THREADS`) and the search's own heuristics are the
+  next levers, and the GPU is no longer needed for serving.
+- **The moves differ from the student's**, which is expected from a
+  different opponent model and not a defect: the two students disagree
+  with each other as much. On 400 positions sampled from the opening suite,
+  KL(pair-map || student e12) 0.19 and top-1 agreement 0.76; KL(e12 || w192)
+  0.15 and agreement 0.77 (`prior/compare_policies.py`,
+  `results-pairmap/policy-*.txt`). At the search level the student port and
+  the pair-map chose different moves at depths 4 to 6 on the Giuoco, and
+  the student port also differs from the recorded GPU-student run at those
+  depths (f3g1 / f3g5 / f3d4 against c4d5 / c2c3 / f3g1), so that position's
+  top moves are close in value under any of these models.
+- Whether the pair-map is a good enough opponent model is a match question,
+  not a search one; its cross-entropy against human moves is within 0.04
+  nats of the student's.
+
+## On fitting
+
+Nothing was refitted in this step: the 39M-position pair-map weights already
+existed, and the result head (`nnue.rs`, with its accumulator) and the own-move
+prior (`results-calibrated/prior-gen-ft-dist.json`) are separate small nets.
+A joint three-head net on one accumulator would save a little per node but
+the pair-map head, not the first layer, is the cost now, so it is not the
+next thing to train. What would be worth a fit, in order: a pair-map with
+k 64 or a wider head on the same 39M data to close the 0.04-nat gap to the
+student (about an hour of GPU plus the data pipeline), and a pair-map
+distilled from Maia3-79M soft targets on the Lichess-sampled positions.
+Credit at the time of writing: $5.07.

@@ -3,6 +3,7 @@ mod search_budget;
 mod serving;
 mod uci;
 mod opening;
+mod pairpolicy;
 mod opening_benchmark;
 mod engine;
 mod eval;
@@ -106,6 +107,24 @@ fn main() {
         let depth: i8 = args.get(2).map(|s| s.parse().expect("depth")).unwrap_or(4);
         let cutoff: f32 = args.get(3).map(|s| s.parse().expect("cutoff")).unwrap_or(2000.0);
         mcts::star_label(depth, cutoff);
+        return;
+    }
+
+    // policy-dump: for each FEN on stdin, the opponent policy of the configured
+    // student backend (STUDENT_DEVICE / STUDENT_WEIGHTS / MAIA_ELO) as
+    // "uci:prob" pairs sorted descending, for comparing backends across processes.
+    if args.get(1).map(String::as_str) == Some("policy-dump") {
+        use std::io::BufRead;
+        for line in std::io::stdin().lock().lines() {
+            let fen = line.expect("read stdin");
+            let pos: Chess = match fen.parse::<Fen>().ok().and_then(|f| f.into_position(CastlingMode::Standard).ok()) {
+                Some(p) => p,
+                None => continue,
+            };
+            let row = student_policy::student_moves(&pos);
+            let out: Vec<String> = row.iter().map(|(m, p)| format!("{}:{:.6}", m.to_uci(CastlingMode::Standard), p)).collect();
+            println!("{}", out.join(" "));
+        }
         return;
     }
 

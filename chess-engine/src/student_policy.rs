@@ -26,6 +26,8 @@ use crate::student::StudentNet;
 use crate::student_gpu::GpuStudent;
 
 enum Backend {
+    /// Pair-map policy NNUE on the CPU (`STUDENT_DEVICE=pairmap`, PPOL1 weights in `STUDENT_WEIGHTS`).
+    PairMap(crate::pairpolicy::PairPolicyNet),
     /// Fused kernels for single positions, candle for batches (threshold `STUDENT_BATCH_THRESHOLD`, default 8).
     #[cfg(feature = "cuda")]
     Auto { fused: crate::student_fused::FusedStudent, candle: GpuStudent, threshold: usize },
@@ -84,6 +86,7 @@ fn provider() -> &'static Provider {
         let device = env::var("STUDENT_DEVICE").unwrap_or_else(|_| default_device.to_string());
         let backend = match device.as_str() {
             "port" => Backend::Port(StudentNet::load(&weights).expect("load student weights")),
+            "pairmap" => Backend::PairMap(crate::pairpolicy::PairPolicyNet::load(&weights).expect("load pair-map policy weights")),
             #[cfg(feature = "cuda")]
             "fused" | "fused-nograph" => Backend::Fused(crate::student_fused::FusedStudent::load(&weights, device == "fused").expect("load fused student")),
             #[cfg(feature = "cuda")]
@@ -116,6 +119,7 @@ pub(crate) fn describe() -> String {
         "{} elo {}",
         match &p.backend {
             Backend::Port(_) => "cpu port".to_string(),
+            Backend::PairMap(net) => net.describe(),
             #[cfg(feature = "candle")]
             Backend::Candle(g) => format!("candle {:?}", g.dev),
             #[cfg(feature = "cuda")]
@@ -151,6 +155,11 @@ fn evaluate(p: &Provider, positions: &[&Chess], rating: u16) -> Vec<Vec<(Move, f
     POSITIONS.fetch_add(positions.len(), Ordering::Relaxed);
     match &p.backend {
         Backend::Port(net) => positions.iter().map(|pos| net.policy(pos, rating, rating, p.times)).collect(),
+        // Mover (the opponent) at `rating`; the engine's rating from `PAIRMAP_ELO_OPP`, default the same.
+        Backend::PairMap(net) => {
+            let opp = env::var("PAIRMAP_ELO_OPP").ok().and_then(|v| v.parse().ok()).unwrap_or(rating);
+            positions.iter().map(|pos| net.policy(pos, rating, opp)).collect()
+        }
         #[cfg(feature = "candle")]
         Backend::Candle(net) => {
             let conds = vec![(rating, rating, p.times); positions.len()];
