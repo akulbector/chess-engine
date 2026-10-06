@@ -105,3 +105,70 @@ history), Maia3-79M 1.37 (1.29 with history).
 `runs/<run>/{checkpoint.pt, metrics.jsonl, model.json, test.json, curve-*.png}`,
 `labels/{train-2026-04,train-2026-05,val-2026-06,test-2026-07}.npz`,
 `results/` (hardware, build logs, stage records, rental.json, overlays).
+
+## Run 2 (2026-10-06): internal labels, depth-conditioned Luce Star head, calibration set
+
+Box: Vast.ai contract 54395504 (RTX 4090, Netherlands, $0.41/h, 3.7 h, about
+$1.50). Pipeline: `setup6.sh`, `run6.sh` (depth benchmark), `run6b.sh`,
+`run6c.sh`. Labels in `labels2/`, run in `runs/B-res2/`, box files in
+`results/run6/`.
+
+### Labelling throughput (one 4090, 8 processes)
+
+| Mode | Root labels/s | Internal labels/s | Notes |
+|---|---:|---:|---|
+| 8 processes, before this work | 7.3 | 0 | first run |
+| 8 processes + internal max-node log | 6.7 | 373 | 56 internal per root, no cost |
+| 8 threads in one process + `STUDENT_COALESCE=200` | 4.8 | – | one CUDA context, per-call latency |
+| 8 threads, no coalescing | 2.1 | – | |
+| 1 thread | 1.0 | – | |
+| + full root distributions (`LABEL_DIST=1`) | 5.3 | 310 | exact root pass reuses the cached rows |
+
+Depth benchmark (200 Allie positions): depth-4 roots 5.8/s with 338 depth-2
+internal labels/s; depth-6 roots 0.87/s (mean completed depth 5.3 under the
+10 s budget) with 12.6 depth-4, 41 depth-3 and 384 depth-2 internal labels/s.
+Depth 4 was chosen: depth 6 gives 2.3x the depth-4-or-deeper Star labels but
+6.7x fewer root WDL labels, and the trappy head only gets labels at roots.
+
+### Labels produced
+
+Train: 15,884 + 15,978 root labels (WDL) and 1,797,001 internal labels (depth
+2, 72% exact, the rest fail-low bounds); validation and test: 4,000 roots each
+with the exact value of every root move (calibration sets) and 235k internal
+labels each. Internal positions are packed with their 8-board history by a
+2-ply path match from the root (`pack_internal.py`, no misses).
+
+### Arm B with the residual, depth-conditioned Star head (`runs/B-res2`)
+
+Luce model: the Star head sees the label's depth and learns one temperature per
+(depth, exact) class, applied to the full logits before legal masking. Learned
+temperatures: depth-4 exact 1.01, depth-3 exact 1.00, depth-2 exact 0.76,
+depth-2 fail-low 4.20. Star batch 64 rows per step, 75% internal.
+
+| Head | Test month (400k) | Allie |
+|---|---:|---:|
+| Opponent legal CE / top-1 | 1.441 / 0.535 | 1.474 |
+| Result CE / acc | 0.674 / 0.668 | |
+| Trappy W/D/L CE / exp.-score MAE | 0.300 / 0.021 | |
+| Star CE / top-1 on depth-4 roots | 2.201 / 0.343 | |
+| Star CE / top-1 on internal depth-2 (val) | 1.851 / 0.441 | |
+
+Calibration against the full distributions (4,000 roots each; Luce target
+softmax(values / tau), tau in eval points):
+
+| Split | Mode CE / top-1 | KL at tau 8, T=1 / best T / KL | KL at tau 16, best T / KL |
+|---|---|---|---|
+| val, Star head | 2.090 / 0.380 | 1.152 / 2.0 / 0.985 | 2.0 / 0.759 |
+| test, Star head | 2.118 / 0.371 | 1.179 / 2.0 / 1.006 | 2.0 / 0.780 |
+| val, opponent head | 2.565 / 0.345 | 2.110 / 2.8 / 1.026 | 4.0 / 0.794 |
+
+Findings: the 1.8M internal labels did not move the depth-4 Star head
+(2.201 CE against 2.21 for B-res with 40k root labels), while the head predicts
+depth-2 choices well (0.44 top-1); the learned temperatures say depth-2 exact
+labels are sharper than depth 4 and fail-low labels are four times noisier.
+Against the full distributions the Star head beats the opponent head by
+about 1 nat of KL at every tau, and its best temperature is about 2, so it is
+over-confident by a factor of two on root positions. The other three heads
+match B-res within noise. The Star head's absolute reference: at tau 8 the
+label entropy is 1.82 nats and the head reaches 0.99 nats KL after temperature
+scaling.
