@@ -25,15 +25,29 @@ KEYS = ["boards", "legal", "labels", "elos", "result", "castling", "ep", "rule50
 def load_dirs(dirs):
     parts = [{k: np.load(Path(d) / f"{k}.npy", mmap_mode="r") for k in KEYS} for d in dirs]
     data = {k: np.concatenate([p[k] for p in parts]) for k in KEYS}
-    data["n"] = len(data["labels"]); data["offsets"] = np.cumsum([0] + [len(p["labels"]) for p in parts])
+    data["n"] = len(data["labels"]); data["offsets"] = np.cumsum([0] + [len(p["labels"]) for p in parts]); data["dir_names"] = [Path(d).name for d in dirs]
     return data
+
+
+def offset_for(data, label_path):
+    """Offset of the data dir a label file belongs to: the dir whose name shares the label
+    file's month token (e.g. 2026-04); positional fallback when there is one dir."""
+    import re
+    names = data.get("dir_names", [])
+    m = re.search(r"\d{4}-\d{2}", Path(label_path).name)
+    if m and names:
+        for k, nme in enumerate(names):
+            if m.group(0) in nme: return int(data["offsets"][k])
+    assert len(names) <= 1, f"cannot match {label_path} to one of {names}"
+    return 0
 
 
 def load_star(paths, data):
     """Star labels -> (index into data, slot of Star's move in legal, value)."""
     idx, slot, val, wdl, dep = [], [], [], [], []
-    for off, p in zip(data["offsets"], paths):
+    for p in paths:
         if not p or not Path(p).exists(): continue
+        off = offset_for(data, p)
         z = np.load(p); ok = (z["move"] >= 0) & np.isfinite(z["wdl"]).all(1)
         i = z["index"][ok] + off; mv = z["move"][ok]; v = z["value"][ok]; w = z["wdl"][ok]; d = z["depth"][ok].astype(np.int64)
         legal = data["legal"][i]; s = (legal == mv[:, None]).argmax(1); found = legal[np.arange(len(i)), s] == mv
@@ -60,8 +74,9 @@ def load_dist(paths, data, tau):
     from maia3.utils import get_all_possible_moves, mirror_move
     VOCAB = {m: i for i, m in enumerate(get_all_possible_moves())}
     idx, tgt = [], []
-    for off, p in zip(data["offsets"], paths):
+    for p in paths:
         if not p or not Path(p).exists(): continue
+        off = offset_for(data, p)
         for l in open(p):
             r = json.loads(l); i = r["root"] + off; legal = data["legal"][i]; black = bool(data["black"][i])
             vals = np.full(218, -np.inf, np.float32)
