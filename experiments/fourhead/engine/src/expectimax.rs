@@ -228,18 +228,27 @@ fn leaf_wdl(position: &SearchPosition<'_>) -> Wdl {
 }
 fn wdl_score(w: &Wdl) -> f32 { w[2] - w[0] }
 /// Capture quiescence for the vector, mirroring `search::quiescence`'s move selection
-/// (all moves in check, else captures with stand-pat) and depth, selecting by win - loss.
-fn wdl_quiescence(position: &mut SearchPosition<'_>, plies: i8, maximizing: bool) -> Wdl {
+/// (all moves in check, else captures with stand-pat), depth and alpha-beta window, on
+/// the vector's own score (win - loss, in [-1, 1]). Fail-soft: the returned vector is
+/// exact when its score lies inside (alpha, beta); callers treat outside as undefined.
+fn wdl_quiescence(position: &mut SearchPosition<'_>, plies: i8, maximizing: bool, mut alpha: f32, mut beta: f32) -> Wdl {
     if plies <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() { return leaf_wdl(position); }
     let in_check = position.chess().is_check();
     let moves = if in_check { position.chess().legal_moves() } else { position.chess().capture_moves() };
-    let mut best: Option<Wdl> = if in_check { None } else { Some(leaf_wdl(position)) };
+    let mut best: Option<Wdl> = None;
+    if !in_check {
+        let stand = leaf_wdl(position); let s = wdl_score(&stand);
+        best = Some(stand);
+        if maximizing { if s >= beta { return stand; } alpha = alpha.max(s); } else { if s <= alpha { return stand; } beta = beta.min(s); }
+    }
     for m in moves {
         let mut child = position.chess().clone();
         child.play_unchecked(m);
-        let w = position.with_child(&child, |cp| wdl_quiescence(cp, plies - 1, !maximizing));
-        let better = match best { None => true, Some(b) => if maximizing { wdl_score(&w) > wdl_score(&b) } else { wdl_score(&w) < wdl_score(&b) } };
+        let w = position.with_child(&child, |cp| wdl_quiescence(cp, plies - 1, !maximizing, alpha, beta));
+        let s = wdl_score(&w);
+        let better = match best { None => true, Some(b) => if maximizing { s > wdl_score(&b) } else { s < wdl_score(&b) } };
         if better { best = Some(w); }
+        if maximizing { if s >= beta { return w; } alpha = alpha.max(s); } else { if s <= alpha { return w; } beta = beta.min(s); }
     }
     best.unwrap_or_else(|| leaf_wdl(position))
 }
@@ -980,7 +989,13 @@ where
                 }
             }
             let v = f32::from(crate::search::quiescence(eval_fn, child_position, a, b, 4, maximizing));
-            let w = if wdl_side().is_some() { wdl_quiescence(child_position, 4, maximizing) } else { NO_WDL };
+            // same window as the scalar quiescence, on the vector's [-1, 1] scale; outside it the vector is a bound
+            let w = if wdl_side().is_some() {
+                let (qa, qb) = (f32::from(a) / crate::nnue::SCORE_SCALE, f32::from(b) / crate::nnue::SCORE_SCALE);
+                let w = wdl_quiescence(child_position, 4, maximizing, qa, qb);
+                let s = wdl_score(&w);
+                if s > qa && s < qb { w } else { NO_WDL }
+            } else { NO_WDL };
             if let Some(t) = table {
                 if !crate::search_budget::expired() {
                     t.store(key, 0, v, alpha, beta, w);

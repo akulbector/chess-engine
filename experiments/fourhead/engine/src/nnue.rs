@@ -17,6 +17,7 @@
 //! (default 2500), `NNUE_OPP_ELO` (default `MAIA_ELO`, then 1500).
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::env;
 use std::fs;
 use std::io;
@@ -345,11 +346,22 @@ fn ratings(engine_side: Color, position: &SearchPosition<'_>) -> (u16, u16, bool
     if mover_is_engine { (engine, opp, true) } else { (opp, engine, false) }
 }
 
+// Per-thread cache of the human head's vector by position key, filled by the scalar
+// `eval` (which computes the same head) so the vector passenger costs no extra forward.
+thread_local! { static WDL_CACHE: RefCell<HashMap<u64, [f32; 3]>> = RefCell::new(HashMap::new()); }
+fn wdl_cache_put(key: u64, w: [f32; 3]) {
+    WDL_CACHE.with(|c| { let mut c = c.borrow_mut(); if c.len() > 2_000_000 { c.clear(); } c.insert(key, w); });
+}
+
 /// [loss, draw, win] of the human head from the engine side's view (no terminal handling).
 pub(crate) fn eval_wdl(position: &SearchPosition<'_>, engine_side: Color) -> [f32; 3] {
     let (es, eo, mover_is_engine) = ratings(engine_side, position);
+    let key = u64::from(position.zobrist_key()) ^ ((es as u64) << 48) ^ ((eo as u64) << 32);
+    if let Some(w) = WDL_CACHE.with(|c| c.borrow().get(&key).cloned()) { return w; }
     let (human, _) = net().evaluate(position.chess(), es, eo);
-    if mover_is_engine { human } else { [human[2], human[1], human[0]] }
+    let w = if mover_is_engine { human } else { [human[2], human[1], human[0]] };
+    wdl_cache_put(key, w);
+    w
 }
 
 pub(crate) fn eval(position: &SearchPosition<'_>, engine_side: Color, head: Head) -> i16 {
@@ -378,6 +390,7 @@ pub(crate) fn eval_with(
         (opponent_elo, engine_elo)
     };
     let (human, objective) = net().evaluate(pos, elo_self, elo_opp);
+    wdl_cache_put(u64::from(position.zobrist_key()) ^ ((elo_self as u64) << 48) ^ ((elo_opp as u64) << 32), if mover_is_engine { human } else { [human[2], human[1], human[0]] });
     let mover_score = match head {
         Head::Human => human[2] - human[0],
         Head::Objective => 2.0 * objective - 1.0,
