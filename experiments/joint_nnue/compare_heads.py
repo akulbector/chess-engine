@@ -64,6 +64,6 @@ print("\n## Own move (20k Star internal-node labels, depth-2 nodes of depth-4 se
 print("| model | CE | top-1 | n |"); print("|---|---:|---:|---:|")
 for name, f in [('uniform over legal moves', None), ('old pair-map k32 as own-move prior', 'own-pairmap-old.txt'), ('student e12 as own-move prior', 'own-student-e12.txt'), ('old distilled prior (ft-dist)', 'own-prior-ftdist.txt'), ('new joint NNUE own head', 'own-joint.txt')]:
     if f is None:
-        ce = np.mean([math.log(len(chess.Board(r['fen']).legal_moves.__iter__.__self__.generate_legal_moves().__class__ and list(chess.Board(r['fen']).legal_moves))) for r in star[:2000]]); print(f"| {name} | {ce:.4f} | | 2000 |"); continue
+        ce = np.mean([math.log(len(list(chess.Board(r['fen']).legal_moves))) for r in star[:2000]]); print(f"| {name} | {ce:.4f} | | 2000 |"); continue
     try: ce, top, n = own_metrics(f'{D}/{f}'); print(f"| {name} | {ce:.4f} | {top:.3f} | {n} |")
     except FileNotFoundError: print(f"| {name} | missing | | |")

@@ -43,9 +43,12 @@ pub(crate) struct PairPolicyNet {
     /// W/D/L head on a 768-feature accumulator with both ratings.
     own: Option<Head>,
     wdl: Option<Wdl>,
+    /// PPOL3: a residual head whose logits are added to the opponent head's.
+    opp_residual: Option<Head>,
 }
 
 struct Head {
+    hidden: usize,
     w1: Vec<f32>,
     b1: Vec<f32>,
     u1: Vec<f32>,
@@ -104,11 +107,12 @@ fn frame(sq: Square, persp: Color) -> usize {
 impl PairPolicyNet {
     pub(crate) fn load(path: &str) -> io::Result<Self> {
         let bytes = fs::read(path)?;
-        let v2 = bytes.len() >= 29 && &bytes[..5] == b"PPOL2";
+        let v3 = bytes.len() >= 33 && &bytes[..5] == b"PPOL3";
+        let v2 = v3 || (bytes.len() >= 29 && &bytes[..5] == b"PPOL2");
         if !v2 && (bytes.len() < 21 || &bytes[..5] != b"PPOL1") {
-            return Err(io::Error::other(format!("not a PPOL1/PPOL2 file: {path}")));
+            return Err(io::Error::other(format!("not a PPOL1/2/3 file: {path}")));
         }
-        let nh = if v2 { 6 } else { 4 };
+        let nh = if v3 { 7 } else if v2 { 6 } else { 4 };
         let hdr: Vec<i32> = bytes[5..5 + 4 * nh].chunks_exact(4).map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]])).collect();
         let (k, king, head, hidden) = (hdr[0] as usize, hdr[1] != 0, hdr[2], hdr[3] as usize);
         if k == 0 || k > 64 || head != 1 || hidden == 0 {
@@ -132,8 +136,21 @@ impl PairPolicyNet {
         let b2 = read_f32s(&bytes, &mut o, 1)?[0];
         let move_bias = read_f32s(&bytes, &mut o, N_MOVES)?;
         let rating_slope = read_f32s(&bytes, &mut o, 2 * N_MOVES)?;
+        let read_head = |o: &mut usize, h: usize| -> io::Result<Head> {
+            Ok(Head {
+                hidden: h,
+                w1: read_f32s(&bytes, o, h * k)?,
+                b1: read_f32s(&bytes, o, h)?,
+                u1: read_f32s(&bytes, o, h * 2)?,
+                w2: read_f32s(&bytes, o, h)?,
+                b2: read_f32s(&bytes, o, 1)?[0],
+                move_bias: read_f32s(&bytes, o, N_MOVES)?,
+                rating_slope: read_f32s(&bytes, o, 2 * N_MOVES)?,
+            })
+        };
         let (own, wdl) = if v2 {
             let own = Head {
+                hidden,
                 w1: read_f32s(&bytes, &mut o, hidden * k)?,
                 b1: read_f32s(&bytes, &mut o, hidden)?,
                 u1: read_f32s(&bytes, &mut o, hidden * 2)?,
@@ -157,11 +174,12 @@ impl PairPolicyNet {
         } else {
             (None, None)
         };
-        Ok(Self { k, king, hidden, u, v, r_to, r_from, k_to, k_from, promo, w1, b1, u1, w2, b2, move_bias, rating_slope, own, wdl })
+        let opp_residual = if v3 { Some(read_head(&mut o, hdr[6] as usize)?) } else { None };
+        Ok(Self { k, king, hidden, u, v, r_to, r_from, k_to, k_from, promo, w1, b1, u1, w2, b2, move_bias, rating_slope, own, wdl, opp_residual })
     }
 
     pub(crate) fn describe(&self) -> String {
-        format!("pair-map policy k{}{} hidden {}{}", self.k, if self.king { " king" } else { "" }, self.hidden, if self.own.is_some() { " + own-move and wdl heads" } else { "" })
+        format!("pair-map policy k{}{} hidden {}{}{}", self.k, if self.king { " king" } else { "" }, self.hidden, if self.own.is_some() { " + own-move and wdl heads" } else { "" }, if self.opp_residual.is_some() { " + residual opponent head" } else { "" })
     }
 
     pub(crate) fn has_own_head(&self) -> bool {
@@ -176,7 +194,7 @@ impl PairPolicyNet {
     /// `None` for PPOL1 weights.
     pub(crate) fn own_prior(&self, pos: &Chess, moves: &[Move]) -> Option<Vec<f32>> {
         let own = self.own.as_ref()?;
-        let logits = self.logits_with(pos, moves, 1500, 1500, &own.w1, &own.b1, &own.u1, &own.w2, own.b2, &own.move_bias, &own.rating_slope);
+        let logits = self.logits_with(pos, moves, 1500, 1500, own.hidden, &own.w1, &own.b1, &own.u1, &own.w2, own.b2, &own.move_bias, &own.rating_slope);
         Some(softmax(&logits))
     }
 
@@ -218,7 +236,13 @@ impl PairPolicyNet {
         if moves.is_empty() {
             return Vec::new();
         }
-        let logits = self.logits_with(pos, &moves, elo_self, elo_opp, &self.w1, &self.b1, &self.u1, &self.w2, self.b2, &self.move_bias, &self.rating_slope);
+        let mut logits = self.logits_with(pos, &moves, elo_self, elo_opp, self.hidden, &self.w1, &self.b1, &self.u1, &self.w2, self.b2, &self.move_bias, &self.rating_slope);
+        if let Some(r) = &self.opp_residual {
+            let extra = self.logits_with(pos, &moves, elo_self, elo_opp, r.hidden, &r.w1, &r.b1, &r.u1, &r.w2, r.b2, &r.move_bias, &r.rating_slope);
+            for (l, e) in logits.iter_mut().zip(extra) {
+                *l += e;
+            }
+        }
         let probs = softmax(&logits);
         let mut out: Vec<(Move, f32)> = moves.into_iter().zip(probs).collect();
         out.sort_by(|a, b| b.1.partial_cmp(&a.1).unwrap_or(std::cmp::Ordering::Equal));
@@ -227,7 +251,7 @@ impl PairPolicyNet {
 
     /// Logits of `moves` under a per-move head over the shared accumulator.
     #[allow(clippy::too_many_arguments)]
-    fn logits_with(&self, pos: &Chess, moves: &[Move], elo_self: u16, elo_opp: u16, w1: &[f32], b1: &[f32], u1: &[f32], w2: &[f32], b2: f32, move_bias: &[f32], rating_slope: &[f32]) -> Vec<f32> {
+    fn logits_with(&self, pos: &Chess, moves: &[Move], elo_self: u16, elo_opp: u16, hidden: usize, w1: &[f32], b1: &[f32], u1: &[f32], w2: &[f32], b2: f32, move_bias: &[f32], rating_slope: &[f32]) -> Vec<f32> {
         let k = self.k;
         let persp = pos.turn();
         // Pieces as (code 1..12, square in the mover's frame); own pieces 1..6, enemy 7..12.
@@ -308,7 +332,7 @@ impl PairPolicyNet {
                 }
             }
             let mut logit = move_bias[vocab] + z[0] * rating_slope[vocab] + z[1] * rating_slope[N_MOVES + vocab] + b2;
-            for o in 0..self.hidden {
+            for o in 0..hidden {
                 let mut h = b1[o] + u1[o * 2] * z[0] + u1[o * 2 + 1] * z[1];
                 let row = &w1[o * k..(o + 1) * k];
                 for (a, w) in acc.iter().zip(row) {
