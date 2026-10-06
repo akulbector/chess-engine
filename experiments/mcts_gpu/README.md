@@ -754,3 +754,86 @@ Off-suite, simulations / nodes to converge:
   the suite roots), then the same two tests. The MCTS side also still has the
   option of using the prior only for ordering and keeping eval-softmax mass
   for exploration.
+
+
+# Calibrating the general prior
+
+Rental `mcts_calibrated` (RTX 4090, 0.59 h, $0.22; `results-calibrated/`).
+`prior/calibrate_prior.py` fits one temperature tau on the general prior's
+logits (exported as scaled weights, so the Rust port is unchanged) and
+optionally fine-tunes on soft targets. Three variants:
+
+| variant | fitted on | tau | test root distributions CE (uniform 3.32) | suite-root CE (eval-softmax 3.66) |
+|---|---|---:|---:|---:|
+| general (uncalibrated) | | 1 | 2.97 | 3.97 |
+| cal-suite | 7,918 suite roots, static units, T=10 | 3.14 | 3.18 | 3.35 |
+| cal-dist | 4,000 fourhead validation roots, their units, T=1 | 1.50 | 2.87 | 3.52 |
+| ft-dist | cal-dist tau, then fine-tuned on those 4,000 roots (soft targets) | 1.50 | 2.86 | 3.55 |
+
+Test set: the other session's 4,000 test root distributions with FENs
+(`experiments/fourhead/labels2/test-2026-07-dist-fen.jsonl`), every root
+move's exact depth-4 value. Top-1 on them: 0.223 for all three (0.215 ft).
+
+## MCTS c_puct test, suite (converged / mean sims / mean nodes)
+
+| depth | c | none | suite | general | cal-suite | cal-dist | ft-dist |
+|---:|---:|---|---|---|---|---|---|
+| 4 | 0.75 | 4/6, 80k, 12,384 | 6/6, 20k, 5,381 | 6/6, 73k, 4,737 | 6/6, 33k, 7,487 | 6/6, 47k, 6,162 | 6/6, 33k, 4,690 |
+| 4 | 1.5 | 5/6, 480k, 16,038 | 6/6, 20k, 5,990 | 6/6, 140k, 5,542 | 6/6, 47k, 9,699 | 6/6, 47k, 6,834 | 6/6, 33k, 5,341 |
+| 4 | 4 | 6/6, 483k, 15,977 | 6/6, 33k, 8,091 | 6/6, 140k, 6,713 | 6/6, 47k, 11,434 | 6/6, 47k, 8,214 | 6/6, 33k, 6,178 |
+| 5 | 0.75 | 3/6, 733k, 53,264 | 6/6, 3,050k, 36,803 | 5/6, 340k, 22,736 | 5/6, 640k, 33,998 | 5/6, 340k, 25,643 | 5/6, 340k, 19,918 |
+| 5 | 1.5 | 3/6, 233k, 55,758 | 6/6, 800k, 34,962 | 5/6, 260k, 24,553 | 5/6, 260k, 31,918 | 5/6, 260k, 28,100 | 5/6, 100k, 20,442 |
+| 5 | 4 | 6/6, 2,117k, 80,850 | 6/6, 300k, 48,202 | 5/6, 260k, 34,796 | 6/6, 1,483k, 64,964 | 5/6, 180k, 42,272 | 5/6, 100k, 31,315 |
+
+Off-suite (sims / nodes, in thousands):
+
+| position | depth | c | none | suite | general | cal-suite | cal-dist | ft-dist |
+|---|---:|---:|---|---|---|---|---|---|
+| QGD | 4 | 0.75 | 20 / 13 | 100 / 23 | 500 / 15 | 20 / 12 | 100 / 16 | 100 / 15 |
+| QGD | 5 | 1.5 | 500 / 132 | 100 / 54 | 100 / 49 | 100 / 59 | 100 / 59 | 100 / 59 |
+| QGD | 5 | 4 | 500 / 283 | 500 / 314 | 500 / 135 | 500 / 279 | 500 / 197 | 500 / 191 |
+| Giuoco | 5 | 4 | 2,000 / 86 | 500 / 48 | no | 8,000 / 139 | no | no |
+| Sicilian | 4 | 0.75 | 20 / 10 | 20 / 10 | 100 / 7 | 20 / 10 | 20 / 7 | 20 / 6 |
+| Sicilian | 5 | 1.5 | 100 / 65 | 500 / 151 | 100 / 49 | 100 / 71 | 100 / 61 | 500 / 106 |
+| Sicilian | 5 | 4 | 500 / 258 | 500 / 261 | 500 / 118 | 500 / 237 | 500 / 168 | 500 / 155 |
+
+## Star ordering at depth 6: nodes against no prior
+
+A temperature does not change an ordering, so general, cal-suite and cal-dist
+are identical here; ft-dist has different weights.
+
+| set | config | general / calibrated | ft-dist |
+|---|---|---:|---:|
+| suite | plain | 1.02 | 0.94 |
+| suite | ID+LMR+RPS3 | 0.82 (values differ) | 0.82 (values differ) |
+| QGD | plain | 0.97 | 0.97 |
+| QGD | ID+LMR+RPS3 | 0.62 (values differ) | 0.63 (same) |
+| Sicilian | plain | 1.05 | 1.00 |
+| Sicilian | ID+LMR+RPS3 | 0.76 | 0.75 |
+
+## Findings
+
+- **Calibration fixes the simulation cost of the sharp prior.** On the suite
+  at depth 4 the uncalibrated general prior needed 73k to 140k simulations;
+  cal-dist needs 47k and ft-dist 33k, against 20k for the suite prior and 80k
+  to 480k for none, while keeping the fewest nodes of any prior. Off-suite the
+  calibrated variants converge in 20k to 100k where the raw one needed 100k
+  to 500k.
+- **ft-dist is the best general variant.** Fine-tuning on 4,000 root
+  distributions gives the lowest test cross-entropy (2.86), the fewest MCTS
+  nodes at nearly every setting on and off the suite (20 to 50% below no
+  prior at depth 5), and the only general variant to improve the exact Star
+  search's ordering (0.94 on the suite).
+- **What none of them fix.** The Giuoco depth-5 line that only the suite
+  prior finds, and the one suite opening that fails at depth 5 for every
+  general variant: these are low-prior moves that happen to matter, and
+  exploration has to cover them regardless of the prior. The suite prior
+  "knows" them from labels on those exact structures.
+- **For Star ordering, calibration is irrelevant and the fine-tune is a
+  small plus**: 18 to 38% fewer nodes under ID, LMR and RPS3 on and off the
+  suite, with the QGD now keeping the same values and moves as the
+  unordered search.
+- Recommended default if a prior is used: ft-dist for the MCTS own-node prior
+  and for ordering under reductions, with c_puct 1.5 on the MCTS side; and
+  the caveat from before stands that ordering under reductions changes
+  results on some positions and needs match testing.

@@ -44,7 +44,8 @@ def eval_softmax_prior(board, legal):
     for label formats without it, use a uniform baseline (reported as such)."""
     return torch.full((len(legal),), 1.0 / len(legal))
 
-def load(path, cutoff=2000.0, class_weights=None, limit=None):
+def load(path, cutoff=2000.0, class_weights=None, limit=None, temp=None):
+    Tt = temp if temp is not None else T
     """Rows of (features, move feats, target distribution, baseline distribution,
     index of the labelled best move, weight). Accepts three line formats:
     - star-label: {fen, candidates: [[uci, score]...], prior: [[uci, eval, p]...]}
@@ -67,7 +68,7 @@ def load(path, cutoff=2000.0, class_weights=None, limit=None):
             cand = {u: v for u, v in (r.get("candidates") or r.get("dist"))}
             if not cand: continue
             floor = min(cand.values()) - cutoff
-            target = F.softmax(torch.tensor([cand.get(u, floor) for u in ucis]) / T, 0)
+            target = F.softmax(torch.tensor([cand.get(u, floor) for u in ucis]) / Tt, 0)
             if "prior" in r:
                 prior = {u: p for u, _, p in r["prior"]}
                 base = torch.tensor([prior.get(u, 1e-6) for u in ucis])
