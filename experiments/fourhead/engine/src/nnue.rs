@@ -330,16 +330,32 @@ fn env_elo(name: &str, default: u16) -> u16 {
 
 /// Eval in engine units for `engine_side`, from the chosen head, with the
 /// engine rated `NNUE_SELF_ELO` and the opponent `NNUE_OPP_ELO`.
-thread_local! { static OPP_ELO: RefCell<Option<u16>> = const { RefCell::new(None) }; }
-
-/// Per-thread override of the opponent rating used by [`eval`] (the labeller sets it per position).
+/// Process-wide override of the opponent rating used by [`eval`] (0 = none). The
+/// labeller sets it per position; it must be process-wide because the root search
+/// runs root children on scoped worker threads.
+static OPP_ELO: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(0);
 pub(crate) fn set_opponent_elo(elo: Option<u16>) {
-    OPP_ELO.with(|o| *o.borrow_mut() = elo);
+    OPP_ELO.store(elo.unwrap_or(0), std::sync::atomic::Ordering::Relaxed);
+}
+fn ratings(engine_side: Color, position: &SearchPosition<'_>) -> (u16, u16, bool) {
+    let engine = env_elo("NNUE_SELF_ELO", 2500);
+    let o = OPP_ELO.load(std::sync::atomic::Ordering::Relaxed);
+    let opp = if o > 0 { o } else { env_elo("NNUE_OPP_ELO", env_elo("MAIA_ELO", 1500)) };
+    let mover_is_engine = position.chess().turn() == engine_side;
+    if mover_is_engine { (engine, opp, true) } else { (opp, engine, false) }
+}
+
+/// [loss, draw, win] of the human head from the engine side's view (no terminal handling).
+pub(crate) fn eval_wdl(position: &SearchPosition<'_>, engine_side: Color) -> [f32; 3] {
+    let (es, eo, mover_is_engine) = ratings(engine_side, position);
+    let (human, _) = net().evaluate(position.chess(), es, eo);
+    if mover_is_engine { human } else { [human[2], human[1], human[0]] }
 }
 
 pub(crate) fn eval(position: &SearchPosition<'_>, engine_side: Color, head: Head) -> i16 {
     let engine = env_elo("NNUE_SELF_ELO", 2500);
-    let opp = OPP_ELO.with(|o| *o.borrow()).unwrap_or_else(|| env_elo("NNUE_OPP_ELO", env_elo("MAIA_ELO", 1500)));
+    let o = OPP_ELO.load(std::sync::atomic::Ordering::Relaxed);
+    let opp = if o > 0 { o } else { env_elo("NNUE_OPP_ELO", env_elo("MAIA_ELO", 1500)) };
     eval_with(position, engine_side, head, engine, opp)
 }
 

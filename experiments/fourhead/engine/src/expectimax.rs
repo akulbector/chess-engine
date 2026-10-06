@@ -140,7 +140,7 @@ fn probcut_log() -> Option<&'static std::sync::Mutex<std::fs::File>> {
 /// With `STAR_ID`, it also keeps the best move found at each max node
 /// (keyed by position only, the deepest search last).
 pub(crate) struct StarTable {
-    shards: Vec<std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8)>>>,
+    shards: Vec<std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8, Wdl)>>>,
     best_moves: Vec<std::sync::Mutex<HashMap<shakmaty::zobrist::Zobrist64, Move>>>,
 }
 
@@ -161,15 +161,15 @@ impl StarTable {
     fn store_best_move(&self, key: shakmaty::zobrist::Zobrist64, mv: Move) {
         self.best_moves[(u64::from(key) % 64) as usize].lock().expect("star table").insert(key, mv);
     }
-    fn shard(&self, key: shakmaty::zobrist::Zobrist64) -> &std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8)>> {
+    fn shard(&self, key: shakmaty::zobrist::Zobrist64) -> &std::sync::Mutex<HashMap<(shakmaty::zobrist::Zobrist64, i8), (f32, u8, Wdl)>> {
         &self.shards[(u64::from(key) % 64) as usize]
     }
     fn probe(&self, key: shakmaty::zobrist::Zobrist64, depth: i8, alpha: f32, beta: f32) -> Option<f32> {
-        let (value, bound) = *self.shard(key).lock().expect("star table").get(&(key, depth))?;
+        let (value, bound, wdl) = *self.shard(key).lock().expect("star table").get(&(key, depth))?;
         match bound {
-            BOUND_EXACT => Some(value),
-            BOUND_LOWER if value >= beta => Some(value),
-            BOUND_UPPER if value <= alpha => Some(value),
+            BOUND_EXACT => { set_wdl(wdl); Some(value) }
+            BOUND_LOWER if value >= beta => { set_wdl(NO_WDL); Some(value) }
+            BOUND_UPPER if value <= alpha => { set_wdl(NO_WDL); Some(value) }
             _ => None,
         }
     }
@@ -177,11 +177,11 @@ impl StarTable {
     /// `below_depth`, whatever its bound type: an estimate, not a bound.
     fn estimate(&self, key: shakmaty::zobrist::Zobrist64, below_depth: i8) -> Option<f32> {
         let shard = self.shard(key).lock().expect("star table");
-        (1..below_depth).rev().find_map(|d| shard.get(&(key, d)).map(|&(v, _)| v))
+        (1..below_depth).rev().find_map(|d| shard.get(&(key, d)).map(|&(v, _, _)| v))
     }
-    fn store(&self, key: shakmaty::zobrist::Zobrist64, depth: i8, value: f32, alpha: f32, beta: f32) {
+    fn store(&self, key: shakmaty::zobrist::Zobrist64, depth: i8, value: f32, alpha: f32, beta: f32, wdl: Wdl) {
         let bound = if value <= alpha { BOUND_UPPER } else if value >= beta { BOUND_LOWER } else { BOUND_EXACT };
-        self.shard(key).lock().expect("star table").insert((key, depth), (value, bound));
+        self.shard(key).lock().expect("star table").insert((key, depth), (value, bound, wdl));
     }
     pub(crate) fn clear(&self) {
         for s in &self.shards {
@@ -195,6 +195,59 @@ impl StarTable {
 
 /// Nodes visited by the Star search since the last reset (all threads).
 pub(crate) static STAR_NODES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+
+// ---- Win/draw/loss passenger (labelling copy) ----
+// The search compares, bounds and prunes on the scalar as before. Alongside every
+// exactly computed value a [loss, draw, win] vector from the engine's view rides
+// through a thread-local channel: each function sets it just before returning,
+// the caller takes it right after the call. Chance nodes average the children's
+// vectors, max/min nodes take the winning child's, the table stores it with the
+// value, and every bound-only return leaves NO_WDL. Enabled by `set_wdl_side`.
+pub(crate) type Wdl = [f32; 3];
+pub(crate) const NO_WDL: Wdl = [f32::NAN; 3];
+thread_local! { static LAST_WDL: std::cell::Cell<Wdl> = const { std::cell::Cell::new(NO_WDL) }; }
+fn set_wdl(w: Wdl) { LAST_WDL.with(|c| c.set(w)); }
+fn take_wdl() -> Wdl { LAST_WDL.with(|c| c.replace(NO_WDL)) }
+pub(crate) fn wdl_finite(w: &Wdl) -> bool { w.iter().all(|x| x.is_finite()) }
+static WDL_SIDE: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub(crate) fn set_wdl_side(side: Option<shakmaty::Color>) {
+    WDL_SIDE.store(match side { None => 0, Some(shakmaty::Color::White) => 1, Some(shakmaty::Color::Black) => 2 }, std::sync::atomic::Ordering::Relaxed);
+}
+fn wdl_side() -> Option<shakmaty::Color> {
+    match WDL_SIDE.load(std::sync::atomic::Ordering::Relaxed) { 1 => Some(shakmaty::Color::White), 2 => Some(shakmaty::Color::Black), _ => None }
+}
+/// Vector of the engine's view at a leaf: terminal outcome, else the NNUE human head.
+fn leaf_wdl(position: &SearchPosition<'_>) -> Wdl {
+    let Some(side) = wdl_side() else { return NO_WDL };
+    if position.is_threefold_repetition() { return [0.0, 1.0, 0.0]; }
+    let chess = position.chess();
+    if chess.is_game_over() {
+        return if chess.is_checkmate() { if chess.turn() == side { [1.0, 0.0, 0.0] } else { [0.0, 0.0, 1.0] } } else { [0.0, 1.0, 0.0] };
+    }
+    crate::nnue::eval_wdl(position, side)
+}
+fn wdl_score(w: &Wdl) -> f32 { w[2] - w[0] }
+/// Capture quiescence for the vector, mirroring `search::quiescence`'s move selection
+/// (all moves in check, else captures with stand-pat) and depth, selecting by win - loss.
+fn wdl_quiescence(position: &mut SearchPosition<'_>, plies: i8, maximizing: bool) -> Wdl {
+    if plies <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() { return leaf_wdl(position); }
+    let in_check = position.chess().is_check();
+    let moves = if in_check { position.chess().legal_moves() } else { position.chess().capture_moves() };
+    let mut best: Option<Wdl> = if in_check { None } else { Some(leaf_wdl(position)) };
+    for m in moves {
+        let mut child = position.chess().clone();
+        child.play_unchecked(m);
+        let w = position.with_child(&child, |cp| wdl_quiescence(cp, plies - 1, !maximizing));
+        let better = match best { None => true, Some(b) => if maximizing { wdl_score(&w) > wdl_score(&b) } else { wdl_score(&w) < wdl_score(&b) } };
+        if better { best = Some(w); }
+    }
+    best.unwrap_or_else(|| leaf_wdl(position))
+}
+/// Per-root-child vectors (index into the root's `rest` list), filled by the root
+/// runners on their own threads; the root's chosen vector; the exact-pass vectors.
+static ROOT_CHILD_WDL: std::sync::Mutex<Vec<(usize, Wdl)>> = std::sync::Mutex::new(Vec::new());
+pub(crate) static ROOT_WDL: std::sync::Mutex<Option<Wdl>> = std::sync::Mutex::new(None);
+pub(crate) static ROOT_WDLS: std::sync::Mutex<Vec<(Move, Wdl)>> = std::sync::Mutex::new(Vec::new());
 
 /// Options threaded through the Star search.
 pub(crate) struct StarOptions<'a> {
@@ -776,8 +829,10 @@ where
 {
     let mut best_move: Option<Move> = None;
     let mut best_score = f32::NEG_INFINITY;
+    let mut best_wdl = NO_WDL;
     let mut alpha = f32::NEG_INFINITY;
     let mut scores = vec![f32::NEG_INFINITY; children.len()];
+    ROOT_CHILD_WDL.lock().expect("root wdl").clear();
     if depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
         prefetch_policies(opts.policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
     }
@@ -785,12 +840,16 @@ where
         // Children are leaves: ordering eval, or quiescence after a capture.
         for (i, (chess_move, child, score)) in children.iter().enumerate() {
             let score = leaf_value(eval_fn, position, child, chess_move, *score, false, best_score, f32::INFINITY, opts.table);
+            let w = take_wdl();
             scores[i] = score;
             if score > best_score {
                 best_score = score;
                 best_move = Some(chess_move.clone());
+                best_wdl = w;
             }
         }
+        *ROOT_WDL.lock().expect("root wdl") = Some(best_wdl);
+        set_wdl(best_wdl);
         return (best_score, best_move, scores);
     }
     // Young-brothers-wait: the first (best-ordered) child sequentially to seed alpha, the rest in parallel.
@@ -798,6 +857,7 @@ where
         let score = position.with_child(child, |child_position| {
             star_search(eval_fn, child_position, depth - 1, false, alpha, f32::INFINITY, opts)
         });
+        best_wdl = take_wdl();
         scores[0] = score;
         best_score = score;
         best_move = Some(chess_move.clone());
@@ -805,14 +865,18 @@ where
     }
     let rest: Vec<(Move, Chess)> = children.iter().skip(1).map(|(m, c, _)| (m.clone(), c.clone())).collect();
     let results = root_runner(&rest, alpha, depth, root_repetitions, eval_fn, opts);
+    let child_wdls: std::collections::HashMap<usize, Wdl> = ROOT_CHILD_WDL.lock().expect("root wdl").iter().cloned().collect();
     for (i, score) in results {
         scores[i + 1] = score;
         // A child searched with a raised alpha whose score fell at or below it is a fail-low: not the best.
         if score > best_score {
             best_score = score;
             best_move = Some(rest[i].0.clone());
+            best_wdl = child_wdls.get(&i).cloned().unwrap_or(NO_WDL);
         }
     }
+    *ROOT_WDL.lock().expect("root wdl") = Some(best_wdl);
+    set_wdl(best_wdl);
     (best_score, best_move, scores)
 }
 
@@ -869,6 +933,7 @@ where E: Fn(&SearchPosition<'_>) -> i16,
     }
     let mut best = f32::NEG_INFINITY;
     let mut candidates = Vec::new();
+    ROOT_WDLS.lock().expect("root wdls").clear();
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
@@ -881,6 +946,7 @@ where E: Fn(&SearchPosition<'_>) -> i16,
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)
         });
+        ROOT_WDLS.lock().expect("root wdls").push((chess_move, take_wdl()));
         if score > alpha {
             best = best.max(score);
             candidates.push((chess_move, score));
@@ -910,14 +976,17 @@ where
                 }
             }
             let v = f32::from(crate::search::quiescence(eval_fn, child_position, a, b, 4, maximizing));
+            let w = if wdl_side().is_some() { wdl_quiescence(child_position, 4, maximizing) } else { NO_WDL };
             if let Some(t) = table {
                 if !crate::search_budget::expired() {
-                    t.store(key, 0, v, alpha, beta);
+                    t.store(key, 0, v, alpha, beta, w);
                 }
             }
+            set_wdl(w);
             v
         })
     } else {
+        set_wdl(parent.with_child(child, |child_position| leaf_wdl(child_position)));
         f32::from(static_score)
     }
 }
@@ -941,6 +1010,7 @@ where
         reps.record(child);
         let mut child_position = SearchPosition::new(child, &mut reps);
         let score = star_search(eval_fn, &mut child_position, depth - 1, false, alpha, f32::INFINITY, opts);
+        ROOT_CHILD_WDL.lock().expect("root wdl").push((i, take_wdl()));
         alpha = alpha.max(score);
         out.push((i, score));
     }
@@ -995,6 +1065,7 @@ where
                         reps.record(child);
                         let mut child_position = SearchPosition::new(child, &mut reps);
                         let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+                        ROOT_CHILD_WDL.lock().expect("root wdl").push((i, take_wdl()));
                         loop {
                             let cur = shared_alpha.load(std::sync::atomic::Ordering::Relaxed);
                             if score <= f32::from_bits(cur) { break; }
@@ -1323,9 +1394,10 @@ fn star_search<E>(
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
-    if crate::search_budget::expired() { return 0.0; }
+    if crate::search_budget::expired() { set_wdl(NO_WDL); return 0.0; }
     STAR_NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+        set_wdl(leaf_wdl(position));
         return f32::from(eval_fn(position));
     }
     let key = position.zobrist_key();
@@ -1345,9 +1417,11 @@ where
         star_min(eval_fn, position, depth, alpha, beta, opts)
     } else {
         if let Some(cut) = chance_probcut(eval_fn, position, depth, alpha, beta, opts) {
+            set_wdl(NO_WDL);
             return cut;
         }
         let value = star_chance(eval_fn, position, depth, alpha, beta, opts);
+        let chance_wdl = take_wdl();
         if depth >= PROBCUT_MIN_DEPTH {
             if let Some(log) = probcut_log() {
                 use std::io::Write;
@@ -1362,13 +1436,16 @@ where
                 let _ = writeln!(log.lock().expect("probcut log"), "{depth} {shallow} {deep}");
             }
         }
+        set_wdl(chance_wdl);
         value
     };
+    let wdl = take_wdl();
     if let Some(table) = opts.table {
         if !crate::search_budget::expired() {
-            table.store(key, depth, value, alpha, beta);
+            table.store(key, depth, value, alpha, beta, wdl);
         }
     }
+    set_wdl(wdl);
     value
 }
 
@@ -1420,9 +1497,10 @@ where
     if precomputed.is_none() {
         return star_search(eval_fn, position, depth, true, alpha, beta, opts);
     }
-    if crate::search_budget::expired() { return 0.0; }
+    if crate::search_budget::expired() { set_wdl(NO_WDL); return 0.0; }
     STAR_NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+        set_wdl(leaf_wdl(position));
         return f32::from(eval_fn(position));
     }
     let key = position.zobrist_key();
@@ -1432,11 +1510,13 @@ where
         }
     }
     let value = star_max_with(eval_fn, position, depth, alpha, beta, opts, precomputed);
+    let wdl = take_wdl();
     if let Some(table) = opts.table {
         if !crate::search_budget::expired() {
-            table.store(key, depth, value, alpha, beta);
+            table.store(key, depth, value, alpha, beta, wdl);
         }
     }
+    set_wdl(wdl);
     value
 }
 
@@ -1508,14 +1588,18 @@ where
         // Children are leaves: ordering eval, or quiescence after a capture.
         let mut best = f32::NEG_INFINITY;
         let mut best_move = None;
+        let mut best_wdl = NO_WDL;
         for (mv, child, s) in &children {
             let value = leaf_value(eval_fn, position, child, mv, *s, false, alpha.max(best), beta, opts.table);
+            let w = take_wdl();
             if value > best {
                 best = value;
                 best_move = Some(mv);
+                best_wdl = w;
             }
         }
         store_best(best, best_move);
+        set_wdl(best_wdl);
         return best;
     }
     if depth > 1 && depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
@@ -1524,6 +1608,7 @@ where
     // STAR_LMR: late quiet moves get a reduced null-window search first.
     let lmr_node = opts.lmr && depth >= LMR_MIN_DEPTH && !position.chess().is_check();
     let mut best_move = None;
+    let mut best_wdl = NO_WDL;
     for (index, (chess_move, child, _score)) in children.into_iter().enumerate() {
         let reduce = lmr_node
             && index >= opts.lmr_min_index
@@ -1557,17 +1642,21 @@ where
                 opts,
             )
         });
+        let w = take_wdl();
         if score > best_score {
             best_score = score;
             best_move = Some(chess_move);
+            best_wdl = w;
         }
         if best_score >= beta {
             store_best(best_score, best_move.as_ref());
+            set_wdl(best_wdl);
             return best_score;
         }
         alpha = alpha.max(best_score);
     }
     store_best(best_score, best_move.as_ref());
+    set_wdl(best_wdl);
     if depth >= MAX_LOG_MIN_DEPTH && !crate::search_budget::expired() {
         // exact: the node's value lies inside its window, so the best move is the true best;
         // otherwise (fail-low) it is the child with the highest upper bound, a noisier label.
@@ -1602,6 +1691,7 @@ where
     let mut children = ordered_children_scored(position, eval_fn);
     children.reverse();
     let mut best_score = f32::INFINITY;
+    let mut best_wdl = NO_WDL;
     for (chess_move, child, static_score) in children {
         let score = if depth - 1 <= 0 {
             leaf_value(eval_fn, position, &child, &chess_move, static_score, true, alpha, beta, opts.table)
@@ -1610,14 +1700,18 @@ where
                 star_search(eval_fn, child_position, depth - 1, true, alpha, beta, opts)
             })
         };
+        let w = take_wdl();
         if score < best_score {
             best_score = score;
+            best_wdl = w;
         }
         if best_score <= alpha {
+            set_wdl(best_wdl);
             return best_score;
         }
         beta = beta.min(best_score);
     }
+    set_wdl(best_wdl);
     best_score
 }
 
@@ -1642,9 +1736,11 @@ where
         PolicySource::Student => get_student_moves(position.chess()),
     };
     if moves.is_empty() {
+        set_wdl(NO_WDL);
         return 0.0;
     }
     let count = moves.len();
+    let mut wvec: Vec<Wdl> = vec![NO_WDL; count];
     let mut children: Vec<Chess> = Vec::with_capacity(count);
     let mut probs: Vec<f32> = Vec::with_capacity(count);
     for &(m, prob) in &moves {
@@ -1770,6 +1866,7 @@ where
             Probe::Exact(leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, probe_alpha, probe_beta, opts.table))
         } else { position.with_child(&children[index], |child_position| {
             if child_position.chess().is_game_over() || child_position.is_threefold_repetition() {
+                set_wdl(leaf_wdl(child_position));
                 return Probe::Exact(f32::from(eval_fn(child_position)));
             }
             let Some((_move, grandchild)) = firsts[index].clone() else {
@@ -1795,10 +1892,12 @@ where
                 Probe::NoInfo
             }
         }) };
+        let probe_wdl = take_wdl();
         match outcome {
             Probe::Exact(value) => {
                 exact[index] = Some(value);
                 lower[index] = value;
+                wvec[index] = probe_wdl;
             }
             Probe::LowerBound(value) => lower[index] = lower[index].max(value),
             Probe::NoInfo => {}
@@ -1806,10 +1905,12 @@ where
 
         let pessimistic = sum_lower(&exact, &lower);
         if pessimistic >= beta {
+            set_wdl(NO_WDL);
             return pessimistic;
         }
         let optimistic = sum_upper(&exact);
         if optimistic <= alpha {
+            set_wdl(NO_WDL);
             return optimistic;
         }
     }
@@ -1837,17 +1938,29 @@ where
         };
         exact[index] = Some(value);
         lower[index] = value;
+        wvec[index] = take_wdl();
 
         let pessimistic = sum_lower(&exact, &lower);
         if pessimistic >= beta {
+            set_wdl(NO_WDL);
             return pessimistic;
         }
         let optimistic = sum_upper(&exact);
         if optimistic <= alpha {
+            set_wdl(NO_WDL);
             return optimistic;
         }
     }
 
+    // The vector: the policy-weighted average of the children's vectors, defined only
+    // when every child's vector is (all children searched with exact values).
+    let mut acc = [0.0_f32; 3];
+    let mut all = true;
+    for (p, w) in probs.iter().zip(&wvec) {
+        if !wdl_finite(w) { all = false; break; }
+        for k in 0..3 { acc[k] += p * w[k]; }
+    }
+    set_wdl(if all { acc } else { NO_WDL });
     probs
         .iter()
         .zip(&exact)

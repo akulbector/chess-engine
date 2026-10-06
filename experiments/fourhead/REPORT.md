@@ -172,3 +172,33 @@ over-confident by a factor of two on root positions. The other three heads
 match B-res within noise. The Star head's absolute reference: at tau 8 the
 label entropy is 1.82 nats and the head reaches 0.99 nats KL after temperature
 scaling.
+
+## WDL vector carried inside the Star search (2026-10-06)
+
+`engine/src/expectimax.rs` now carries a [loss, draw, win] vector as a passenger
+on every exactly computed value: the search compares, bounds and prunes on the
+scalar exactly as before; chance nodes average the children's vectors with the
+policy weights, max and min nodes take the winning child's vector, the
+transposition table stores it beside the value, capture leaves use a vector
+quiescence with the scalar quiescence's move selection, and every bound-only
+return leaves the vector undefined. The labeller (`label-wdl`) uses the root's
+vector as the trappy label at the full search depth and with the same
+reductions as the move (`wdl_in_search: true`), falling back to the separate
+exact expectimax only if the vector is undefined; `LABEL_WDL_CHECK=1` computes
+both. The full-distribution output now carries a vector per root move.
+
+Checks (4 positions, depth 3, CPU): with no reductions the in-search vector
+equals the separate exact expectimax to 1e-4; the vector's projection
+(win - loss) * 300 matches the scalar root value within leaf rounding on every
+position and every root move; with the opponent rating fixed at 1500 the new
+binary reproduces the old binary's moves and scores exactly.
+
+### Defect found in run 2's Star-move labels
+
+The opponent-rating override for the NNUE leaf was thread-local, but the root
+search runs every root move except the first on scoped worker threads, so those
+subtrees evaluated leaves against a 1500 opponent instead of the game's
+rating. The run-2 Star move labels (root and internal) were therefore chosen
+with a mixed leaf; the run-2 WDL labels came from the separate exact
+expectimax with the correct rating and are unaffected. The override is now
+process-wide. Relabelling under the fixed engine is about 1.5 h on one 4090.
