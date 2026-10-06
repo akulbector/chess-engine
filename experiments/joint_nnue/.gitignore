@@ -6,3 +6,13 @@ data/student-e12-*
 data/*.npz
 results/known_hosts
 results/instance.json
+results*/joint*/joint.pt
+results*/joint*/joint.bin
+results*/run*.log
+results*/cargo-build.log
+results*/rustup.log
+results*/pip.log
+data/holdout-*.txt
+data/own-*.txt
+data/hshard-*
+data/hw192-*
