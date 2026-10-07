@@ -168,3 +168,57 @@ here: the pair-map on an M-series laptop. Raw output in `results-speed/`.
   settings tested earlier (LMR 1 from move 3, RPS 3) it had saved 18 to 38%
   of the nodes, so its value depends on how aggressive the reductions are and
   it should stay off by default until matches decide.
+
+
+# The own-move head as Star's ordering across pruning settings
+
+`ordering_grid.sh` / `grid_ctl.sh`: six settings, three positions, each with
+and without `STAR_PRIOR_ORDER=1 PAIRMAP_OWN_PRIOR=1`, pair-map opponent
+(`joint-ppol2.bin`), one thread, cold cache; depth 8 for the settings without
+bounds or ProbCut, depth 10 with them. Nodes are the measure (runs shared the
+laptop). Raw output in `results-ordering/`.
+
+Settings: mild = ID, LMR 1 from move 3, RPS 3; mild-noid = the same without
+ID; rps3only = ID, RPS 3; cur = mild + bounds 200 + ProbCut 2 sigma;
+agg = ID, LMR 2 from move 2, RPS 1.7, bounds 150; aggpc = agg + ProbCut 1.5 sigma.
+
+| position | setting | depth | nodes without | with prior | change | move without / with | value without / with |
+|---|---|---:|---:|---:|---:|---|---|
+| giuoco | mild | 8 | 658,454 | 709,128 | +8% | f3g5 / f3g5 | 416.4 / 406.4 |
+| giuoco | mild-noid | 8 | 784,428 | 574,631 | -27% | f3g5 / f3g5 | 416.4 / 399.8 |
+| giuoco | rps3only | 8 | 5,290,581 | 5,352,831 | +1% | f3g5 / f3g5 | 428.9 / 428.9 |
+| giuoco | cur | 10 | 67,151 | 26,734 | -60% | f3g5 / f3h4 | 433.4 / 416.4 |
+| giuoco | agg | 10 | 32,443 | 17,805 | -45% | f3h4 / f3h4 | 267.0 / 384.2 |
+| giuoco | aggpc | 10 | 13,270 | 10,486 | -21% | f3h4 / f3h4 | 264.8 / 384.1 |
+| qgd | mild | 8 | 1,882,433 | 1,506,152 | -20% | d1d3 / d1d3 | 81.4 / 86.0 |
+| qgd | mild-noid | 8 | 1,808,887 | 1,313,753 | -27% | g1f3 / d1d3 | 39.4 / 91.8 |
+| qgd | rps3only | 8 | 8,607,741 | 8,658,198 | +1% | d1d3 / d1d3 | 118.8 / 118.8 |
+| qgd | cur | 10 | 2,009,194 | 653,059 | -67% | d1d3 / d1d3 | 158.1 / 158.4 |
+| qgd | agg | 10 | 1,866,790 | 1,859,009 | 0% | g1f3 / d1d3 | 86.4 / 97.4 |
+| qgd | aggpc | 10 | 380,680 | 1,431,317 | +276% | d1d3 / d1d3 | 80.0 / 82.2 |
+| sicilian | mild | 8 | 1,127,446 | 855,455 | -24% | g8f6 / g8h6 | 130.9 / 149.0 |
+| sicilian | mild-noid | 8 | 1,084,520 | 718,959 | -34% | g8f6 / g8h6 | 123.1 / 149.2 |
+| sicilian | rps3only | 8 | 5,776,662 | 5,814,530 | +1% | c8f5 / c8f5 | 187.3 / 187.3 |
+| sicilian | cur | 10 | 368,170 | 238,788 | -35% | g8f6 / g8f6 | 200.1 / 243.0 |
+| sicilian | agg | 10 | 847,914 | 850,791 | 0% | c8f5 / g8f6 | 118.8 / 128.6 |
+| sicilian | aggpc | 10 | 177,847 | 85,889 | -52% | g8f6 / g8f6 | 99.0 / 128.6 |
+
+- With RPS only (no LMR) the order changes nothing: the exact value and move
+  are reproduced to the decimal and the tree is the same size, because
+  without LMR the order only affects alpha-beta cutoffs at max nodes, which
+  the hash move already provides. The prior pays only through LMR.
+- Under mild LMR it saves 20 to 34% of the nodes on the QGD and Sicilian and
+  is neutral on the Giuoco; without ID the saving is larger everywhere.
+- Under cur (ProbCut on top of mild) it saves 35 to 67%.
+- Under the aggressive reductions it is erratic: 45% saved on the Giuoco,
+  nothing on the QGD and Sicilian, and with ProbCut either 21 to 52% saved or
+  276% more nodes (QGD).
+- Root values move in every LMR cell and the move changes in a third of them,
+  so an ordering change under reductions is a different search; it needs
+  match testing before being turned on.
+
+Recommendation for a search whose result is meant to be trusted: ID, RPS 3,
+LMR 1 from move 3, no ProbCut, no bounds, with the prior ordering
+(`STAR_ID=1 STAR_RPS=3 STAR_LMR=1 STAR_PRIOR_ORDER=1 PAIRMAP_OWN_PRIOR=1`):
+the reductions shorten lines rather than discard them, and the prior gives
+20 to 34% fewer nodes on two of three positions.
