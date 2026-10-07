@@ -1,0 +1,34 @@
+{
+ "fhsm03": {
+  "cmd": [
+   "/workspace/fm/engine/target/release/chess-engine",
+   "fourhead-uci",
+   "/workspace/fm/export/B-res3.onnx",
+   "/workspace/fm/export/B-res3-vocab.json",
+   "cuda"
+  ],
+  "options": {
+   "Batch": 64,
+   "OpponentElo": 2500,
+   "SoftminT": 0.03
+  },
+  "movetime": 500,
+  "family": "candidate"
+ },
+ "fhsm10": {
+  "cmd": [
+   "/workspace/fm/engine/target/release/chess-engine",
+   "fourhead-uci",
+   "/workspace/fm/export/B-res3.onnx",
+   "/workspace/fm/export/B-res3-vocab.json",
+   "cuda"
+  ],
+  "options": {
+   "Batch": 64,
+   "OpponentElo": 2500,
+   "SoftminT": 0.1
+  },
+  "movetime": 500,
+  "family": "candidate"
+ }
+}
