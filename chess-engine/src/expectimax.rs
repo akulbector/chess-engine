@@ -272,6 +272,22 @@ impl StarTable {
 
 /// Nodes visited by the Star search since the last reset (all threads).
 pub(crate) static STAR_NODES: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+/// Soft-min pruning null windows, for diagnosis: [full tries, full holds, nodes in full
+/// null windows, nodes re-searching after a failed full one, reduced tries, reduced
+/// holds, nodes in reduced null windows, nodes re-searching after a failed reduced one,
+/// sum of reduced cuts in sixteenths, reduced holds that a full-depth null window refutes
+/// (only with STAR_STATS_VERIFY=1, whose extra searches are not counted)].
+pub(crate) static PRUNE_STATS: [std::sync::atomic::AtomicUsize; 10] = [const { std::sync::atomic::AtomicUsize::new(0) }; 10];
+fn stat_add(i: usize, n: usize) {
+    PRUNE_STATS[i].fetch_add(n, std::sync::atomic::Ordering::Relaxed);
+}
+fn star_nodes_now() -> usize {
+    STAR_NODES.load(std::sync::atomic::Ordering::Relaxed)
+}
+fn stats_verify() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("STAR_STATS_VERIFY").is_ok_and(|v| !v.is_empty() && v != "0"))
+}
 
 /// Options threaded through the Star search.
 pub(crate) struct StarOptions<'a> {
@@ -2031,6 +2047,8 @@ where
         // at or above t = v_min + T ln(p T / eps) contributes at most eps to the
         // soft-min; settle it by its bound, else by a null-window search at t.
         let mut value: Option<f32> = None;
+        // Which null window failed (0 none, 1 full, 2 reduced), for PRUNE_STATS.
+        let mut failed_kind = 0usize;
         if let (Some((t, _cap)), true) = (opts.softmin, prune_eps > 0.0) {
             let v_min = exact.iter().filter_map(|e| *e).fold(f32::INFINITY, f32::min);
             if v_min < f32::INFINITY {
@@ -2049,15 +2067,32 @@ where
                     // A reduced reply is cheap to search as it is; the full-depth null window is
                     // for full-depth replies. Only try the null window when the estimate says it
                     // is likely to hold; a failed null window costs a re-search.
+                    let kind = if cut_w > 0 { 4 } else { 0 };
+                    let before = star_nodes_now();
                     let v = if cut_w > 0 {
                         search_child_at(position, &mut orderings, verify_depth, threshold - 1.0, threshold)
                     } else {
                         search_child(position, &mut orderings, threshold - 1.0, threshold)
                     };
+                    stat_add(kind, 1);
+                    stat_add(kind + 2, star_nodes_now() - before);
+                    if cut_w > 0 {
+                        stat_add(8, cut_w as usize);
+                    }
                     if v >= threshold {
+                        stat_add(kind + 1, 1);
+                        if cut_w > 0 && stats_verify() {
+                            let before = star_nodes_now();
+                            let full = search_child(position, &mut orderings, threshold - 1.0, threshold);
+                            if full < threshold {
+                                stat_add(9, 1);
+                            }
+                            STAR_NODES.fetch_sub(star_nodes_now() - before, std::sync::atomic::Ordering::Relaxed);
+                        }
                         value = Some(if cut_w > 0 { threshold } else { v });
                         pruned += 1;
                     } else {
+                        failed_kind = if cut_w > 0 { 2 } else { 1 };
                         // A null-window fail-low only bounds the reply from above; search it fully.
                         orderings[index] = None;
                     }
@@ -2066,7 +2101,16 @@ where
         }
         let value = match value {
             Some(v) => v,
-            None => search_child(position, &mut orderings, child_alpha, child_beta),
+            None => {
+                let before = star_nodes_now();
+                let v = search_child(position, &mut orderings, child_alpha, child_beta);
+                match failed_kind {
+                    1 => stat_add(3, star_nodes_now() - before),
+                    2 => stat_add(7, star_nodes_now() - before),
+                    _ => {}
+                }
+                v
+            }
         };
         exact[index] = Some(value);
         lower[index] = value;

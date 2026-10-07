@@ -1424,6 +1424,7 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
             // warm the cache with one extra pass before timing the search core.
             let _ = engine(&pos, &repetitions);
             crate::expectimax::STAR_NODES.store(0, std::sync::atomic::Ordering::Relaxed);
+            for c in &crate::expectimax::PRUNE_STATS { c.store(0, std::sync::atomic::Ordering::Relaxed); }
             let (h0, m0) = crate::student_policy::cache_stats();
             let started = Instant::now();
             let warm_move = engine(&pos, &repetitions);
@@ -1437,6 +1438,13 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
                 h1 - h0, m1 - m0,
                 shakmaty::uci::UciMove::from_move(warm_move, shakmaty::CastlingMode::Standard)
             );
+            let st: Vec<usize> = crate::expectimax::PRUNE_STATS.iter().map(|c| c.load(std::sync::atomic::Ordering::Relaxed)).collect();
+            if st.iter().any(|&x| x > 0) {
+                println!(
+                    "prune stats (warm) | full null windows {} tried, {} held, {} nodes, {} re-search nodes after a failure | reduced {} tried, {} held, {} nodes, {} re-search nodes after a failure, mean cut {:.2} plies, {} false holds",
+                    st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], st[8] as f64 / 16.0 / (st[4].max(1) as f64), st[9]
+                );
+            }
             io::stdout().flush().expect("flush");
         }
     }

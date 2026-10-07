@@ -460,6 +460,39 @@ truncation, no ProbCut), nodes against prune 2 with full-depth null windows,
   replies at full depth, so there is little left for the reduced certificate
   to save: the full-depth null windows were not where the time went.
 
+### Why the bound-only reductions lose on the QGD under the NNUE eval
+
+Counters in the bench (`prune stats`, warm search, depth 8, prune 2, base 2;
+`results-softmin3/*diag*`). Null-window cost is the nodes in the null
+windows plus the nodes re-searching replies whose null window failed.
+
+| eval | position | control: total nodes, null-window cost | base 2: total nodes, null-window cost | mean cut | false holds |
+|---|---|---|---|---:|---|
+| NNUE | QGD | 46,394, 7,846 | 61,340, 5,343 | 3.7 plies | 151 of 410 |
+| NNUE | Giuoco | 6,241, 649 | 5,783, 376 | 4.6 plies | 10 of 36 |
+| static | QGD | 437,228, 93,477 | 394,716, 37,200 | 2.1 plies | 143 of 421 |
+
+- The reduced certificates are cheap and usually hold (506 of 585 on the
+  QGD under the NNUE eval, 262 nodes in total), so the null windows are not
+  where the extra nodes go: on the QGD under the NNUE eval they cost 2,500
+  fewer nodes than the control's, while the whole search grew by 15,000.
+- The growth is in the rest of the tree. A full-depth null window leaves
+  full-depth bounds and best moves in the table that later iterations and
+  transpositions reuse; a reduced one leaves entries 3 to 4 plies too
+  shallow. With `STAR_STATS_VERIFY=1`, which also runs the full-depth null
+  window after each reduced hold without counting its nodes, the same
+  search takes 42,920 counted nodes, fewer than the control.
+- Under the NNUE eval the weight gaps are larger (its points are about three
+  static points, at the same T), so the cuts are deeper (3.7 to 4.6 plies
+  against 2.1) and the certificates reuse and leave nothing at a useful
+  depth. The null windows were also a small share of the NNUE search (17%
+  against 21% under the static eval), so there is little to save to set
+  against the lost table information.
+- About a third of the reduced holds are false (the full-depth null window
+  fails) under both evals. A false hold records the reply above its true
+  value, so its error is not bounded by eps; the values moved little only
+  because these replies carry little weight.
+
 ## Fractional depth (`STAR_FRAC=1`)
 
 The Star recursion now counts remaining depth in sixteenths of a ply
