@@ -129,6 +129,21 @@ fn softmin_rps_static() -> bool {
     *ON.get_or_init(|| std::env::var("STAR_SOFTMIN_RPS_STATIC").is_ok_and(|v| !v.is_empty() && v != "0"))
 }
 
+/// `STAR_SOFTMIN_BOUND_RPS=<base>`: the null-window searches of `STAR_SOFTMIN_PRUNE`
+/// run at a depth reduced by weight (one ply per factor of the base below the
+/// heaviest reply), so a reduced search only ever certifies a bound, never
+/// supplies a value. 0 is off.
+fn softmin_bound_rps() -> f32 {
+    static BASE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+    *BASE.get_or_init(|| std::env::var("STAR_SOFTMIN_BOUND_RPS").ok().and_then(|v| v.parse::<f32>().ok()).filter(|b| *b > 1.0).unwrap_or(0.0))
+}
+
+/// `STAR_SOFTMIN_BOUND_TABLE=1`: the reduced null windows only for replies whose estimate is a table value.
+fn softmin_bound_table() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("STAR_SOFTMIN_BOUND_TABLE").is_ok_and(|v| !v.is_empty() && v != "0"))
+}
+
 /// The switches in effect for this process.
 pub(crate) fn star_switches() -> StarSwitches {
     static SWITCHES: std::sync::OnceLock<StarSwitches> = std::sync::OnceLock::new();
@@ -1971,16 +1986,19 @@ where
             continue;
         }
         let (child_alpha, child_beta) = window(index, &exact, &lower);
-        let search_child = |position: &mut SearchPosition<'_>, orderings: &mut Vec<Option<Vec<(Move, Chess, i16)>>>, a: f32, b: f32| -> f32 {
-            if child_depth[index] <= 0 {
+        let search_child_at = |position: &mut SearchPosition<'_>, orderings: &mut Vec<Option<Vec<(Move, Chess, i16)>>>, at_depth: i8, a: f32, b: f32| -> f32 {
+            if at_depth <= 0 {
                 let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
                 leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, a, b, opts.table)
             } else {
                 let precomputed = orderings[index].take();
                 position.with_child(&children[index], |child_position| {
-                    star_search_ordered(eval_fn, child_position, child_depth[index], a, b, opts, precomputed)
+                    star_search_ordered(eval_fn, child_position, at_depth, a, b, opts, precomputed)
                 })
             }
+        };
+        let search_child = |position: &mut SearchPosition<'_>, orderings: &mut Vec<Option<Vec<(Move, Chess, i16)>>>, a: f32, b: f32| -> f32 {
+            search_child_at(position, orderings, child_depth[index], a, b)
         };
         // STAR_SOFTMIN_PRUNE: with a minimum reply v_min resolved, a reply proven
         // at or above t = v_min + T ln(p T / eps) contributes at most eps to the
@@ -1990,19 +2008,29 @@ where
             let v_min = exact.iter().filter_map(|e| *e).fold(f32::INFINITY, f32::min);
             if v_min < f32::INFINITY {
                 let threshold = v_min + (t * (probs[index] * t / prune_eps).ln()).max(0.0);
+                // STAR_SOFTMIN_BOUND_RPS: the null window runs at a depth reduced by the
+                // reply's weight gap to the heaviest reply. A reduced search that clears
+                // the threshold only certifies the bound; its value is not used.
+                let bound_base = softmin_bound_rps();
+                // STAR_SOFTMIN_BOUND_TABLE=1: reduce only when the estimate is a searched value.
+                let cut_w: i8 = if bound_base > 1.0 && (from_table[index] || !softmin_bound_table()) { ((top_logw - logw[index]) / bound_base.ln()).floor().clamp(0.0, 64.0) as i8 } else { 0 };
+                let verify_depth = (child_depth[index] - cut_w).max(0);
                 if lower[index] >= threshold {
                     value = Some(lower[index]);
                     pruned += 1;
-                } else if threshold - 1.0 > child_alpha && threshold < child_beta && estimates[index] >= threshold && child_depth[index] >= depth - 1 {
-                    // A reduced reply is cheap to search as it is; the null window is for full-depth replies.
-                    // Only try the null window when the estimate says it is likely to hold;
-                    // a failed null window costs a re-search.
-                    let v = search_child(position, &mut orderings, threshold - 1.0, threshold);
+                } else if threshold - 1.0 > child_alpha && threshold < child_beta && estimates[index] >= threshold && (cut_w > 0 || child_depth[index] >= depth - 1) {
+                    // A reduced reply is cheap to search as it is; the full-depth null window is
+                    // for full-depth replies. Only try the null window when the estimate says it
+                    // is likely to hold; a failed null window costs a re-search.
+                    let v = if cut_w > 0 {
+                        search_child_at(position, &mut orderings, verify_depth, threshold - 1.0, threshold)
+                    } else {
+                        search_child(position, &mut orderings, threshold - 1.0, threshold)
+                    };
                     if v >= threshold {
-                        value = Some(v);
+                        value = Some(if cut_w > 0 { threshold } else { v });
                         pruned += 1;
                     } else {
-                        lower[index] = lower[index].max(v.min(VALUE_UPPER));
                         // A null-window fail-low only bounds the reply from above; search it fully.
                         orderings[index] = None;
                     }

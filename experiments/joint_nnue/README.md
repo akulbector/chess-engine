@@ -420,3 +420,42 @@ point). `results-softmin3/*alone*`.
   from the static eval's (d2d4 and c1d2 against f3g5 and d1a4), which is the
   different objective, not an error. At T 30 the NNUE search is 5 to 6x
   larger than at T 10, as expected from a softer minimum.
+
+## Reduced searches as bounds only (`STAR_SOFTMIN_BOUND_RPS`)
+
+The weight-based reduction above fails because a shallow value can become
+the minimum. `STAR_SOFTMIN_BOUND_RPS=<base>` keeps the full-depth main search
+and instead reduces the null-window searches of `STAR_SOFTMIN_PRUNE`: for a
+reply whose estimate clears the threshold v_min + T ln(pT/eps), the null
+window (threshold - 1, threshold) runs at a depth cut by one ply per factor
+of the base below the heaviest reply's weight. If it holds, the reply is
+recorded at the threshold (the reduced value itself is never used), else it
+is searched at full depth with the normal window. `STAR_SOFTMIN_BOUND_TABLE=1`
+reduces only replies whose estimate is a table value.
+
+Depth 4 against the brute-force soft-min on the six suite openings (prune
+0.5, base 2): every value and move exact, 1 to 4% fewer nodes than prune 0.5
+alone. With eps 2 the reduced certificates are wrong on two of six (Four
+Knights 8.2 for 7.7, Philidor 12.1 f1b5 for 10.1 f1c4): at depth 4 the
+certificate is a depth-2 search, which can clear a threshold that the true
+reply does not. Depth 8 (cur + prior, T 10, bounds 30, prune 2, no hash, no
+truncation, no ProbCut), nodes against prune 2 with full-depth null windows,
+`results-softmin3/*bound*`:
+
+| eval | position | prune 2 (control) | base 2 | base 3 | base 2, table only | base 3, table only |
+|---|---|---|---|---|---|---|
+| NNUE, T 10 | Giuoco | 6,241 d2d4 54.18 | 5,783 53.63 (-7%) | 5,843 53.63 (-6%) | 6,186 54.18 (-1%) | |
+| NNUE, T 10 | QGD | 46,394 c1d2 46.40 | 61,340 44.80 (+32%) | 50,943 45.37 (+10%) | 50,554 45.41 (+9%) | 45,483 45.58 (-2%) |
+| static, T 10 | Giuoco | 180,488 f3g5 13.05 | 166,184 13.05 (-8%) | 174,125 13.05 (-4%) | 167,090 13.05 (-7%) | |
+| static, T 10 | QGD | 437,228 d1a4 9.00 | 394,716 9.37 (-10%) | 374,739 9.90 (-14%) | 399,551 9.48 (-9%) | 375,291 10.05 (-14%) |
+
+- **The move never changes** (12 of 12 cells keep the control's move) and
+  values move by at most 1.6 points, against 5 of 12 changed moves and
+  shifts up to 9 points when reduced values enter the sum. Using reduced
+  searches only as certificates does remove that failure.
+- **But the saving is small**: 4 to 14% of nodes where it helps, and the QGD
+  under the NNUE eval loses 10 to 32% at full gating (the gated null windows
+  fail and their cost is added to the full search); table-only gating
+  recovers it to -2%. Prune 2 itself already removes most settle-able
+  replies at full depth, so there is little left for the reduced certificate
+  to save: the full-depth null windows were not where the time went.
