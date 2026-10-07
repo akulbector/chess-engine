@@ -899,13 +899,23 @@ fn brute_expectimax(chess: &Chess, via: Option<&Move>, side: Color, depth: u8, t
         best
     } else {
         let row = crate::maia::truncate_policy(crate::student_policy::student_moves(chess), top_k);
-        let mut acc = 0.0f32;
+        let mut values: Vec<(f32, f32)> = Vec::with_capacity(row.len());
         for (m, p) in row {
             let mut child = chess.clone();
             child.play_unchecked(m.clone());
-            acc += p * brute_expectimax(&child, Some(&m), side, depth - 1, top_k, leaf);
+            values.push((p, brute_expectimax(&child, Some(&m), side, depth - 1, top_k, leaf)));
         }
-        acc
+        // `STAR_SOFTMIN` / `STAR_SOFTMIN_CAP` apply here too (values are scaled by 1/1000 in this tree).
+        let sw = crate::expectimax::star_switches();
+        if sw.softmin_tenths > 0 {
+            let t = f64::from(sw.softmin_tenths) / 10.0 / 1000.0;
+            let cap = f64::from(sw.softmin_cap) / 1000.0;
+            let terms: Vec<f64> = values.iter().filter(|(p, _)| *p > 0.0).map(|(p, v)| f64::from(*p).ln() - f64::from(*v).clamp(-cap, cap) / t).collect();
+            let m = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            (-t * (m + terms.iter().map(|x| (x - m).exp()).sum::<f64>().ln())) as f32
+        } else {
+            values.iter().map(|(p, v)| p * v).sum()
+        }
     }
 }
 

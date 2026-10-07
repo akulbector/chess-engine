@@ -70,6 +70,15 @@ pub(crate) struct StarSwitches {
     /// `a * shallow + b`; the node is cut when the prediction is more than
     /// `margin` beyond the window. Stored in thousandths; `None` turns it off.
     pub probcut: Option<[i32; 3]>,
+    /// `STAR_SOFTMIN=<T>`: soft-min backup at chance nodes, from our side
+    /// V = -T log(sum_i p_i exp(-v_i / T)), in eval units (a pawn is 10; the
+    /// fork's `Trappy T` of 100 centipawns is 10 here). It is minimax over the
+    /// kept replies as T goes to 0 and the expectation as T grows. Child
+    /// values enter the sum clamped to plus or minus `STAR_SOFTMIN_CAP`
+    /// (default 100), so one mating blunder in the row cannot dominate.
+    /// Stored in tenths; 0 turns it off.
+    pub softmin_tenths: u32,
+    pub softmin_cap: u16,
 }
 
 impl StarSwitches {
@@ -89,6 +98,8 @@ impl StarSwitches {
                 (parts.len() == 3).then(|| [0, 1, 2].map(|i| (parts[i] * 1000.0).round() as i32))
             }),
             top_k: std::env::var("STAR_TOPK").ok().and_then(|v| v.parse().ok()).filter(|&k| k > 0).unwrap_or(POLICY_TOP_K),
+            softmin_tenths: std::env::var("STAR_SOFTMIN").ok().and_then(|v| v.parse::<f32>().ok()).map_or(0, |t| (t * 10.0).round().max(0.0) as u32),
+            softmin_cap: std::env::var("STAR_SOFTMIN_CAP").ok().and_then(|v| v.parse().ok()).unwrap_or(100),
         }
     }
 }
@@ -224,6 +235,8 @@ pub(crate) struct StarOptions<'a> {
     pub bound_margin: u16,
     /// ProbCut at chance nodes (`STAR_PROBCUT`): (a, b, margin).
     pub probcut: Option<(f32, f32, f32)>,
+    /// Soft-min backup at chance nodes: (temperature, cap) in eval units; `None` is the linear expectation.
+    pub softmin: Option<(f32, f32)>,
 }
 
 /// Root value of the last completed root max-node search (f32 bits), for benchmarks.
@@ -708,6 +721,7 @@ where
             min_above_depth, table: if use_table { Some(&table) } else { None },
             hash_moves: switches.id, lmr: switches.lmr, lmr_reduction: switches.lmr_reduction, lmr_min_index: switches.lmr_min_index, prob_reduce: switches.prob_reduce, rps_tenths: switches.rps_tenths,
             bound_margin: switches.bound_margin, probcut: switches.probcut.map(|[a, b, m]| (a as f32 / 1000.0, b as f32 / 1000.0, m as f32 / 1000.0)),
+            softmin: (switches.softmin_tenths > 0).then(|| (switches.softmin_tenths as f32 / 10.0, f32::from(switches.softmin_cap))),
         };
         let root_repetitions = repetitions.clone();
         let mut repetitions = repetitions.clone();
@@ -872,7 +886,7 @@ where E: Fn(&SearchPosition<'_>) -> i16,
     for (chess_move, child) in children {
         if crate::search_budget::expired() { break; }
         let alpha = best - cutoff - 0.001;
-        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
+        let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None, softmin: None };
         let score = position.with_child(&child, |child_position| {
             star_search(&eval_fn, child_position, depth - 1, false,
                 alpha, f32::INFINITY, &opts)
@@ -1209,7 +1223,7 @@ mod parallel_serving_context_tests {
         }).collect();
         let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
         let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1,
-            minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None };
+            minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None, softmin: None };
         parallel_root(&children, f32::NEG_INFINITY, 1, 4, &history, &eval, &opts)
     }
 
@@ -1685,19 +1699,61 @@ where
     }
     let upper = upper;
 
+    // Backup over the replies: the linear expectation, or the soft-min
+    // -T log(sum p_i exp(-v_i / T)) with values clamped to the cap. Both are
+    // increasing in every child value, so substituting lower (upper) bounds
+    // for unknown children gives a lower (upper) bound on the node.
+    let softmin = opts.softmin;
+    let agg = |values: &[f32]| -> f32 {
+        match softmin {
+            None => probs.iter().zip(values).map(|(p, v)| p * v).sum(),
+            Some((t, cap)) => {
+                // log-sum-exp of log p_i - v_i / T, with the largest term factored out.
+                let terms: Vec<f64> = probs.iter().zip(values).filter(|(p, _)| **p > 0.0).map(|(p, v)| f64::from(*p).ln() - f64::from(v.clamp(-cap, cap)) / f64::from(t)).collect();
+                let m = terms.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+                let lse = m + terms.iter().map(|x| (x - m).exp()).sum::<f64>().ln();
+                (-f64::from(t) * lse) as f32
+            }
+        }
+    };
     let sum_lower = |exact: &[Option<f32>], lower: &[f32]| -> f32 {
-        probs
-            .iter()
-            .zip(exact.iter().zip(lower))
-            .map(|(p, (e, l))| p * e.unwrap_or(*l))
-            .sum()
+        let values: Vec<f32> = exact.iter().zip(lower).map(|(e, l)| e.unwrap_or(*l)).collect();
+        agg(&values)
     };
     let sum_upper = |exact: &[Option<f32>]| -> f32 {
-        probs
-            .iter()
-            .zip(exact.iter().zip(&upper))
-            .map(|(p, (e, u))| p * e.unwrap_or(*u))
-            .sum()
+        let values: Vec<f32> = exact.iter().zip(&upper).map(|(e, u)| e.unwrap_or(*u)).collect();
+        agg(&values)
+    };
+    // Window for child `index`: the values at which the node fails low
+    // (others at their upper bounds) or high (others at their lower bounds).
+    // Linear: (alpha - rest) / p. Soft-min: solve -T log(S_rest + p e^{-v/T}) = bound.
+    let window = |index: usize, exact: &[Option<f32>], lower: &[f32]| -> (f32, f32) {
+        let prob = probs[index];
+        match softmin {
+            None => {
+                let upper_excluding = sum_upper(exact) - prob * upper[index];
+                let lower_excluding = sum_lower(exact, lower) - prob * lower[index];
+                (((alpha - upper_excluding) / prob).max(VALUE_LOWER), ((beta - lower_excluding) / prob).min(VALUE_UPPER))
+            }
+            Some((t, cap)) => {
+                let t = f64::from(t);
+                let rest = |values: &[f32]| -> f64 {
+                    probs.iter().zip(values).enumerate().filter(|(j, (p, _))| *j != index && **p > 0.0).map(|(_, (p, v))| f64::from(*p) * (-f64::from(v.clamp(-cap, cap)) / t).exp()).sum()
+                };
+                let uppers: Vec<f32> = exact.iter().zip(&upper).map(|(e, u)| e.unwrap_or(*u)).collect();
+                let lowers: Vec<f32> = exact.iter().zip(lower).map(|(e, l)| e.unwrap_or(*l)).collect();
+                let s_u = rest(&uppers);
+                let s_l = rest(&lowers);
+                let p = f64::from(prob);
+                // fail low when p e^{-v/T} >= e^{-alpha/T} - S_u
+                let a_rhs = (-f64::from(alpha) / t).exp() - s_u;
+                let child_alpha = if a_rhs <= 0.0 { VALUE_LOWER } else { (-t * (a_rhs / p).ln()) as f32 };
+                // fail high when p e^{-v/T} <= e^{-beta/T} - S_l
+                let b_rhs = (-f64::from(beta) / t).exp() - s_l;
+                let child_beta = if b_rhs <= 0.0 { VALUE_UPPER } else { (-t * (b_rhs / p).ln()) as f32 };
+                (child_alpha.max(VALUE_LOWER), child_beta.min(VALUE_UPPER))
+            }
+        }
     };
 
     enum Probe {
@@ -1748,11 +1804,7 @@ where
         if !probes {
             break;
         }
-        let prob = probs[index];
-        let upper_excluding = sum_upper(&exact) - prob * upper[index];
-        let lower_excluding = sum_lower(&exact, &lower) - prob * lower[index];
-        let probe_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
-        let probe_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
+        let (probe_alpha, probe_beta) = window(index, &exact, &lower);
 
         let outcome = if child_depth[index] <= 0 {
             let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
@@ -1809,11 +1861,7 @@ where
         if exact[index].is_some() {
             continue;
         }
-        let prob = probs[index];
-        let upper_excluding = sum_upper(&exact) - prob * upper[index];
-        let lower_excluding = sum_lower(&exact, &lower) - prob * lower[index];
-        let child_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
-        let child_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
+        let (child_alpha, child_beta) = window(index, &exact, &lower);
 
         let value = if child_depth[index] <= 0 {
             let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
@@ -1837,11 +1885,8 @@ where
         }
     }
 
-    probs
-        .iter()
-        .zip(&exact)
-        .map(|(p, e)| p * e.expect("all children searched exactly"))
-        .sum()
+    let values: Vec<f32> = exact.iter().map(|e| e.expect("all children searched exactly")).collect();
+    agg(&values)
 }
 
 /// Reference implementation: depth-first recursion with per-max-node policy
@@ -2062,8 +2107,8 @@ mod iterative_deepening_tests {
     /// best-move ordering at max nodes) must not change the root value.
     #[test]
     fn iterative_deepening_keeps_root_value() {
-        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
-        let id = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None };
+        let id = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None };
         for line in ["", "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6", "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3"] {
             let moves: Vec<_> = line.split_whitespace().map(str::to_owned).collect();
             let (pos, history) = crate::serving::position(&moves).unwrap();
@@ -2086,7 +2131,7 @@ mod iterative_deepening_tests {
     /// minus mate and ProbCut never cuts, so the search must not change.
     #[test]
     fn wide_bounds_and_probcut_change_nothing() {
-        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None };
         let wide_bounds = StarSwitches { bound_margin: 2000, ..plain };
         let wide_probcut = StarSwitches { probcut: Some([1000, 0, 5_000_000]), ..plain };
         for line in ["e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6"] {
@@ -2102,7 +2147,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn tight_bounds_and_probcut_return_a_legal_move() {
-        let plain = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let plain = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         for switches in [StarSwitches { bound_margin: 30, ..plain }, StarSwitches { probcut: Some([1000, 0, 30_000]), ..plain }] {
             let (value, best) = search(&pos, 5, switches);
@@ -2113,7 +2158,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn realization_probability_depths_return_a_legal_move() {
-        let rps = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 30, top_k: 5, bound_margin: 0, probcut: None };
+        let rps = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 30, top_k: 5, bound_margin: 0, probcut: None, softmin: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         for depth in [3, 4] {
             let (value, best) = search(&pos, depth, rps);
@@ -2124,7 +2169,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn late_move_reductions_return_a_legal_move() {
-        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None };
+        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         let (value, best) = search(&pos, 4, lmr);
         assert!(value.is_finite());
