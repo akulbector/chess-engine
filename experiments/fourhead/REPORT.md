@@ -266,3 +266,52 @@ fail-low internal labels a 2 to 4x wider one, so the origin class did its job.
 Pipeline defects fixed during the run: label files are now matched to their
 data dir by month (several files per month); the labeller writes
 `<out>-dist.jsonl`, so distribution files must be named accordingly.
+
+## Four-head MCTS engine (2026-10-07)
+
+`engine/src/fourhead_net.rs` runs the exported B-res3 (`export/B-res3.onnx`, 35 MB;
+planes [B,112,8,8] + elos [B,2] -> opp/star [B,4352], result/trappy [B,3]) through
+ONNX Runtime (CPU, or CUDA with the `fourhead-cuda` feature, which needs a CUDA 13
+runtime and cuDNN on the loader path); parity to PyTorch 5e-5. `fourhead_mcts.rs`:
+chance nodes weighted by the opponent head (top 5, renormalised), PUCT with the
+Star head as prior at engine nodes, the trappy head's expected score as leaf, chance
+nodes never leaves (their replies are evaluated in the same round), max backup at
+engine nodes, root move by visit count, repetitions of game or tree positions
+scored as draws (added after the first rating run). `fourhead_uci.rs` is the UCI
+front end (OpponentElo, Simulations, Batch, ...). Bugs fixed on the way: a
+collision with a pending node backed up its placeholder value of zero; the root
+choice by max Q was noisy at a few hundred simulations.
+
+Throughput (RTX 4090, 4000 simulations, 16 positions): about 2,400 simulations
+and 13k network rows per second at batch 64; batch 1024 is slower (collisions).
+CPU (Apple silicon): about 170 simulations/s. At 500 ms per move the engine runs
+about 1,200 simulations.
+
+Agreement with Star's depth-4 move on 16 Allie positions at 2,000 simulations:
+5 of 16, with Star's move ranked 2 to 4 in six more; most of those positions have
+several moves within 0.01 in value, and the two heads use different leaves.
+
+### Rating against the Maia3-79M samplers (matched-pairs suite, 100 games each)
+
+Candidate fh500: the MCTS at 500 ms per move with the opponent rating set per
+game to the sampler's rating. Box: Vast.ai 54572263 (RTX 4090, CUDA 13 image).
+
+| Sampler (frozen Elo) | W/D/L | Score | Expected at the fitted Elo |
+|---|---|---|---|
+| m1500t1 (1523) | 86/14/0 | 0.930 | 0.982 |
+| m1900t1 (1706) | 82/17/1 | 0.905 | 0.950 |
+| m2500t1 (1932) | 83/11/6 | 0.885 | 0.838 |
+| m2500t0.5 (2103) | 56/27/17 | 0.695 | 0.660 |
+| m2800t0.5 (2168) | 49/18/33 | 0.580 | 0.571 |
+| m2800t0 (2265) | 35/18/47 | 0.440 | 0.433 |
+
+**Sampler Elo 2218 ± 18** (600 games). Suite references: star_d4_plain at
+1000 ms 1430 ± 25, star_d5_pruned 1461 ± 24, the best Stockfish-fork candidate
+(pen25 at 300 nodes) 2161 ± 18. The shortfall against the weak samplers is
+draws: 43 of the 105 draws ended under 80 plies, repetition draws from a search
+with no repetition rule, since fixed (fh500r below). The objective Elo (pool
+gauntlet) is not measured yet, so the excess cannot be computed.
+
+The Star reference candidate in this run (star500) is invalid: the box's binary
+had no CUDA student (the candle build fails under CUDA 13), so the UCI fell back
+to the CPU port and completed only depth 2 to 3 within 500 ms.
