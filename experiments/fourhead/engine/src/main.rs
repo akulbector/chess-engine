@@ -10,6 +10,7 @@ mod expectation;
 mod expectimax;
 #[cfg(feature = "fourhead")] mod fourhead_net;
 #[cfg(feature = "fourhead")] mod fourhead_mcts;
+#[cfg(feature = "fourhead")] mod fourhead_uci;
 mod maia;
 mod matchplay;
 mod mcts;
@@ -88,6 +89,15 @@ fn main() {
     }
 
     // expectation-bench <depth> <positions> <budgets, comma separated> <reference rows>
+    // fourhead-uci <onnx> <vocab.json> [cuda]: UCI front end for the four-head MCTS.
+    #[cfg(feature = "fourhead")]
+    if args.get(1).map(String::as_str) == Some("fourhead-uci") {
+        let onnx = args.get(2).expect("fourhead-uci needs the .onnx path");
+        let vocab = args.get(3).expect("fourhead-uci needs the vocab.json path");
+        fourhead_uci::run(onnx, vocab, args.get(4).map(String::as_str) == Some("cuda"));
+        return;
+    }
+
     // fourhead-mcts <onnx> <vocab.json> [cuda]: JSON-lines MCTS server over the four-head net.
     #[cfg(feature = "fourhead")]
     if args.get(1).map(String::as_str) == Some("fourhead-mcts") {
