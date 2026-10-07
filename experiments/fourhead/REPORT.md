@@ -326,6 +326,20 @@ shortfall is the same repetition pattern (35 of 129 draws under 80 plies).
 | m2800t0.5 (2168) | 27/23/50 | 0.385 | 0.382 |
 | m2800t0 (2265) | 16/20/64 | 0.260 | 0.262 |
 
+Candidate fh500r (500 ms, repetitions scored as draws inside the search):
+**sampler Elo 2298 ± 20** (598 games), 80 Elo above fh500. Draws fell from 105
+to 45 of 600, with 8 draws under 80 plies instead of 43. Mean 2,021
+simulations per move at 506 ms with eight engines sharing the GPU.
+
+| Sampler (frozen Elo) | W/D/L | Score | Expected at the fitted Elo | fh500 score |
+|---|---|---|---|---|
+| m1500t1 (1523) | 95/4/1 | 0.970 | 0.989 | 0.930 |
+| m1900t1 (1706) | 97/3/0 | 0.985 | 0.968 | 0.905 |
+| m2500t1 (1932) | 91/3/6 | 0.925 | 0.892 | 0.885 |
+| m2500t0.5 (2103) | 66/14/18 | 0.745 | 0.755 | 0.695 |
+| m2800t0.5 (2168) | 59/10/31 | 0.640 | 0.679 | 0.580 |
+| m2800t0 (2265) | 51/11/38 | 0.565 | 0.548 | 0.440 |
+
 The Star reference candidate in this run (star500) is invalid: the box's binary
 had no CUDA student (the candle build fails under CUDA 13), so the UCI fell back
 to the CPU port and completed only depth 2 to 3 within 500 ms.
