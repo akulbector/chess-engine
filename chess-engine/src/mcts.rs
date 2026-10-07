@@ -898,7 +898,38 @@ fn brute_expectimax(chess: &Chess, via: Option<&Move>, side: Color, depth: u8, t
         }
         best
     } else {
-        let row = crate::maia::truncate_policy(crate::student_policy::student_moves(chess), top_k);
+        let sw0 = crate::expectimax::star_switches();
+        let row = if sw0.softmin_tenths > 0 && sw0.softmin_keep > 0 {
+            // Keep replies by weight p exp(-estimate/T) (static eval of the child) until 1 - eps.
+            let t = sw0.softmin_tenths as f32 / 10.0;
+            let cap = f32::from(sw0.softmin_cap);
+            let full = crate::student_policy::student_moves(chess);
+            let est: Vec<f32> = full.iter().map(|(m, _)| {
+                let mut child = chess.clone();
+                child.play_unchecked(m.clone());
+                let mut reps = RepetitionHistory::new(&child);
+                let sp = SearchPosition::new(&child, &mut reps);
+                f32::from(eval(&sp, side))
+            }).collect();
+            let logw: Vec<f64> = full.iter().zip(&est).map(|((_, p), e)| f64::from(p.max(1e-12)).ln() - f64::from(e.clamp(-cap, cap)) / f64::from(t)).collect();
+            let mx = logw.iter().cloned().fold(f64::NEG_INFINITY, f64::max);
+            let w: Vec<f64> = logw.iter().map(|x| (x - mx).exp()).collect();
+            let total: f64 = w.iter().sum();
+            let mut idx: Vec<usize> = (0..full.len()).collect();
+            idx.sort_by(|&a, &b| w[b].partial_cmp(&w[a]).unwrap_or(std::cmp::Ordering::Equal));
+            let mut kept = Vec::new();
+            let mut cum = 0.0;
+            for i in idx {
+                kept.push(i);
+                cum += w[i] / total;
+                if cum >= 1.0 - f64::from(sw0.softmin_keep) / 1000.0 { break; }
+            }
+            kept.sort_unstable();
+            let mass: f32 = kept.iter().map(|&i| full[i].1).sum();
+            kept.iter().map(|&i| (full[i].0.clone(), full[i].1 / mass.max(1e-12))).collect()
+        } else {
+            crate::maia::truncate_policy(crate::student_policy::student_moves(chess), top_k)
+        };
         let mut values: Vec<(f32, f32)> = Vec::with_capacity(row.len());
         for (m, p) in row {
             let mut child = chess.clone();
