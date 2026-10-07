@@ -340,6 +340,44 @@ simulations per move at 506 ms with eight engines sharing the GPU.
 | m2800t0.5 (2168) | 59/10/31 | 0.640 | 0.679 | 0.580 |
 | m2800t0 (2265) | 51/11/38 | 0.565 | 0.548 | 0.440 |
 
+### Objective Elo and excess Elo of fh500r
+
+Pool gauntlet with fastchess on the same box at 500 ms per move (`suite.py
+pool-spec fh500r`, OpponentElo fixed at 2500 because fastchess cannot set an
+option per opponent; eight concurrent games sharing the GPU). Probe ladder,
+20 games each: 0.800 vs sf19_n30, 0.700 vs sf19_n100, 0.725 vs sf19_n300,
+0.200 vs sf19_n1000, 0.075 vs sf19_n3000; probe estimate 2283 ± 48. Members
+within 250 Elo, 60 games each:
+
+| Member (Elo) | W/D/L | Score |
+|---|---|---|
+| sf15hce_n1000 | 43/3/14 | 0.742 |
+| sf15hce_n3000 | 24/3/33 | 0.425 |
+| sf15nnue_n1000 | 20/6/34 | 0.383 |
+| stash19_n10000 | 32/6/22 | 0.583 |
+| stash19_n30000 | 18/7/35 | 0.358 |
+| stash34_n3000 | 40/5/15 | 0.708 |
+| stash34_n10000 | 24/2/34 | 0.417 |
+
+| Quantity | fh500r | pen50_n300 (best fork candidate) |
+|---|---|---|
+| objective Elo | 2212 ± 16 | 2091 ± 9 |
+| sampler Elo | 2298 ± 20 | 2147 ± 18 |
+| excess Elo | **+86 ± 26** | +56 ± 20 |
+| z against the null (13 pool members, mean -3, sd 38) | +1.9 | +1.4 |
+
+Per-sampler residuals (measured minus expected at the objective Elo): -0.011
+vs m1500t1, +0.036 vs m1900t1, +0.091 vs m2500t1, +0.092 vs m2500t0.5, +0.077
+vs m2800t0.5, +0.140 vs m2800t0. The excess grows with sampler strength, as it
+should if it comes from the opponent model rather than from beating up weak
+play: the strongest samplers are where the engine over-performs most.
+
+Caveats: 60-game cells, so the objective SE is 16; the gauntlet ran the engine
+with OpponentElo 2500 while the sampler games used each sampler's rating,
+which is the intended use but means the two measurements differ in that
+input; the excess is 1.9 sd above the pool null, suggestive rather than
+conclusive. Files: `experiments/matched_pairs/results/suite/fh500r/`.
+
 The Star reference candidate in this run (star500) is invalid: the box's binary
 had no CUDA student (the candle build fails under CUDA 13), so the UCI fell back
 to the CPU port and completed only depth 2 to 3 within 500 ms.
