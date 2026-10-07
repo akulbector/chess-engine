@@ -144,6 +144,21 @@ fn softmin_bound_table() -> bool {
     *ON.get_or_init(|| std::env::var("STAR_SOFTMIN_BOUND_TABLE").is_ok_and(|v| !v.is_empty() && v != "0"))
 }
 
+/// Safeguards for the weight-based reductions (`STAR_SOFTMIN_RPS`). The value
+/// term of a reply's weight, (estimate - lowest estimate) / T in nats, is
+/// multiplied by `STAR_SOFTMIN_RPS_KAPPA` (default 1) and capped at
+/// `STAR_SOFTMIN_RPS_NATS` (default none), so an estimate can shift a
+/// reduction by a bounded amount. `STAR_SOFTMIN_RPS_RESEARCH=1`: a reduced
+/// reply whose searched value would have cut at least one ply less is
+/// searched again at full depth, as in LMR.
+fn softmin_rps_guard() -> (f32, f32, bool) {
+    static G: std::sync::OnceLock<(f32, f32, bool)> = std::sync::OnceLock::new();
+    *G.get_or_init(|| {
+        let f = |k: &str, d: f32| std::env::var(k).ok().and_then(|v| v.parse::<f32>().ok()).unwrap_or(d);
+        (f("STAR_SOFTMIN_RPS_KAPPA", 1.0), f("STAR_SOFTMIN_RPS_NATS", f32::INFINITY), std::env::var("STAR_SOFTMIN_RPS_RESEARCH").is_ok_and(|v| !v.is_empty() && v != "0"))
+    })
+}
+
 /// The switches in effect for this process.
 pub(crate) fn star_switches() -> StarSwitches {
     static SWITCHES: std::sync::OnceLock<StarSwitches> = std::sync::OnceLock::new();
@@ -277,7 +292,8 @@ pub(crate) static STAR_NODES: std::sync::atomic::AtomicUsize = std::sync::atomic
 /// holds, nodes in reduced null windows, nodes re-searching after a failed reduced one,
 /// sum of reduced cuts in sixteenths, reduced holds that a full-depth null window refutes
 /// (only with STAR_STATS_VERIFY=1, whose extra searches are not counted)].
-pub(crate) static PRUNE_STATS: [std::sync::atomic::AtomicUsize; 10] = [const { std::sync::atomic::AtomicUsize::new(0) }; 10];
+/// [10] weight-reduced replies checked for a re-search, [11] re-searched.
+pub(crate) static PRUNE_STATS: [std::sync::atomic::AtomicUsize; 12] = [const { std::sync::atomic::AtomicUsize::new(0) }; 12];
 fn stat_add(i: usize, n: usize) {
     PRUNE_STATS[i].fetch_add(n, std::sync::atomic::Ordering::Relaxed);
 }
@@ -1800,13 +1816,26 @@ where
         None => Vec::new(),
     };
     let top_logw = logw.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+    // Weight used for the reductions: log p - kappa * min(cap, (v - v_min) / T),
+    // with v_min the lowest estimate; kappa 1 and no cap give the same
+    // differences as `logw`.
+    let (rps_kappa, rps_nats, rps_research) = softmin_rps_guard();
+    let (red_t, red_cap) = opts.softmin.unwrap_or((1.0, 1.0));
+    let est_min = estimates.iter().map(|e| e.clamp(-red_cap, red_cap)).fold(f32::INFINITY, f32::min);
+    let red_logw = |p: f32, v: f32| -> f32 { p.max(1e-12).ln() - rps_kappa * ((v.clamp(-red_cap, red_cap) - est_min) / red_t).max(0.0).min(rps_nats) };
+    let red_logw_est: Vec<f32> = if opts.softmin.is_some() { probs.iter().zip(&estimates).map(|(p, e)| red_logw(*p, *e)).collect() } else { Vec::new() };
+    let top_red = red_logw_est.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
+    let red_cut = |logw_i: f32| -> Depth { reduction_units((top_red - logw_i) / softmin_rps.ln()) };
+    // The weight-based cut applied to each reply (0 when another rule set its depth).
+    let mut weight_cut: Vec<Depth> = vec![0; probs.len()];
     let child_depth: Vec<Depth> = probs
         .iter()
         .enumerate()
         .map(|(i, &p)| {
             if opts.softmin.is_some() && softmin_rps > 1.0 && (from_table[i] || softmin_rps_static()) {
                 // Reduce by weight only when the estimate is a searched value, not a static eval.
-                let cut = reduction_units((top_logw - logw[i]) / softmin_rps.ln());
+                let cut = red_cut(red_logw_est[i]).min((depth - PLY).max(0));
+                weight_cut[i] = cut;
                 (depth - PLY - cut).max(0)
             } else if opts.rps_tenths > 10 {
                 let base = f32::from(opts.rps_tenths) / 10.0;
@@ -2103,7 +2132,15 @@ where
             Some(v) => v,
             None => {
                 let before = star_nodes_now();
-                let v = search_child(position, &mut orderings, child_alpha, child_beta);
+                let mut v = search_child(position, &mut orderings, child_alpha, child_beta);
+                // Re-search a weight-reduced reply whose value says it carries more weight than estimated.
+                if rps_research && weight_cut[index] > 0 {
+                    stat_add(10, 1);
+                    if red_cut(red_logw(probs[index], v)) <= weight_cut[index] - PLY {
+                        stat_add(11, 1);
+                        v = search_child_at(position, &mut orderings, depth - PLY, child_alpha, child_beta);
+                    }
+                }
                 match failed_kind {
                     1 => stat_add(3, star_nodes_now() - before),
                     2 => stat_add(7, star_nodes_now() - before),

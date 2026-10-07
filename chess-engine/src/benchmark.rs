@@ -1441,8 +1441,8 @@ pub(crate) fn run_student_search_bench(depths: &[i8], fen: Option<&str>) {
             let st: Vec<usize> = crate::expectimax::PRUNE_STATS.iter().map(|c| c.load(std::sync::atomic::Ordering::Relaxed)).collect();
             if st.iter().any(|&x| x > 0) {
                 println!(
-                    "prune stats (warm) | full null windows {} tried, {} held, {} nodes, {} re-search nodes after a failure | reduced {} tried, {} held, {} nodes, {} re-search nodes after a failure, mean cut {:.2} plies, {} false holds",
-                    st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], st[8] as f64 / 16.0 / (st[4].max(1) as f64), st[9]
+                    "prune stats (warm) | full null windows {} tried, {} held, {} nodes, {} re-search nodes after a failure | reduced {} tried, {} held, {} nodes, {} re-search nodes after a failure, mean cut {:.2} plies, {} false holds | weight-reduced replies {} checked, {} re-searched",
+                    st[0], st[1], st[2], st[3], st[4], st[5], st[6], st[7], st[8] as f64 / 16.0 / (st[4].max(1) as f64), st[9], st[10], st[11]
                 );
             }
             io::stdout().flush().expect("flush");

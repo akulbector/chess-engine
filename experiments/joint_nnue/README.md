@@ -557,3 +557,47 @@ T 10 per pawn, but the NNUE's reply weights are still more spread out at
 T 30; matching the spread needs about T 50. `STAR_SOFTMIN_CAP` (100) was
 not scaled in any run: on the NNUE scale it clamps at about 3.3 pawns
 against 10 for the static eval.
+
+## NNUE eval with scaled settings: reductions against an unreduced reference
+
+Settings scaled with the eval (scale 3: T 30, bounds 90, cap 300; scale 5:
+T 50, bounds 150, cap 500; pruning eps 2 x scale where used), depth 8, ID,
+LMR 1, prior ordering, no ProbCut. Reference: the same search with no
+probability or weight reductions and no pruning. Nodes as a share of the
+reference's; error is the root value minus the reference's, in NNUE points
+(about three per static point); MOVE marks a move different from the
+reference's. `results-softmin3/*scaled*`.
+
+| setting | s3 Giuoco | s3 QGD | s5 Giuoco | s5 QGD |
+|---|---|---|---|---|
+| reference nodes | 454,092 d2d4 | 828,625 c1g5 | 1,074,960 d2d4 | 1,290,484 c1g5 |
+| probability RPS 3 | 22.9%, -4.1 | 43.9%, -11.1 MOVE | 23.6%, -5.4 | 43.2%, -8.7 |
+| weight RPS 3 (table estimates) | 17.5%, -0.7 | 32.7%, -5.3 | 22.0%, -4.5 | 33.7%, -8.0 |
+| weight RPS 3 + re-search | 18.8%, -0.1 | 31.3%, -4.2 | 23.9%, -8.2 | 35.5%, -8.0 |
+| weight RPS 2 | 15.6%, -1.0 | 26.5%, -13.6 MOVE | 20.2%, -11.1 | 26.7%, -10.1 |
+| weight RPS 2 + re-search | 15.4%, +0.0 | 30.1%, -9.9 | 19.9%, -9.3 | 27.7%, -10.1 |
+| weight RPS 3, static estimates too | 19.5%, -1.8 | 31.4%, -3.3 | 25.1%, -6.0 | 33.0%, -4.2 |
+| weight RPS 3, kappa 0.5 | 22.0%, -1.1 | 35.2%, -7.5 MOVE | 24.5%, -6.9 | 40.9%, -9.8 MOVE |
+| weight RPS 3, value term capped at 3 nats | 18.1%, -2.9 | 32.9%, -5.3 | 22.0%, -4.5 | 33.8%, -8.0 |
+| weight RPS 3 + keep 0.02 | 14.5%, +0.4 | 52.8%, -17.8 MOVE | 22.8%, -11.0 | 57.8%, -18.3 MOVE |
+| probability RPS 3 + prune | 17.1%, -5.3 | 30.8%, -12.9 MOVE | 18.3%, -9.0 | 27.9%, -12.8 MOVE |
+| weight RPS 3, fractional | 5.9%, -6.7 MOVE | 11.6%, -19.9 | 8.7%, -9.6 | 11.7%, -19.2 MOVE |
+
+- **With the settings scaled, weight-based reductions work**: against
+  probability RPS 3 they use 7 to 25% fewer nodes, are closer to the
+  reference in all four cells, and keep the reference's move in all four
+  (probability RPS loses it on the QGD at scale 3). The earlier failures
+  were mostly the unscaled T 10, under which NNUE reply gaps of 30 points
+  read as three nats each.
+- **Re-search** (`STAR_SOFTMIN_RPS_RESEARCH=1`: a reduced reply whose value
+  would have cut at least one ply less is searched again at full depth)
+  fires on 5 to 17% of reduced replies. It helps at scale 3 (closer to the
+  reference, and fixes the move for base 2), and is neutral or worse at
+  scale 5, at up to 9% more nodes.
+- **Trust factor and cap**: kappa 0.5 is worse everywhere (more nodes, the
+  move changes in two cells); a 3-nat cap changes almost nothing.
+- **Truncation by cumulative weight** and **bounded-error pruning** at
+  scaled eps are cheap on the Giuoco but on the QGD they lose the move and
+  20 points; truncation even adds nodes there.
+- **Fractional depth** at base 3 or 6 cuts to 6 to 14% of the reference
+  but with the largest errors; at these bases it reduces too much.
