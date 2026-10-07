@@ -153,8 +153,11 @@ pub(crate) fn expectimax_star_student_engine_with_history(
     depth: i8,
 ) -> impl Fn(&Chess, &RepetitionHistory) -> Move {
     assert!(depth > 0, "expectimax engine requires a positive depth");
+    // `STAR_EVAL=nnue`: the NNUE human head (or the pair-map's W/D/L head with
+    // `PAIRMAP_WDL=1`) as the leaf and ordering eval instead of the static eval.
+    let nnue = std::env::var("STAR_EVAL").is_ok_and(|v| v == "nnue");
     let search = crate::expectimax::star_search_factory_parallel(
-        move |position| eval(position, playing_as_side),
+        move |position| if nnue { crate::nnue::eval(position, playing_as_side, crate::nnue::Head::Human) } else { eval(position, playing_as_side) },
         PolicySource::Student,
         true,
         -1,

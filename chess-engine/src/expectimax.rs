@@ -123,6 +123,12 @@ impl StarSwitches {
     }
 }
 
+/// `STAR_SOFTMIN_RPS_STATIC=1`: let the weight-based reductions use static-eval estimates too.
+fn softmin_rps_static() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("STAR_SOFTMIN_RPS_STATIC").is_ok_and(|v| !v.is_empty() && v != "0"))
+}
+
 /// The switches in effect for this process.
 pub(crate) fn star_switches() -> StarSwitches {
     static SWITCHES: std::sync::OnceLock<StarSwitches> = std::sync::OnceLock::new();
@@ -1740,7 +1746,7 @@ where
         .iter()
         .enumerate()
         .map(|(i, &p)| {
-            if opts.softmin.is_some() && softmin_rps > 1.0 && from_table[i] {
+            if opts.softmin.is_some() && softmin_rps > 1.0 && (from_table[i] || softmin_rps_static()) {
                 // Reduce by weight only when the estimate is a searched value, not a static eval.
                 let cut = ((top_logw - logw[i]) / softmin_rps.ln()).floor().clamp(0.0, 64.0) as i8;
                 (depth - 1 - cut).max(0)

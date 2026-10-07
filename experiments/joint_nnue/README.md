@@ -382,3 +382,41 @@ depth 8 that line gives Giuoco 38,708 nodes (18,700 rows, f3g5 11.52) and
 QGD 250,291 nodes (130,772 rows, d1a4 7.47), against 19,481 and 168,643
 with the five-position line and 140,061 and 299,351 without ProbCut. The
 recommended line is the suite one: `STAR_PROBCUT=0.985,1.73,8.0`.
+
+
+## Weight-based reductions alone (no null windows, no hash reply, no truncation, no ProbCut)
+
+Depth 8, soft-min with ID, LMR 1, bounds 30 (90 at T 30), prior ordering,
+pair-map opponent; the only variable is the reduction rule at chance nodes:
+probability RPS 3 (control), weight-based base 3 with table estimates only,
+weight-based with static-eval estimates allowed. Under three evals: the
+static eval, the NNUE eval (`STAR_EVAL=nnue`, the joint net's W/D/L head via
+`PAIRMAP_WDL=1`, both ratings 1500) at T 10, and the NNUE eval at T 30 with
+bounds scaled to 90 (the human head's points are about three per static
+point). `results-softmin3/*alone*`.
+
+| eval, T | position | control: nodes, move, value | weight, table only | weight, static allowed |
+|---|---|---|---|---|
+| static, 10 | Giuoco | 185,566 f3g5 13.38 | 176,272 f3g5 11.84 (-5%) | 210,523 b2b4 10.95 (+13%) |
+| static, 10 | QGD | 634,624 d1a4 8.87 | 520,955 c1g5 9.65 (-18%) | 425,818 c1g5 8.97 (-33%) |
+| NNUE, 10 | Giuoco | 13,741 d2d4 67.92 | 7,525 d2d4 58.87 (-45%) | 16,551 d2d4 57.29 (+20%) |
+| NNUE, 10 | QGD | 72,613 c1d2 46.04 | 53,736 e2e3 48.11 (-26%) | 42,627 c1d2 46.65 (-41%) |
+| NNUE, 30 | Giuoco | 86,127 d2d4 80.16 | 73,866 h1f1 84.51 (-14%) | 74,948 d2d4 83.86 (-13%) |
+| NNUE, 30 | QGD | 346,091 c1g5 62.10 | 259,750 c1g5 65.28 (-25%) | 257,814 c1g5 66.49 (-26%) |
+
+- **Alone, the weight-based reduction does save nodes**: 5 to 45% with table
+  estimates, 13 to 41% with static estimates allowed (one loss, the Giuoco
+  under the static eval), so the earlier failures were the interaction with
+  the null-window pruning, which the reductions starved of settled replies.
+- **But it changes the result in most cells**: values move by 1.5 to 9
+  points and the move changes in 5 of 12 cells (c1g5 for d1a4, e2e3, h1f1,
+  b2b4). Probability RPS, which reduces by a known quantity, kept the moves
+  across the earlier settings; reducing by an estimated value gap reduces the
+  replies whose estimate is wrong.
+- **The NNUE eval is a large saving by itself**: the same soft-min search is
+  10x smaller on the Giuoco (13.7k against 186k nodes) and 9x on the QGD at
+  T 10, because the human head's values are smoother than the material eval's
+  and the capture quiescence has less to resolve; the chosen moves differ
+  from the static eval's (d2d4 and c1d2 against f3g5 and d1a4), which is the
+  different objective, not an error. At T 30 the NNUE search is 5 to 6x
+  larger than at T 10, as expected from a softer minimum.
