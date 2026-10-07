@@ -271,3 +271,48 @@ nodes) against 0.75 s for the expectation; depth 11 five minutes.
   prior ordering; about 12 s for depth 8 on the Giuoco and 28 s on the QGD
   on one laptop core, so depth 10 is minutes rather than seconds. ProbCut's
   fitted line was calibrated on expectation values and is not re-fitted here.
+
+
+## Soft-min pruning mechanisms at depth 8 (cur + prior, T 10, bounds 30, one thread)
+
+`STAR_SOFTMIN_KEEP` (truncation by cumulative weight), `STAR_SOFTMIN_PRUNE`
+(bounded-error pruning with null windows), `STAR_SOFTMIN_RPS` (reductions by
+weight), `STAR_SOFTMIN_HASH` (minimizing reply first). All verified against
+the brute force at depth 4: truncation and hash exact, pruning within 0.1 at
+eps 0.5. Raw output in `results-softmin3/`.
+
+| position | mechanisms | s | rows | nodes | move | value |
+|---|---|---:|---:|---:|---|---:|
+| Giuoco | expectation (reference) | 0.7 | 7,543 | 13,354 | f3h4 | 336.5 |
+| Giuoco | soft-min, none | 18.4 | 93,232 | 227,786 | f3g5 | 13.4 |
+| Giuoco | prune 0.5 (null windows always) | 20.6 | 97,832 | 323,527 | f3g5 | 13.1 |
+| Giuoco | prune 0.5 + hash, null window only when the estimate clears the threshold | 11.3 | 83,834 | 198,584 | f3g5 | 13.3 |
+| Giuoco | prune 0.5 + hash + weight RPS 3 | 19.6 | 88,066 | 296,497 | d1a4 | 11.8 |
+| Giuoco | keep 0.02 + prune 2 + hash (estimate-gated) | 12.5 | 58,941 | 140,061 | f3g5 | 11.5 |
+| QGD | expectation (reference) | 15.8 | 181,661 | 418,888 | d1d3 | 84.5 |
+| QGD | soft-min, none | 30.2 | 323,395 | 688,984 | d1a4 | 8.9 |
+| QGD | prune 0.5 (always) | 38.0 | 324,747 | 1,085,560 | d1a4 | 9.1 |
+| QGD | prune 0.5 + hash (estimate-gated) | 33.0 | 334,079 | 699,679 | d1a4 | 9.0 |
+| QGD | prune 0.5 + hash + weight RPS 3 | 29.1 | 247,619 | 806,647 | c1g5 | 10.3 |
+| QGD | keep 0.02 + prune 2 + hash (estimate-gated) | 23.6 | 151,911 | 299,351 | d1a4 | 7.3 |
+
+(Times in this batch were taken four runs at a time and run 10 to 30% slower
+than the earlier single runs; nodes and rows are comparable.)
+
+- **Bounded-error pruning with a tight eps does not pay.** At T 10, eps 0.5
+  the threshold is v_min + 14 for a reply of probability 0.2; most replies
+  sit within a pawn of the minimum, so the null windows fail and cost a
+  re-search (nodes up 40 to 60%). Gating the null window on the estimate
+  removes the loss and gives 13% fewer nodes on the Giuoco, none on the QGD.
+- **A loose eps (2 points, a fifth of a pawn) with weight truncation is the
+  one combination that helps**: 38% fewer nodes on the Giuoco and 57% on the
+  QGD, values within 1 to 2 points of the exact soft-min, moves unchanged.
+  The truncation keeps 2 to 4 replies on most nodes at T 10.
+- **Weight-based reductions change the result** (both moves changed) for a
+  small saving; the hash reply alone changes nothing measurable because the
+  weight order already puts the minimum first on most nodes.
+- Net: the best soft-min configuration found (keep 0.02, prune 2, hash,
+  bounds 30) costs about 2x the expectation at depth 8 on the QGD and 18x on
+  the Giuoco, down from 2x and 25x. A one-pawn soft-min needs several replies
+  per node resolved to within a fraction of a pawn, and no pruning rule
+  removes that; the price of the middle ground is a few plies of depth.

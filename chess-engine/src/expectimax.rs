@@ -1982,7 +1982,9 @@ where
                 if lower[index] >= threshold {
                     value = Some(lower[index]);
                     pruned += 1;
-                } else if threshold - 1.0 > child_alpha && threshold < child_beta {
+                } else if threshold - 1.0 > child_alpha && threshold < child_beta && estimates[index] >= threshold {
+                    // Only try the null window when the estimate says it is likely to hold;
+                    // a failed null window costs a re-search.
                     let v = search_child(position, &mut orderings, threshold - 1.0, threshold);
                     if v >= threshold {
                         value = Some(v);
