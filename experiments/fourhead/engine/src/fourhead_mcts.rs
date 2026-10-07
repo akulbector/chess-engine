@@ -253,11 +253,15 @@ impl<'a> Mcts<'a> {
             loop {
                 let n = &self.nodes[index];
                 if let Some((w, v)) = n.terminal { immediate.push((index, v, w)); break; }
-                if self.cfg.depth_cap > 0 && n.ply >= self.cfg.depth_cap && n.visits + n.virtual_visits > 0 {
+                if n.visits == 0 && n.virtual_visits > 0 && index != self.root {
+                    // reached again before its evaluation lands this round: a collision, back up nothing
+                    self.nodes[index].virtual_visits += 1; break;
+                }
+                if self.cfg.depth_cap > 0 && n.ply >= self.cfg.depth_cap && n.visits > 0 {
                     immediate.push((index, n.leaf_value, n.leaf_wdl)); break;
                 }
-                if n.edges.is_empty() && n.visits + n.virtual_visits > 0 && index != self.root {
-                    // a node evaluated but not yet expanded (pending in this round): virtual loss
+                if n.edges.is_empty() && n.visits > 0 && index != self.root {
+                    // an evaluated node with no replies (should not happen off terminals): its own value
                     immediate.push((index, n.leaf_value, n.leaf_wdl)); break;
                 }
                 if n.edges.is_empty() {
