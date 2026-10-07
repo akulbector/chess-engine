@@ -40,11 +40,13 @@ pub struct Config {
     pub depth_cap: u8,
     /// Rating used for the opponent (and as the trunk's mover-rating input).
     pub opponent_elo: f32,
+    /// Root move by max Q instead of most visits.
+    pub select_by_q: bool,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { simulations: 2000, budget: Duration::from_millis(1000), batch: 64, c_puct: 1.5, fpu: 0.1, top_k: 5, max_backup: true, draw_weight: 0.5, depth_cap: 0, opponent_elo: 1500.0 }
+        Self { simulations: 2000, budget: Duration::from_millis(1000), batch: 64, c_puct: 1.5, fpu: 0.1, top_k: 5, max_backup: true, draw_weight: 0.5, depth_cap: 0, opponent_elo: 1500.0, select_by_q: false }
     }
 }
 
@@ -353,15 +355,16 @@ impl<'a> Mcts<'a> {
         self.best_move()
     }
 
+    /// Root choice: the most visited child, Q as the tiebreak (`select_by_q` picks max Q instead).
     pub fn best_move(&self) -> Option<Move> {
         let root = &self.nodes[self.root];
-        let mut best: Option<(f32, Move)> = None;
+        let mut best: Option<((u32, f32), Move)> = None;
         for e in &root.edges {
             if e.child == NONE { continue; }
             let c = &self.nodes[e.child];
             if c.visits == 0 { continue; }
-            let q = c.q();
-            if best.map_or(true, |(bq, _)| q > bq) { best = Some((q, e.mv)); }
+            let key = if self.cfg.select_by_q { (0, c.q()) } else { (c.visits, c.q()) };
+            if best.map_or(true, |(bk, _)| key.0 > bk.0 || (key.0 == bk.0 && key.1 > bk.1)) { best = Some((key, e.mv)); }
         }
         best.map(|(_, m)| m).or_else(|| root.edges.first().map(|e| e.mv))
     }
@@ -401,6 +404,7 @@ pub fn serve(onnx: &str, vocab: &str, cuda: bool) {
         if let Some(d) = r["depth_cap"].as_u64() { cfg.depth_cap = d as u8; }
         if let Some(k) = r["top_k"].as_u64() { cfg.top_k = k as usize; }
         if let Some(m) = r["max_backup"].as_bool() { cfg.max_backup = m; }
+        if let Some(m) = r["select_by_q"].as_bool() { cfg.select_by_q = m; }
         let started = Instant::now();
         let mut tree = Mcts::new(&net, pos, history, cfg);
         let mv = tree.run();

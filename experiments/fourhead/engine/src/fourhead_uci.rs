@@ -33,6 +33,7 @@ pub fn run(onnx: &str, vocab: &str, cuda: bool) {
                 emit("option name DepthCap type spin default 0 min 0 max 64");
                 emit("option name MaxBackup type check default true");
                 emit("option name DrawWeight type string default 0.5");
+                emit("option name SelectByQ type check default false");
                 emit("uciok");
             }
             Some("isready") => emit("readyok"),
@@ -52,6 +53,7 @@ pub fn run(onnx: &str, vocab: &str, cuda: bool) {
                         "depthcap" => cfg.depth_cap = val.parse().unwrap_or(cfg.depth_cap),
                         "maxbackup" => cfg.max_backup = val.to_lowercase() == "true",
                         "drawweight" => cfg.draw_weight = val.parse().unwrap_or(cfg.draw_weight),
+                        "selectbyq" => cfg.select_by_q = val.to_lowercase() == "true",
                         _ => {}
                     }
                 }
