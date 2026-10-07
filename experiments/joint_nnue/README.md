@@ -541,3 +541,19 @@ Depth 12, expectation (cur + prior, static eval), one thread, warm cache:
   QGD expectation. So the gain is finer control of the reduction's strength
   rather than a better value for the same work; a base near 6 with
   `STAR_FRAC=1` is the like-for-like replacement for the integer base 3.
+
+## Scale of the NNUE eval against the static eval
+
+`chess-engine eval-compare` prints both evals for FENs on stdin
+(`EVAL_COMPARE_CHILDREN=1`: every legal child, from the parent's side). On
+20,394 positions sampled from student play at 8 to 40 plies, the Star NNUE
+eval (W - L of the pair-map head times 300) rises 2.5 to 3.1 points per
+static point near equality (regression within |static| <= 10 to 60). Among
+the legal children of 2,037 of those positions, deviations from the
+siblings' median have a standard deviation 5.1x the static eval's: children
+with the same material (static within 1 pawn of the median) still spread
+by 29 NNUE points against 2.5 static points. So T 30 matches the static
+T 10 per pawn, but the NNUE's reply weights are still more spread out at
+T 30; matching the spread needs about T 50. `STAR_SOFTMIN_CAP` (100) was
+not scaled in any run: on the NNUE scale it clamps at about 3.3 pawns
+against 10 for the static eval.

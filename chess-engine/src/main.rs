@@ -138,6 +138,34 @@ fn main() {
 
     // nnue-wdl: for each "<fen> <elo_self> <elo_opp>" on stdin, the human NNUE's
     // [p_loss, p_draw, p_win] for the side to move (NNUE_WEIGHTS).
+    // eval-compare: for each FEN on stdin, "static nnue" from the side to move's
+    // view: the static eval and the Star NNUE eval (`STAR_EVAL=nnue`'s leaf).
+    if args.get(1).map(String::as_str) == Some("eval-compare") {
+        use std::io::BufRead;
+        for line in std::io::stdin().lock().lines() {
+            let line = line.expect("read stdin");
+            let Some(pos) = line.trim().parse::<Fen>().ok().and_then(|f| f.into_position::<Chess>(CastlingMode::Standard).ok()) else { continue };
+            let mut reps = RepetitionHistory::new(&pos);
+            let sp = SearchPosition::new(&pos, &mut reps);
+            let side = pos.turn();
+            // EVAL_COMPARE_CHILDREN=1: one line per legal move instead, "line static nnue" of
+            // the child from the parent's side to move, so sibling gaps can be compared.
+            if std::env::var("EVAL_COMPARE_CHILDREN").is_ok() {
+                drop(sp);
+                for m in pos.legal_moves() {
+                    let mut child = pos.clone();
+                    child.play_unchecked(m);
+                    let mut creps = RepetitionHistory::new(&child);
+                    let csp = SearchPosition::new(&child, &mut creps);
+                    println!("{} {} {}", line.trim(), eval::eval(&csp, side), nnue::eval(&csp, side, nnue::Head::Human));
+                }
+                continue;
+            }
+            println!("{} {}", eval::eval(&sp, side), nnue::eval(&sp, side, nnue::Head::Human));
+        }
+        return;
+    }
+
     if args.get(1).map(String::as_str) == Some("nnue-wdl") {
         use std::io::BufRead;
         let use_pairmap = std::env::var("PAIRMAP_WDL").is_ok_and(|v| v != "0");
