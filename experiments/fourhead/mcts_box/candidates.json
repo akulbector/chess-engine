@@ -1,0 +1,51 @@
+{
+ "fh500": {
+  "cmd": [
+   "/workspace/fm/engine/target/release/chess-engine",
+   "fourhead-uci",
+   "/workspace/fm/export/B-res3.onnx",
+   "/workspace/fm/export/B-res3-vocab.json",
+   "cuda"
+  ],
+  "options": {
+   "Batch": 64
+  },
+  "movetime": 500,
+  "elo_option": "OpponentElo",
+  "family": "candidate"
+ },
+ "fh200": {
+  "cmd": [
+   "/workspace/fm/engine/target/release/chess-engine",
+   "fourhead-uci",
+   "/workspace/fm/export/B-res3.onnx",
+   "/workspace/fm/export/B-res3-vocab.json",
+   "cuda"
+  ],
+  "options": {
+   "Batch": 64
+  },
+  "movetime": 200,
+  "elo_option": "OpponentElo",
+  "family": "candidate"
+ },
+ "star500": {
+  "cmd": [
+   "/workspace/fm/engine/target/release/chess-engine",
+   "uci"
+  ],
+  "env": {
+   "STUDENT_WEIGHTS": "/workspace/fm/w192_e30_lr1e3.stu",
+   "STUDENT_DEVICE": "auto",
+   "STAR_ID": "1",
+   "STAR_RPS": "3"
+  },
+  "options": {
+   "MaxDepth": 6,
+   "OpeningVariety": false
+  },
+  "movetime": 500,
+  "elo_option": "StudentRating",
+  "family": "candidate"
+ }
+}
