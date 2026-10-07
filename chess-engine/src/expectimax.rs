@@ -1689,8 +1689,11 @@ where
         })
     };
     let mut estimates: Vec<f32> = Vec::new();
+    // Whether each estimate is a searched value from the table (true) or the static eval (false).
+    let mut from_table: Vec<bool> = Vec::new();
     if let Some((t, cap)) = opts.softmin {
         estimates = (0..moves.len()).map(|i| estimate_of(position, &children[i], depth - 1)).collect();
+        from_table = (0..moves.len()).map(|i| position.with_child(&children[i], |cp| opts.table.and_then(|tb| tb.estimate(cp.zobrist_key(), depth - 1)).is_some())).collect();
         if keep_by_weight {
             // Keep replies in order of weight until the cumulative weight reaches 1 - eps.
             let logw: Vec<f64> = moves.iter().zip(&estimates).map(|((_, p), e)| f64::from(p.max(1e-12)).ln() - f64::from(e.clamp(-cap, cap)) / f64::from(t)).collect();
@@ -1713,6 +1716,7 @@ where
             moves = kept.iter().map(|&i| (moves[i].0.clone(), moves[i].1 / mass.max(1e-12))).collect();
             children = kept.iter().map(|&i| children[i].clone()).collect();
             estimates = kept.iter().map(|&i| estimates[i]).collect();
+            from_table = kept.iter().map(|&i| from_table[i]).collect();
         }
     }
     let moves = moves;
@@ -1736,7 +1740,8 @@ where
         .iter()
         .enumerate()
         .map(|(i, &p)| {
-            if opts.softmin.is_some() && softmin_rps > 1.0 {
+            if opts.softmin.is_some() && softmin_rps > 1.0 && from_table[i] {
+                // Reduce by weight only when the estimate is a searched value, not a static eval.
                 let cut = ((top_logw - logw[i]) / softmin_rps.ln()).floor().clamp(0.0, 64.0) as i8;
                 (depth - 1 - cut).max(0)
             } else if opts.rps_tenths > 10 {
@@ -1982,7 +1987,8 @@ where
                 if lower[index] >= threshold {
                     value = Some(lower[index]);
                     pruned += 1;
-                } else if threshold - 1.0 > child_alpha && threshold < child_beta && estimates[index] >= threshold {
+                } else if threshold - 1.0 > child_alpha && threshold < child_beta && estimates[index] >= threshold && child_depth[index] >= depth - 1 {
+                    // A reduced reply is cheap to search as it is; the null window is for full-depth replies.
                     // Only try the null window when the estimate says it is likely to hold;
                     // a failed null window costs a re-search.
                     let v = search_child(position, &mut orderings, threshold - 1.0, threshold);

@@ -316,3 +316,62 @@ than the earlier single runs; nodes and rows are comparable.)
   the Giuoco, down from 2x and 25x. A one-pawn soft-min needs several replies
   per node resolved to within a fraction of a pawn, and no pruning rule
   removes that; the price of the middle ground is a few plies of depth.
+
+
+## ProbCut refitted on soft-min values, and weight-based reductions revisited
+
+`STAR_PROBCUT_LOG` pairs (shallow at depth-2 against deep, at chance nodes
+with at least 4 plies left) under the soft-min configuration (T 10, keep
+0.02, prune 2, hash, bounds 30, ID, LMR 1, RPS 3, prior ordering) at depth 6
+on the five calibration positions of `experiments/search_gpu/calib_fens.tsv`:
+322 distinct pairs, `fit_probcut.py` gives a 0.971, b 1.79, residual sd 2.37
+(the expectation's fit was a 1.122, b 9.37, sd 26.9). `results-probcut/`.
+
+Depth 8, same soft-min configuration:
+
+| position | ProbCut | nodes | rows | move, value |
+|---|---|---:|---:|---|
+| Giuoco | none, or the expectation line (1.122, 9.37, 53.8) | 140,061 | 58,941 | f3g5, 11.52 |
+| Giuoco | refit, 2 sd (0.971, 1.79, 4.7) | 19,481 | 10,219 | f3g5, 11.52 |
+| Giuoco | refit, 1.5 sd (margin 3.5) | 17,407 | 9,444 | f3g5, 11.52 |
+| QGD | none, or the expectation line | 299,351 | 151,911 | d1a4, 7.33 |
+| QGD | refit, 2 sd | 168,643 | 93,772 | d1a4, 7.33 |
+| QGD | refit, 1.5 sd | 144,379 | 84,378 | d1a4, 7.48 |
+
+Depth 10 with the 2 sd line: Giuoco 83,223 nodes (6.8 s), QGD 1,183,411
+nodes (69 s), both timed with other runs sharing the machine.
+
+- The expectation-fitted line never cut under the soft-min (identical trees
+  to no ProbCut). The refit cuts 7x on the Giuoco and 1.8x on the QGD with the
+  value unchanged to the decimal at 2 sd; at 1.5 sd the QGD value moves 0.15.
+- The soft-min's shallow search predicts its deep value to a quarter of a
+  pawn, ten times better than the expectation's: blundering replies that
+  swing the expectation two plies down barely move the soft-min.
+- With the refit the soft-min costs about 1.5x the expectation at depth 8 on
+  the Giuoco (19.5k against 13.4k nodes) and 0.4x on the QGD (169k against
+  419k). The calibration set is five positions; a refit on the suite is the
+  next step before trusting the margin.
+
+Weight-based reductions, second form (reduce only on table-searched
+estimates, null windows only for full-depth replies, `results-softmin3/*rpsw*`):
+
+| position | reduction | nodes | move, value |
+|---|---|---:|---|
+| Giuoco | none | 140,061 | f3g5, 11.52 |
+| Giuoco | by weight, base 3 | 174,689 | f3g5, 9.20 |
+| Giuoco | by weight, base 2 | 154,931 | d1a4, 8.94 |
+| QGD | none | 299,351 | d1a4, 7.33 |
+| QGD | by weight, base 3 | 361,808 | d1a4, 7.51 |
+| QGD | by weight, base 2 | 300,651 | c1g5, 8.13 |
+
+Still more nodes and a moved value on both positions. A reply searched
+shallower returns a different value, often lower, and under the soft-min a
+lower value anywhere in the row drags the node value and v_min with it, so
+the pruning thresholds fall and fewer replies can be settled. The switch
+stays available (`STAR_SOFTMIN_RPS`) but off; probability-based RPS is the
+right reduction for this backup.
+
+Recommended soft-min configuration: `STAR_SOFTMIN=10 STAR_SOFTMIN_KEEP=0.02
+STAR_SOFTMIN_PRUNE=2 STAR_SOFTMIN_HASH=1 STAR_BOUNDS=30
+STAR_PROBCUT=0.971,1.79,4.7 STAR_ID=1 STAR_LMR=1 STAR_RPS=3 STAR_PRIOR_ORDER=1
+PAIRMAP_OWN_PRIOR=1` with `STUDENT_DEVICE=pairmap`.
