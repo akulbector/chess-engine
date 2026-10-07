@@ -91,7 +91,7 @@ fn build_player(engine: &str, side: Color, depth: i8) -> Player {
         #[cfg(feature = "fourhead")]
         "fourhead-mcts" => {
             // Four-head network MCTS (fourhead_mcts.rs): FOURHEAD_ONNX, FOURHEAD_VOCAB, FOURHEAD_CUDA=1,
-            // MATCH_BUDGET_MS, MATCH_SIMS, MATCH_MCTS_BATCH, MAIA_ELO (opponent rating). The match
+            // MATCH_BUDGET_MS, MATCH_SIMS, MATCH_MCTS_BATCH, MAIA_ELO (opponent rating), MATCH_SOFTMIN_T. The match
             // closure sees no previous positions, so the net runs with a collapsed history.
             static NET: std::sync::OnceLock<crate::fourhead_net::FourHeadNet> = std::sync::OnceLock::new();
             let net = NET.get_or_init(|| crate::fourhead_net::FourHeadNet::load(
@@ -99,7 +99,8 @@ fn build_player(engine: &str, side: Color, depth: i8) -> Player {
                 std::env::var("FOURHEAD_CUDA").is_ok_and(|v| v == "1")).expect("load four-head net"));
             let cfg = crate::fourhead_mcts::Config {
                 simulations: env_or("MATCH_SIMS", 4000), budget: std::time::Duration::from_millis(env_or("MATCH_BUDGET_MS", 1000)),
-                batch: env_or("MATCH_MCTS_BATCH", 64), opponent_elo: env_or("MAIA_ELO", 1500.0), ..crate::fourhead_mcts::Config::default() };
+                batch: env_or("MATCH_MCTS_BATCH", 64), opponent_elo: env_or("MAIA_ELO", 1500.0), softmin_t: env_or("MATCH_SOFTMIN_T", 0.0),
+                ..crate::fourhead_mcts::Config::default() };
             Player::Search(Box::new(move |pos: &Chess, _h: &RepetitionHistory| {
                 let mut tree = crate::fourhead_mcts::Mcts::new(net, pos.clone(), Vec::new(), cfg.clone());
                 tree.run().unwrap_or_else(|| pos.legal_moves()[0])

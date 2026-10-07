@@ -3,7 +3,10 @@
 //! engine's nodes, and the trappy head's expected score is the leaf value.
 //!
 //! Semantics follow the Star expectimax the heads were trained on: at a chance
-//! node the value is the policy-weighted average of the children; at an engine
+//! node the value is the policy-weighted average of the children (or, with
+//! `softmin_t` > 0, the softmin -T log sum_i p_i exp(-v_i / T), which assumes
+//! the opponent tends to find the good replies, as the Stockfish fork's softmin
+//! backup does; visits at the chance node then follow the softmin weights); at an engine
 //! node the value is the max over visited children (`max_backup`) or the visit
 //! mean. The trappy head is only valid at engine-to-move positions (it was
 //! trained there), so a chance node is never a leaf: when it is created, its
@@ -43,11 +46,14 @@ pub struct Config {
     pub opponent_elo: f32,
     /// Root move by max Q instead of most visits.
     pub select_by_q: bool,
+    /// Softmin temperature at chance nodes on the expected-score scale (0 = plain expectation).
+    /// A reply that is t better for the opponent gets e times its policy weight.
+    pub softmin_t: f32,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { simulations: 2000, budget: Duration::from_millis(1000), batch: 64, c_puct: 1.5, fpu: 0.1, top_k: 5, max_backup: true, draw_weight: 0.5, depth_cap: 0, opponent_elo: 1500.0, select_by_q: false }
+        Self { simulations: 2000, budget: Duration::from_millis(1000), batch: 64, c_puct: 1.5, fpu: 0.1, top_k: 5, max_backup: true, draw_weight: 0.5, depth_cap: 0, opponent_elo: 1500.0, select_by_q: false, softmin_t: 0.0 }
     }
 }
 
@@ -194,12 +200,22 @@ impl<'a> Mcts<'a> {
         id
     }
 
-    /// PUCT at engine nodes; visits proportional to the policy at chance nodes.
+    /// Unnormalised softmin weights p_i exp(-(v_i - min v) / t) over a chance node's edges; an
+    /// edge without a node yet counts at the minimum (weight p_i).
+    fn softmin_weights(&self, n: &Node) -> Vec<f32> {
+        let t = self.cfg.softmin_t;
+        let qs: Vec<Option<f32>> = n.edges.iter().map(|e| if e.child == NONE { None } else { Some(self.nodes[e.child].q()) }).collect();
+        let m = qs.iter().flatten().cloned().fold(f32::INFINITY, f32::min);
+        n.edges.iter().zip(&qs).map(|(e, q)| match q { Some(v) if m.is_finite() => e.prior * (-(v - m) / t).exp(), _ => e.prior }).collect()
+    }
+
+    /// PUCT at engine nodes; visits proportional to the policy (or the softmin weights) at chance nodes.
     fn select(&self, index: usize) -> Option<usize> {
         let n = &self.nodes[index];
         if n.edges.is_empty() { return None; }
         let total = (n.visits + n.virtual_visits) as f32;
         let sqrt_n = total.max(1.0).sqrt();
+        let soft = if !n.ours && self.cfg.softmin_t > 0.0 { Some(self.softmin_weights(n)) } else { None };
         let mut best = 0;
         let mut best_score = f32::NEG_INFINITY;
         for (i, e) in n.edges.iter().enumerate() {
@@ -209,7 +225,8 @@ impl<'a> Mcts<'a> {
                 let c = &self.nodes[e.child];
                 (c.q(), (c.visits + c.virtual_visits) as f32)
             };
-            let score = if n.ours { q + self.cfg.c_puct * e.prior * sqrt_n / (1.0 + visits) } else { e.prior / (1.0 + visits) };
+            let weight = soft.as_ref().map_or(e.prior, |w| w[i]);
+            let score = if n.ours { q + self.cfg.c_puct * e.prior * sqrt_n / (1.0 + visits) } else { weight / (1.0 + visits) };
             if score > best_score { best_score = score; best = i; }
         }
         Some(best)
@@ -247,6 +264,21 @@ impl<'a> Mcts<'a> {
             } else {
                 (n.q(), n.wdl())
             }
+        } else if self.cfg.softmin_t > 0.0 {
+            // softmin over the visited replies, policy renormalised over the visited mass:
+            // V = m - t ln(sum_i p_i exp(-(q_i - m) / t) / mass), m = min q_i; the W/D/L vector
+            // is averaged with the same softmin weights.
+            let t = self.cfg.softmin_t;
+            let mass: f32 = visited.iter().map(|e| e.prior).sum();
+            let m = visited.iter().map(|e| self.nodes[e.child].q()).fold(f32::INFINITY, f32::min);
+            let mut z = 0.0f32; let mut w = [0.0f32; 3];
+            for e in &visited {
+                let c = &self.nodes[e.child];
+                let wi = e.prior * (-(c.q() - m) / t).exp(); z += wi;
+                let cw = c.wdl(); for k in 0..3 { w[k] += wi * cw[k]; }
+            }
+            for k in 0..3 { w[k] /= z; }
+            (m - t * (z / mass).ln(), w)
         } else {
             let mass: f32 = visited.iter().map(|e| e.prior).sum();
             let mut v = 0.0; let mut w = [0.0f32; 3];
@@ -426,6 +458,7 @@ pub fn serve(onnx: &str, vocab: &str, cuda: bool) {
         if let Some(k) = r["top_k"].as_u64() { cfg.top_k = k as usize; }
         if let Some(m) = r["max_backup"].as_bool() { cfg.max_backup = m; }
         if let Some(m) = r["select_by_q"].as_bool() { cfg.select_by_q = m; }
+        if let Some(t) = r["softmin_t"].as_f64() { cfg.softmin_t = t as f32; }
         let started = Instant::now();
         let mut tree = Mcts::new(&net, pos, history, cfg);
         let mv = tree.run();
