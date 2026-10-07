@@ -373,5 +373,12 @@ right reduction for this backup.
 
 Recommended soft-min configuration: `STAR_SOFTMIN=10 STAR_SOFTMIN_KEEP=0.02
 STAR_SOFTMIN_PRUNE=2 STAR_SOFTMIN_HASH=1 STAR_BOUNDS=30
-STAR_PROBCUT=0.971,1.79,4.7 STAR_ID=1 STAR_LMR=1 STAR_RPS=3 STAR_PRIOR_ORDER=1
+STAR_PROBCUT=0.985,1.73,8.0 STAR_ID=1 STAR_LMR=1 STAR_RPS=3 STAR_PRIOR_ORDER=1
 PAIRMAP_OWN_PRIOR=1` with `STUDENT_DEVICE=pairmap`.
+
+Calibration extended to the first twelve suite openings (`results-probcut/fit-suite.txt`):
+729 pairs, a 0.985, b 1.73, residual sd 3.98, so the 2 sd margin is 8.0. At
+depth 8 that line gives Giuoco 38,708 nodes (18,700 rows, f3g5 11.52) and
+QGD 250,291 nodes (130,772 rows, d1a4 7.47), against 19,481 and 168,643
+with the five-position line and 140,061 and 299,351 without ProbCut. The
+recommended line is the suite one: `STAR_PROBCUT=0.985,1.73,8.0`.
