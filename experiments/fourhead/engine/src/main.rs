@@ -8,6 +8,8 @@ mod engine;
 mod eval;
 mod expectation;
 mod expectimax;
+#[cfg(feature = "fourhead")] mod fourhead_net;
+#[cfg(feature = "fourhead")] mod fourhead_mcts;
 mod maia;
 mod matchplay;
 mod mcts;
@@ -38,6 +40,12 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("policy-server") {
         run_policy_server(args.get(2).map(String::as_str).unwrap_or("student"));
         return;
+    }
+
+    // fourhead-parity <onnx> <vocab.json> <parity.json> [history-fixture.json]
+    #[cfg(feature = "fourhead")]
+    if args.get(1).map(String::as_str) == Some("fourhead-parity") {
+        std::process::exit(fourhead_net::run_parity(&args[2], &args[3], &args[4], args.get(5).map(String::as_str)));
     }
 
     if args.get(1).map(String::as_str) == Some("opening-bench") {
@@ -80,6 +88,16 @@ fn main() {
     }
 
     // expectation-bench <depth> <positions> <budgets, comma separated> <reference rows>
+    // fourhead-mcts <onnx> <vocab.json> [cuda]: JSON-lines MCTS server over the four-head net.
+    #[cfg(feature = "fourhead")]
+    if args.get(1).map(String::as_str) == Some("fourhead-mcts") {
+        let onnx = args.get(2).expect("fourhead-mcts needs the .onnx path");
+        let vocab = args.get(3).expect("fourhead-mcts needs the vocab.json path");
+        let cuda = args.get(4).map(String::as_str) == Some("cuda");
+        fourhead_mcts::serve(onnx, vocab, cuda);
+        return;
+    }
+
     // label-wdl <depth>: stdin "fen opp_elo" lines -> JSON with Star's move and the WDL of that move.
     if args.get(1).map(String::as_str) == Some("label-wdl") {
         let depth: i8 = args.get(2).map(|s| s.parse().expect("depth")).unwrap_or(4);

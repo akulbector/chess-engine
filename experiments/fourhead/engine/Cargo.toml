@@ -12,8 +12,15 @@ candle-core = { version = "0.9", optional = true }
 candle-nn = { version = "0.9", optional = true }
 # Hand-written CUDA kernels for the student (feature `cuda`); same cudarc candle uses.
 cudarc = { version = "0.19", optional = true, default-features = false, features = ["std", "driver", "nvrtc", "cuda-version-from-build-system"] }
+# ONNX Runtime for the four-head network (feature `fourhead`; `fourhead-cuda` adds the CUDA
+# execution provider). ort-sys downloads prebuilt binaries: the `cuda` feature has no build for
+# aarch64-apple-darwin (only coreml/webgpu bundles exist there), so it is a separate feature;
+# on x86_64 Linux it resolves to the cuda13,tensorrt,nvrtx bundle and needs a CUDA 13 runtime.
+ort = { version = "2.0.0-rc.13", optional = true, features = ["download-binaries"] }
 
 [features]
 default = []
 candle = ["dep:candle-core", "dep:candle-nn"]
 cuda = ["candle", "candle-core/cuda", "candle-nn/cuda", "dep:cudarc"]
+fourhead = ["dep:ort"]
+fourhead-cuda = ["fourhead", "ort/cuda"]

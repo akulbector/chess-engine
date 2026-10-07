@@ -1,0 +1,44 @@
+{
+  "checkpoint": "runs/B-res3/checkpoint.pt",
+  "info": {
+    "arm": "B",
+    "keep": 4,
+    "ablation_kl_increase": [
+      0.7632792517542839,
+      0.21303658187389374,
+      0.17032366432249546,
+      0.16378354281187057,
+      0.1580267883837223,
+      0.11000688653439283,
+      0.2713453061878681,
+      0.15453980304300785,
+      0.1855528373271227,
+      0.526642695069313
+    ],
+    "kept_blocks": [
+      0,
+      1,
+      6,
+      9
+    ],
+    "parameters": 9480282,
+    "trunk_parameters": 9078324
+  },
+  "inputs": {
+    "planes": "[B,112,8,8] f32 Lc0 classical planes from the side to move",
+    "elos": "[B,2] f32 [mover, opponent]"
+  },
+  "outputs": {
+    "opp": "[B,4352] human-move logits, Maia vocab, mirrored frame (black to move: mirror ranks)",
+    "star": "[B,4352] Star-move logits (depth-4 root class)",
+    "result": "[B,3] [loss,draw,win] logits, mover as human",
+    "trappy": "[B,3] [loss,draw,win] logits, engine 2500 vs opponent rating"
+  },
+  "ort_vs_torch_max_abs_diff": {
+    "opp": 3.4332275390625e-05,
+    "star": 4.9591064453125e-05,
+    "result": 4.291534423828125e-06,
+    "trappy": 2.384185791015625e-06
+  },
+  "parity_positions": 64
+}
