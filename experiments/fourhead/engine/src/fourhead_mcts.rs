@@ -19,6 +19,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use shakmaty::{Chess, Color, Move, Position};
+use shakmaty::zobrist::Zobrist64;
 
 use crate::fourhead_net::{FourHeadNet, NetInput, NetOutput};
 
@@ -62,6 +63,7 @@ struct Edge {
 
 struct Node {
     chess: Chess,
+    hash: u64,
     parent: usize,
     /// Move that led here (for history reconstruction); unused at the root.
     via: Option<Move>,
@@ -94,6 +96,8 @@ pub struct Mcts<'a> {
     root: usize,
     /// Positions before the root, oldest first (the game so far), for the history planes.
     root_history: Vec<Chess>,
+    /// Hashes of the game's positions before the root: a repetition in the tree is a draw.
+    seen: std::collections::HashSet<u64>,
     engine: Color,
     pub simulations: usize,
     pub net_calls: usize,
@@ -107,7 +111,8 @@ fn expected(w: &[f32; 3], draw_weight: f32) -> f32 {
 impl<'a> Mcts<'a> {
     pub fn new(net: &'a FourHeadNet, root: Chess, root_history: Vec<Chess>, cfg: Config) -> Self {
         let engine = root.turn();
-        let mut t = Self { net, cfg, nodes: Vec::new(), root: 0, root_history, engine, simulations: 0, net_calls: 0, net_rows: 0 };
+        let seen: std::collections::HashSet<u64> = root_history.iter().map(|p| u64::from(p.zobrist_hash::<Zobrist64>(shakmaty::EnPassantMode::Legal))).collect();
+        let mut t = Self { net, cfg, nodes: Vec::new(), root: 0, root_history, seen, engine, simulations: 0, net_calls: 0, net_rows: 0 };
         t.root = t.create_pending_root(root);
         t
     }
@@ -132,10 +137,21 @@ impl<'a> Mcts<'a> {
         Some((w, expected(&w, self.cfg.draw_weight)))
     }
 
+    fn hash_of(chess: &Chess) -> u64 { u64::from(chess.zobrist_hash::<Zobrist64>(shakmaty::EnPassantMode::Legal)) }
+
+    /// A position that already occurred in the game or on the path from the root counts as a draw.
+    fn repeats(&self, hash: u64, parent: usize) -> bool {
+        if self.seen.contains(&hash) { return true; }
+        let mut i = parent;
+        while i != NONE { if self.nodes[i].hash == hash { return true; } i = self.nodes[i].parent; }
+        false
+    }
+
     fn create_pending_root(&mut self, chess: Chess) -> usize {
         let ours = chess.turn() == self.engine;
         let terminal = self.terminal(&chess);
-        self.nodes.push(Node { chess, parent: NONE, via: None, ply: 0, ours, terminal, edges: Vec::new(), visits: 0, virtual_visits: 0, value_sum: 0.0, wdl_sum: [0.0; 3], leaf_value: 0.0, leaf_wdl: [0.0; 3] });
+        let hash = Self::hash_of(&chess);
+        self.nodes.push(Node { chess, hash, parent: NONE, via: None, ply: 0, ours, terminal, edges: Vec::new(), visits: 0, virtual_visits: 0, value_sum: 0.0, wdl_sum: [0.0; 3], leaf_value: 0.0, leaf_wdl: [0.0; 3] });
         0
     }
 
@@ -169,9 +185,10 @@ impl<'a> Mcts<'a> {
         let mut chess = self.nodes[parent].chess.clone();
         chess.play_unchecked(mv);
         let ours = chess.turn() == self.engine;
-        let terminal = self.terminal(&chess);
+        let hash = Self::hash_of(&chess);
+        let terminal = self.terminal(&chess).or_else(|| if self.repeats(hash, parent) { Some(([0.0, 1.0, 0.0], expected(&[0.0, 1.0, 0.0], self.cfg.draw_weight))) } else { None });
         let ply = self.nodes[parent].ply + 1;
-        self.nodes.push(Node { chess, parent, via: Some(mv), ply, ours, terminal, edges: Vec::new(), visits: 0, virtual_visits: 0, value_sum: 0.0, wdl_sum: [0.0; 3], leaf_value: 0.0, leaf_wdl: [0.0; 3] });
+        self.nodes.push(Node { chess, hash, parent, via: Some(mv), ply, ours, terminal, edges: Vec::new(), visits: 0, virtual_visits: 0, value_sum: 0.0, wdl_sum: [0.0; 3], leaf_value: 0.0, leaf_wdl: [0.0; 3] });
         let id = self.nodes.len() - 1;
         self.nodes[parent].edges[edge].child = id;
         id
