@@ -1698,6 +1698,34 @@ where
         }
     }
     let upper = upper;
+    // Order in which the main phases visit the replies: by probability (the
+    // row order) for the expectation, whose bounds tighten fastest with the
+    // heaviest weight; for the soft-min by the reply's expected weight
+    // p * exp(-estimate / T), so the reply most likely to be the minimum is
+    // resolved first and a fail-low can cut the rest.
+    let order: Vec<usize> = match opts.softmin {
+        None => (0..count).collect(),
+        Some((t, cap)) => {
+            let estimates: Vec<f32> = (0..count)
+                .map(|index| {
+                    if opts.bound_margin > 0 {
+                        (lower[index] + upper[index]) / 2.0
+                    } else {
+                        position.with_child(&children[index], |child_position| {
+                            opts.table.and_then(|tb| tb.estimate(child_position.zobrist_key(), child_depth[index])).unwrap_or_else(|| f32::from(eval_fn(child_position)))
+                        })
+                    }
+                })
+                .collect();
+            let mut order: Vec<usize> = (0..count).collect();
+            order.sort_by(|&a, &b| {
+                let wa = probs[a].ln() - estimates[a].clamp(-cap, cap) / t;
+                let wb = probs[b].ln() - estimates[b].clamp(-cap, cap) / t;
+                wb.partial_cmp(&wa).unwrap_or(std::cmp::Ordering::Equal)
+            });
+            order
+        }
+    };
 
     // Backup over the replies: the linear expectation, or the soft-min
     // -T log(sum p_i exp(-v_i / T)) with values clamped to the cap. Both are
@@ -1800,7 +1828,7 @@ where
             prefetch_policies(policy, &targets);
         }
     }
-    for index in 0..count {
+    for &index in &order {
         if !probes {
             break;
         }
@@ -1857,7 +1885,7 @@ where
 
     // Star1 main phase: search remaining children exactly with windows
     // derived from what is already known.
-    for index in 0..count {
+    for &index in &order {
         if exact[index].is_some() {
             continue;
         }

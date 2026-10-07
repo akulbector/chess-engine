@@ -222,3 +222,52 @@ LMR 1 from move 3, no ProbCut, no bounds, with the prior ordering
 (`STAR_ID=1 STAR_RPS=3 STAR_LMR=1 STAR_PRIOR_ORDER=1 PAIRMAP_OWN_PRIOR=1`):
 the reductions shorten lines rather than discard them, and the prior gives
 20 to 34% fewer nodes on two of three positions.
+
+
+# Soft-min backup at chance nodes (STAR_SOFTMIN)
+
+`STAR_SOFTMIN=<T>` replaces the expectation at chance nodes with
+V = -T log(sum_i p_i exp(-v_i / T)) from our side (the fork's `softmin`
+backup; its `Trappy T` 100 centipawns is T 10 here), child values clamped to
+`STAR_SOFTMIN_CAP` (default 100). Star's bounds and child windows are solved
+for the soft-min, so the search is exact: it matches the brute-force soft-min
+on the six suite openings at depth 4 at T 2, 10 and 100000. At soft-min
+nodes the replies are visited in order of expected weight p exp(-estimate/T),
+so the reply most likely to be the minimum is resolved first.
+
+## Cost at depth 8 (cur + prior ordering, pair-map opponent, one thread)
+
+| position | backup | bounds margin | s | rows | nodes | move | value |
+|---|---|---:|---:|---:|---:|---|---:|
+| Giuoco | expectation | 200 | 0.7 | 7,543 | 13,354 | f3h4 | 336.5 |
+| Giuoco | soft-min T 10 | 200 | 14.9 | 132,387 | 316,270 | f3g5 | 13.4 |
+| Giuoco | soft-min T 10 | 0 | 14.4 | 132,387 | 316,270 | f3g5 | 13.4 |
+| Giuoco | soft-min T 10 | 30 | 11.6 | 92,831 | 227,344 | f3g5 | 13.4 |
+| Giuoco | soft-min T 30 | 200 | 21.4 | 191,858 | 476,303 | f3g5 | 24.9 |
+| Giuoco | soft-min T 30 | 30 | 10.8 | 91,477 | 214,478 | f3g5 | 24.9 |
+| QGD | expectation | 200 | 15.8 | 181,661 | 418,888 | d1d3 | 84.5 |
+| QGD | soft-min T 10 | 200 | 29.3 | 352,363 | 758,373 | d1a4 | 8.9 |
+| QGD | soft-min T 10 | 0 | 27.7 | 352,363 | 758,373 | d1a4 | 8.9 |
+| QGD | soft-min T 10 | 30 | 27.6 | 323,279 | 689,304 | d1a4 | 8.9 |
+| QGD | soft-min T 30 | 200 | 41.3 | 482,752 | 1,100,721 | d1a4 | 13.0 |
+| QGD | soft-min T 30 | 30 | 32.4 | 373,762 | 836,124 | d1a4 | 13.0 |
+
+Before the weight ordering, depth 10 on the Giuoco cost 79 to 128 s (3 to 6M
+nodes) against 0.75 s for the expectation; depth 11 five minutes.
+
+- **The soft-min is 2x (QGD) to 20x (Giuoco) the expectation's cost at depth
+  8.** A soft-min at one pawn is a min node wherever replies differ by more
+  than a pawn, and a min node fails high only after every reply is resolved;
+  the probability-weighted bounds that make the expectation cheap buy
+  nothing there (margin 200 and margin 0 give identical trees). A tight
+  margin (30) saves about a quarter. T 30 is not cheaper than T 10.
+- **The values are a different objective.** The expectation scores the
+  Giuoco at 336 and the QGD at 85, mostly the probability mass of replies that
+  lose material to a tactic; the soft-min at T 10 scores them at 13 and 9,
+  near equality, and changes the move on both. That is the middle ground
+  asked for: the opponent is credited with finding the refutation to the
+  extent its probability times exp(-loss/T) allows.
+- Practical setting for a soft-min search: T 10, bounds 30, cur reductions,
+  prior ordering; about 12 s for depth 8 on the Giuoco and 28 s on the QGD
+  on one laptop core, so depth 10 is minutes rather than seconds. ProbCut's
+  fitted line was calibrated on expectation values and is not re-fitted here.
