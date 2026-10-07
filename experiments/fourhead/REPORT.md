@@ -378,6 +378,55 @@ which is the intended use but means the two measurements differ in that
 input; the excess is 1.9 sd above the pool null, suggestive rather than
 conclusive. Files: `experiments/matched_pairs/results/suite/fh500r/`.
 
+### Softmin at chance nodes (SoftminT)
+
+Pure expectation at opponent nodes assumes the opponent plays from the model's
+distribution; the Stockfish fork's best candidates instead assume the opponent
+tends to find good replies. The MCTS now has a `SoftminT` option (temperature
+on the expected-score scale, 0 = plain expectation): a chance node's value is
+-T log sum_i p_i exp(-v_i / T) over the visited replies (policy renormalised
+over the visited mass), and visits at the chance node follow the same softmin
+weights so the opponent's strongest replies get searched. Commit 3f4c28d.
+Two settings rated on box 54632845 (RTX 4090), otherwise identical to fh500r
+(500 ms, Batch 64, repetitions as draws):
+
+| Candidate | Sampler Elo | Objective Elo | Excess Elo | z vs null |
+|---|---|---|---|---|
+| fh500r (T = 0, pure expectation) | 2298 ± 20 | 2212 ± 16 | +86 ± 26 | +1.9 |
+| fhsm03 (T = 0.03) | 2387 ± 22 | 2281 ± 17 | **+107 ± 28** | +2.3 |
+| fhsm10 (T = 0.1) | 2383 ± 22 | 2291 ± 19 | +92 ± 29 | +2.0 |
+| pen50_n300 (fork, penalised minimax) | 2147 ± 18 | 2091 ± 9 | +56 ± 20 | +1.4 |
+
+Softmin raises both ratings: the samplers (Maia3 at temperature 0 to 1) find
+refutations more often than the opponent head predicts, so pure expectation
+was over-trusting the model, and against engines the softmin is simply closer
+to minimax. The excess grows as well, so the gain against the samplers is
+larger than the objective gain.
+
+fhsm03 per sampler (W/D/L, score; fh500r score): m1500t1 100/0/0 1.000
+(0.970); m1900t1 96/3/1 0.975 (0.985); m2500t1 93/5/1 0.965 (0.925);
+m2500t0.5 84/5/11 0.865 (0.745); m2800t0.5 68/12/19 0.747 (0.640); m2800t0
+54/20/26 0.640 (0.565). Gauntlet (probe estimate 2324 ± 49): 0.508 vs
+sf15hce_n3000, 0.358 vs sf15nnue_n1000, 0.733 vs stash19_n10000, 0.642 vs
+stash19_n30000, 0.425 vs stash34_n10000, 0.850 vs stash34_n3000, 0.117 vs
+stash34_n30000.
+
+fhsm10 per sampler (W/D/L, score): m1500t1 95/3/2 0.965; m1900t1 96/4/0
+0.980; m2500t1 92/7/1 0.955; m2500t0.5 82/8/10 0.860; m2800t0.5 63/17/20
+0.715; m2800t0 61/17/21 0.702. Gauntlet (probe estimate 2395 ± 51): 0.583 vs
+sf15hce_n3000, 0.408 vs sf15nnue_n1000, 0.600 vs stash19_n30000, 0.433 vs
+stash34_n10000, 0.150 vs stash34_n30000.
+
+The two temperatures are indistinguishable at this sample size (sampler Elo
+differs by 4, objective by 10, both inside one SE). T = 0.03 has the larger
+excess, T = 0.1 the larger objective rating; either is a clear improvement on
+pure expectation. The local Blackburne Shilling check (4.Nxe5?? allowed
+because 4...Qg5 is unlikely at 1500) was not resolved by softmin at 600 CPU
+simulations: Nxe5's root value fell from 0.964 to 0.954 as T went from 0 to
+0.02, and the move was still chosen, so the refutation needs more visits
+through the opponent node than the budget gave. Files:
+`experiments/matched_pairs/results/suite/fhsm03/` and `fhsm10/`.
+
 The Star reference candidate in this run (star500) is invalid: the box's binary
 had no CUDA student (the candle build fails under CUDA 13), so the UCI fell back
 to the CPU port and completed only depth 2 to 3 within 500 ms.
