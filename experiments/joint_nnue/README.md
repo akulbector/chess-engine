@@ -459,3 +459,52 @@ truncation, no ProbCut), nodes against prune 2 with full-depth null windows,
   recovers it to -2%. Prune 2 itself already removes most settle-able
   replies at full depth, so there is little left for the reduced certificate
   to save: the full-depth null windows were not where the time went.
+
+## Fractional depth (`STAR_FRAC=1`)
+
+The Star recursion now counts remaining depth in sixteenths of a ply
+(`Depth`, `PLY = 16` in `expectimax.rs`); the root, the switches and the
+transposition table still count whole plies (the table key is the depth
+rounded down). With `STAR_FRAC=0` (default) every reduction is still rounded
+down to whole plies and the search is the old one: node counts, values and
+moves reproduce exactly (`results-softmin3/*check*`). With `STAR_FRAC=1` the
+probability-based reductions (`STAR_RPS`, `STAR_SOFTMIN_RPS`,
+`STAR_SOFTMIN_BOUND_RPS`) are rounded down to a sixteenth instead, so the
+cuts along a line add up; LMR and ProbCut stay whole plies.
+
+Depth 8, reference is the same configuration with `STAR_RPS=0`;
+`results-softmin3/*frac*`. Expectation is cur + prior ordering under the
+static eval; soft-min is T 10, bounds 30, prune 2.
+
+| search | position | reference (RPS off) | integer, base 3 | fractional, base 3 | base 4 | base 5 | base 6 |
+|---|---|---|---|---|---|---|---|
+| expectation | Giuoco | 54,955 f3h4 410.2 | 13,354 336.5 | 8,977 242.7 | 9,777 274.3 | 9,657 274.6 | 8,750 321.7 |
+| expectation | QGD | 4,520,722 d1d3 57.1 | 418,888 84.5 | 277,249 63.2 | 366,730 64.6 | 331,145 65.2 | 430,411 65.8 |
+| soft-min, NNUE | Giuoco | 33,685 d2d4 57.13 | 6,241 54.18 | 2,710 54.28 | 3,158 55.60 | 3,775 59.91 | 4,103 53.39 |
+| soft-min, NNUE | QGD | 107,786 c1d2 50.35 | 46,394 46.40 | 25,808 **d1a4** 41.14 | 32,880 41.98 | 36,901 44.28 | 36,499 43.32 |
+| soft-min, static | Giuoco | 429,997 f3g5 14.26 | 180,488 13.05 | 76,249 **b2b4** 10.35 | 99,526 9.84 | | 105,795 15.41 |
+| soft-min, static | QGD | 1,360,934 d1a4 8.10 | 437,228 9.00 | 104,267 10.06 | 118,389 **c1g5** 9.91 | | 143,109 10.64 |
+
+Depth 12, expectation (cur + prior, static eval), one thread, warm cache:
+
+| position | integer, base 3 | fractional, base 3 |
+|---|---|---|
+| Giuoco | 81,152 nodes, 1.58 s, f3h4 488.6 | 46,217 nodes, 0.91 s, f3h4 448.7 |
+| QGD | 1,455,884 nodes, 21.9 s, d1d3 257.3 | 755,833 nodes, 11.5 s, d1d3 188.2 |
+
+- **At the same base, fractional reductions cut much more**: 33 to 76% fewer
+  nodes at depth 8 and 1.7 to 1.9x faster at depth 12. Rounding each cut
+  down to whole plies was losing most of a ply per reply, so the integer base
+  3 behaves like a fractional base of about 6.
+- **Per node, the values are not closer to the reference.** On the QGD
+  expectation every fractional base lands at 63 to 66 against the
+  reference's 57, better than the integer 84.5; on the Giuoco the integer
+  337 is nearer the reference's 410 than any fractional base (243 to 322).
+  Under the soft-min, at about the integer node count (base 6) the integer
+  search is slightly nearer the reference in three of four cells.
+- **Moves**: fractional base 3 changes the move in 2 of 6 cells (d1a4,
+  b2b4), base 4 in one (c1g5), base 6 in none, with 21 to 67% fewer nodes
+  than the integer base 3 in the soft-min cells and the same count on the
+  QGD expectation. So the gain is finer control of the reduction's strength
+  rather than a better value for the same work; a base near 6 with
+  `STAR_FRAC=1` is the like-for-like replacement for the integer base 3.

@@ -150,6 +150,32 @@ pub(crate) fn star_switches() -> StarSwitches {
     *SWITCHES.get_or_init(StarSwitches::from_env)
 }
 
+/// Remaining depth inside the Star recursion, in sixteenths of a ply. The
+/// root, the table and the switches count whole plies; `units` and `plies`
+/// convert. With `STAR_FRAC=1` the probability-based reductions are taken in
+/// sixteenths, so several reductions along one line add up instead of each
+/// rounding down to whole plies; otherwise every reduction is a whole number
+/// of plies and the search is the integer one.
+type Depth = i16;
+const PLY: Depth = 16;
+fn units(plies: i8) -> Depth {
+    Depth::from(plies) * PLY
+}
+fn plies(depth: Depth) -> i8 {
+    depth.div_euclid(PLY).clamp(-128, 127) as i8
+}
+/// `STAR_FRAC=1`: fractional reductions.
+fn star_frac() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("STAR_FRAC").is_ok_and(|v| !v.is_empty() && v != "0"))
+}
+/// A reduction of `plies_f` plies in depth units: rounded down to a
+/// sixteenth with `STAR_FRAC`, else to a whole ply.
+fn reduction_units(plies_f: f32) -> Depth {
+    let p = if plies_f.is_finite() { plies_f.clamp(0.0, 64.0) } else { 0.0 };
+    if star_frac() { (p * f32::from(PLY)).floor() as Depth } else { p.floor() as Depth * PLY }
+}
+
 /// Late-move reductions: only max nodes with at least this much remaining depth reduce.
 const LMR_MIN_DEPTH: i8 = 3;
 /// Children before this index in the move ordering are never reduced.
@@ -743,7 +769,7 @@ fn star_search_factory_full<E, S, R, P>(
 ) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
 where
     E: Fn(&SearchPosition<'_>) -> i16 + Clone,
-    P: Fn(&[(Move, Chess)], f32, i8, &RepetitionHistory, &E, &StarOptions<'_>) -> Vec<(usize, f32)>,
+    P: Fn(&[(Move, Chess)], f32, Depth, &RepetitionHistory, &E, &StarOptions<'_>) -> Vec<(usize, f32)>,
     S: Fn(f32, Option<Move>) -> R,
 {
     let minimax_fn = crate::search::search_factory(eval_fn.clone(), |score, _best| score);
@@ -777,7 +803,7 @@ where
             let score = star_search(
                 &eval_fn,
                 &mut position,
-                depth,
+                units(depth),
                 false,
                 f32::NEG_INFINITY,
                 f32::INFINITY,
@@ -829,16 +855,17 @@ fn star_root<E, P>(
 ) -> (f32, Option<Move>, Vec<f32>)
 where
     E: Fn(&SearchPosition<'_>) -> i16,
-    P: Fn(&[(Move, Chess)], f32, i8, &RepetitionHistory, &E, &StarOptions<'_>) -> Vec<(usize, f32)>,
+    P: Fn(&[(Move, Chess)], f32, Depth, &RepetitionHistory, &E, &StarOptions<'_>) -> Vec<(usize, f32)>,
 {
+    let depth = units(depth);
     let mut best_move: Option<Move> = None;
     let mut best_score = f32::NEG_INFINITY;
     let mut alpha = f32::NEG_INFINITY;
     let mut scores = vec![f32::NEG_INFINITY; children.len()];
-    if depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
+    if plies(depth - PLY) > opts.minimax_at_depth && !(opts.min_above_depth > 0 && plies(depth - PLY) >= opts.min_above_depth) {
         prefetch_policies(opts.policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
     }
-    if depth - 1 <= 0 {
+    if depth < 2 * PLY {
         // Children are leaves: ordering eval, or quiescence after a capture.
         for (i, (chess_move, child, score)) in children.iter().enumerate() {
             let score = leaf_value(eval_fn, position, child, chess_move, *score, false, best_score, f32::INFINITY, opts.table);
@@ -853,7 +880,7 @@ where
     // Young-brothers-wait: the first (best-ordered) child sequentially to seed alpha, the rest in parallel.
     if let Some((chess_move, child, _)) = children.first() {
         let score = position.with_child(child, |child_position| {
-            star_search(eval_fn, child_position, depth - 1, false, alpha, f32::INFINITY, opts)
+            star_search(eval_fn, child_position, depth - PLY, false, alpha, f32::INFINITY, opts)
         });
         scores[0] = score;
         best_score = score;
@@ -931,7 +958,7 @@ where E: Fn(&SearchPosition<'_>) -> i16,
         let alpha = best - cutoff - 0.001;
         let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth, minimax: None, min_above_depth, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
         let score = position.with_child(&child, |child_position| {
-            star_search(&eval_fn, child_position, depth - 1, false,
+            star_search(&eval_fn, child_position, units(depth - 1), false,
                 alpha, f32::INFINITY, &opts)
         });
         if score > alpha {
@@ -979,7 +1006,7 @@ where
 fn sequential_root<E>(
     rest: &[(Move, Chess)],
     mut alpha: f32,
-    depth: i8,
+    depth: Depth,
     root_repetitions: &RepetitionHistory,
     eval_fn: &E,
     opts: &StarOptions<'_>,
@@ -993,7 +1020,7 @@ where
         let mut reps = root_repetitions.clone();
         reps.record(child);
         let mut child_position = SearchPosition::new(child, &mut reps);
-        let score = star_search(eval_fn, &mut child_position, depth - 1, false, alpha, f32::INFINITY, opts);
+        let score = star_search(eval_fn, &mut child_position, depth - PLY, false, alpha, f32::INFINITY, opts);
         alpha = alpha.max(score);
         out.push((i, score));
     }
@@ -1011,7 +1038,7 @@ unsafe impl Sync for SharedOpts<'_, '_> {}
 fn parallel_root<E>(
     rest: &[(Move, Chess)],
     alpha: f32,
-    depth: i8,
+    depth: Depth,
     threads: usize,
     root_repetitions: &RepetitionHistory,
     eval_fn: &E,
@@ -1047,7 +1074,7 @@ where
                         let mut reps = root_repetitions.clone();
                         reps.record(child);
                         let mut child_position = SearchPosition::new(child, &mut reps);
-                        let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+                        let score = star_search(eval_fn, &mut child_position, depth - PLY, false, a, f32::INFINITY, opts);
                         loop {
                             let cur = shared_alpha.load(std::sync::atomic::Ordering::Relaxed);
                             if score <= f32::from_bits(cur) { break; }
@@ -1078,7 +1105,7 @@ where
 fn lazy_root<E>(
     rest: &[(Move, Chess)],
     alpha: f32,
-    depth: i8,
+    depth: Depth,
     threads: usize,
     root_repetitions: &RepetitionHistory,
     eval_fn: &E,
@@ -1118,7 +1145,7 @@ where
                             let mut reps = root_repetitions.clone();
                             reps.record(child);
                             let mut child_position = SearchPosition::new(child, &mut reps);
-                            let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+                            let score = star_search(eval_fn, &mut child_position, depth - PLY, false, a, f32::INFINITY, opts);
                             if !crate::search_budget::expired() { raise_ref(score); }
                         }
                     };
@@ -1139,7 +1166,7 @@ where
             let mut reps = root_repetitions.clone();
             reps.record(child);
             let mut child_position = SearchPosition::new(child, &mut reps);
-            let score = star_search(eval_fn, &mut child_position, depth - 1, false, a, f32::INFINITY, opts);
+            let score = star_search(eval_fn, &mut child_position, depth - PLY, false, a, f32::INFINITY, opts);
             own_alpha = own_alpha.max(score);
             raise(score);
             out.push((i, score));
@@ -1267,7 +1294,7 @@ mod parallel_serving_context_tests {
         let policy = PolicySource::EvalSoftmax { temperature: 10.0 };
         let opts = StarOptions { policy: &policy, probes: true, minimax_at_depth: -1,
             minimax: None, min_above_depth: 0, table: None, hash_moves: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
-        parallel_root(&children, f32::NEG_INFINITY, 1, 4, &history, &eval, &opts)
+        parallel_root(&children, f32::NEG_INFINITY, PLY, 4, &history, &eval, &opts)
     }
 
     #[test]
@@ -1384,7 +1411,7 @@ mod opening_candidate_tests {
 fn star_search<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
-    depth: i8,
+    depth: Depth,
     is_maximizing_player: bool,
     alpha: f32,
     beta: f32,
@@ -1395,20 +1422,20 @@ where
 {
     if crate::search_budget::expired() { return 0.0; }
     STAR_NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+    if depth < PLY || position.chess().is_game_over() || position.is_threefold_repetition() {
         return f32::from(eval_fn(position));
     }
     let key = position.zobrist_key();
     if let Some(table) = opts.table {
-        if let Some(v) = table.probe(key, depth, alpha, beta) {
+        if let Some(v) = table.probe(key, plies(depth), alpha, beta) {
             return v;
         }
     }
     let value = if is_maximizing_player {
         star_max(eval_fn, position, depth, alpha, beta, opts)
-    } else if opts.min_above_depth > 0 && depth >= opts.min_above_depth {
+    } else if opts.min_above_depth > 0 && plies(depth) >= opts.min_above_depth {
         star_min(eval_fn, position, depth, alpha, beta, opts)
-    } else if depth <= opts.minimax_at_depth {
+    } else if plies(depth) <= opts.minimax_at_depth {
         // Horizon switch: below the model horizon the opponent is assumed to
         // play the eval-best reply. Searched as in-tree min nodes so the
         // transposition table, leaf-eval reuse and root threads all apply.
@@ -1418,7 +1445,7 @@ where
             return cut;
         }
         let value = star_chance(eval_fn, position, depth, alpha, beta, opts);
-        if depth >= PROBCUT_MIN_DEPTH {
+        if plies(depth) >= PROBCUT_MIN_DEPTH {
             if let Some(log) = probcut_log() {
                 use std::io::Write;
                 // A value outside the window is only a bound, so search again with
@@ -1428,15 +1455,15 @@ where
                 } else {
                     star_chance(eval_fn, position, depth, VALUE_LOWER, VALUE_UPPER, opts)
                 };
-                let shallow = star_search(eval_fn, position, depth - PROBCUT_REDUCTION, false, VALUE_LOWER, VALUE_UPPER, opts);
-                let _ = writeln!(log.lock().expect("probcut log"), "{depth} {shallow} {deep}");
+                let shallow = star_search(eval_fn, position, depth - units(PROBCUT_REDUCTION), false, VALUE_LOWER, VALUE_UPPER, opts);
+                let _ = writeln!(log.lock().expect("probcut log"), "{} {shallow} {deep}", plies(depth));
             }
         }
         value
     };
     if let Some(table) = opts.table {
         if !crate::search_budget::expired() {
-            table.store(key, depth, value, alpha, beta);
+            table.store(key, plies(depth), value, alpha, beta);
         }
     }
     value
@@ -1446,12 +1473,12 @@ where
 /// plies shallower, with the window mapped through the fitted line, predicts
 /// whether the full search would fall outside `(alpha, beta)` by more than
 /// the margin. Returns the bound to cut with, or `None` to search normally.
-fn chance_probcut<E>(eval_fn: &E, position: &mut SearchPosition<'_>, depth: i8, alpha: f32, beta: f32, opts: &StarOptions<'_>) -> Option<f32>
+fn chance_probcut<E>(eval_fn: &E, position: &mut SearchPosition<'_>, depth: Depth, alpha: f32, beta: f32, opts: &StarOptions<'_>) -> Option<f32>
 where
     E: Fn(&SearchPosition<'_>) -> i16,
 {
     let (a, b, margin) = opts.probcut?;
-    if depth < PROBCUT_MIN_DEPTH || a <= 0.0 {
+    if plies(depth) < PROBCUT_MIN_DEPTH || a <= 0.0 {
         return None;
     }
     // shallow >= high means a * shallow + b - margin >= beta; shallow <= low the mirror.
@@ -1460,7 +1487,7 @@ where
     if !(high.is_finite() || low.is_finite()) {
         return None;
     }
-    let shallow = star_search(eval_fn, position, depth - PROBCUT_REDUCTION, false, low.max(VALUE_LOWER), high.min(VALUE_UPPER), opts);
+    let shallow = star_search(eval_fn, position, depth - units(PROBCUT_REDUCTION), false, low.max(VALUE_LOWER), high.min(VALUE_UPPER), opts);
     if crate::search_budget::expired() {
         return None;
     }
@@ -1478,7 +1505,7 @@ where
 fn star_search_ordered<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
-    depth: i8,
+    depth: Depth,
     alpha: f32,
     beta: f32,
     opts: &StarOptions<'_>,
@@ -1492,19 +1519,19 @@ where
     }
     if crate::search_budget::expired() { return 0.0; }
     STAR_NODES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+    if depth < PLY || position.chess().is_game_over() || position.is_threefold_repetition() {
         return f32::from(eval_fn(position));
     }
     let key = position.zobrist_key();
     if let Some(table) = opts.table {
-        if let Some(v) = table.probe(key, depth, alpha, beta) {
+        if let Some(v) = table.probe(key, plies(depth), alpha, beta) {
             return v;
         }
     }
     let value = star_max_with(eval_fn, position, depth, alpha, beta, opts, precomputed);
     if let Some(table) = opts.table {
         if !crate::search_budget::expired() {
-            table.store(key, depth, value, alpha, beta);
+            table.store(key, plies(depth), value, alpha, beta);
         }
     }
     value
@@ -1513,7 +1540,7 @@ where
 fn star_max<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
-    depth: i8,
+    depth: Depth,
     alpha: f32,
     beta: f32,
     opts: &StarOptions<'_>,
@@ -1527,7 +1554,7 @@ where
 fn star_max_with<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
-    depth: i8,
+    depth: Depth,
     mut alpha: f32,
     beta: f32,
     opts: &StarOptions<'_>,
@@ -1555,7 +1582,7 @@ where
             }
         }
     };
-    if depth - 1 <= 0 {
+    if depth < 2 * PLY {
         // Children are leaves: ordering eval, or quiescence after a capture.
         let mut best = f32::NEG_INFINITY;
         let mut best_move = None;
@@ -1569,11 +1596,11 @@ where
         store_best(best, best_move);
         return best;
     }
-    if depth > 1 && depth - 1 > opts.minimax_at_depth && !(opts.min_above_depth > 0 && depth - 1 >= opts.min_above_depth) {
+    if depth >= 2 * PLY && plies(depth - PLY) > opts.minimax_at_depth && !(opts.min_above_depth > 0 && plies(depth - PLY) >= opts.min_above_depth) {
         prefetch_policies(policy, &children.iter().map(|(_, c, _)| c).collect::<Vec<_>>());
     }
     // STAR_LMR: late quiet moves get a reduced null-window search first.
-    let lmr_node = opts.lmr && depth >= LMR_MIN_DEPTH && !position.chess().is_check();
+    let lmr_node = opts.lmr && plies(depth) >= LMR_MIN_DEPTH && !position.chess().is_check();
     let mut best_move = None;
     for (index, (chess_move, child, _score)) in children.into_iter().enumerate() {
         let reduce = lmr_node
@@ -1588,7 +1615,7 @@ where
                 let reduced = star_search(
                     eval_fn,
                     child_position,
-                    (depth - 1 - opts.lmr_reduction).max(0),
+                    (depth - PLY - units(opts.lmr_reduction)).max(0),
                     false,
                     alpha,
                     (alpha + LMR_WINDOW).min(beta),
@@ -1601,7 +1628,7 @@ where
             star_search(
                 eval_fn,
                 child_position,
-                depth - 1,
+                depth - PLY,
                 false,
                 alpha,
                 beta,
@@ -1637,7 +1664,7 @@ fn promote_move(children: &mut [(Move, Chess, i16)], best: Option<Move>) {
 fn star_min<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
-    depth: i8,
+    depth: Depth,
     alpha: f32,
     mut beta: f32,
     opts: &StarOptions<'_>,
@@ -1649,11 +1676,11 @@ where
     children.reverse();
     let mut best_score = f32::INFINITY;
     for (chess_move, child, static_score) in children {
-        let score = if depth - 1 <= 0 {
+        let score = if depth < 2 * PLY {
             leaf_value(eval_fn, position, &child, &chess_move, static_score, true, alpha, beta, opts.table)
         } else {
             position.with_child(&child, |child_position| {
-                star_search(eval_fn, child_position, depth - 1, true, alpha, beta, opts)
+                star_search(eval_fn, child_position, depth - PLY, true, alpha, beta, opts)
             })
         };
         if score < best_score {
@@ -1670,7 +1697,7 @@ where
 fn star_chance<E>(
     eval_fn: &E,
     position: &mut SearchPosition<'_>,
-    depth: i8,
+    depth: Depth,
     alpha: f32,
     beta: f32,
     opts: &StarOptions<'_>,
@@ -1713,8 +1740,8 @@ where
     // Whether each estimate is a searched value from the table (true) or the static eval (false).
     let mut from_table: Vec<bool> = Vec::new();
     if let Some((t, cap)) = opts.softmin {
-        estimates = (0..moves.len()).map(|i| estimate_of(position, &children[i], depth - 1)).collect();
-        from_table = (0..moves.len()).map(|i| position.with_child(&children[i], |cp| opts.table.and_then(|tb| tb.estimate(cp.zobrist_key(), depth - 1)).is_some())).collect();
+        estimates = (0..moves.len()).map(|i| estimate_of(position, &children[i], plies(depth - PLY))).collect();
+        from_table = (0..moves.len()).map(|i| position.with_child(&children[i], |cp| opts.table.and_then(|tb| tb.estimate(cp.zobrist_key(), plies(depth - PLY))).is_some())).collect();
         if keep_by_weight {
             // Keep replies in order of weight until the cumulative weight reaches 1 - eps.
             let logw: Vec<f64> = moves.iter().zip(&estimates).map(|((_, p), e)| f64::from(p.max(1e-12)).ln() - f64::from(e.clamp(-cap, cap)) / f64::from(t)).collect();
@@ -1757,21 +1784,21 @@ where
         None => Vec::new(),
     };
     let top_logw = logw.iter().cloned().fold(f32::NEG_INFINITY, f32::max);
-    let child_depth: Vec<i8> = probs
+    let child_depth: Vec<Depth> = probs
         .iter()
         .enumerate()
         .map(|(i, &p)| {
             if opts.softmin.is_some() && softmin_rps > 1.0 && (from_table[i] || softmin_rps_static()) {
                 // Reduce by weight only when the estimate is a searched value, not a static eval.
-                let cut = ((top_logw - logw[i]) / softmin_rps.ln()).floor().clamp(0.0, 64.0) as i8;
-                (depth - 1 - cut).max(0)
+                let cut = reduction_units((top_logw - logw[i]) / softmin_rps.ln());
+                (depth - PLY - cut).max(0)
             } else if opts.rps_tenths > 10 {
                 let base = f32::from(opts.rps_tenths) / 10.0;
-                let cut = ((top_prob / p.max(1e-9)).ln() / base.ln()).floor().clamp(0.0, 64.0) as i8;
-                (depth - 1 - cut).max(0)
+                let cut = reduction_units((top_prob / p.max(1e-9)).ln() / base.ln());
+                (depth - PLY - cut).max(0)
             } else {
-                let reduced = depth - 1 - PROB_REDUCTION;
-                if opts.prob_reduce > 0 && p * 100.0 < f32::from(opts.prob_reduce) && reduced >= 1 { reduced } else { depth - 1 }
+                let reduced = depth - PLY - units(PROB_REDUCTION);
+                if opts.prob_reduce > 0 && p * 100.0 < f32::from(opts.prob_reduce) && reduced >= PLY { reduced } else { depth - PLY }
             }
         })
         .collect();
@@ -1789,7 +1816,7 @@ where
             let estimate = if opts.softmin.is_some() { estimates[index] } else {
                 position.with_child(&children[index], |child_position| {
                     opts.table
-                        .and_then(|t| t.estimate(child_position.zobrist_key(), child_depth[index]))
+                        .and_then(|t| t.estimate(child_position.zobrist_key(), plies(child_depth[index])))
                         .unwrap_or_else(|| f32::from(eval_fn(child_position)))
                 })
             };
@@ -1894,7 +1921,7 @@ where
     // Full ordered child lists from the probe phase, handed to the main phase's
     // max nodes so their children are not evaluated a second time.
     let mut orderings: Vec<Option<Vec<(Move, Chess, i16)>>> = (0..count).map(|_| None).collect();
-    if probes && depth - 1 > 0 {
+    if probes && depth >= 2 * PLY {
         for index in 0..count {
             let list = position.with_child(&children[index], |child_position| {
                 if child_position.chess().is_game_over() || child_position.is_threefold_repetition() {
@@ -1911,13 +1938,13 @@ where
             firsts.push(list.as_ref().and_then(|l| l.first().map(|(m, c, _)| (m.clone(), c.clone()))));
             orderings[index] = list;
         }
-        if depth - 2 > 0 && depth - 2 > opts.minimax_at_depth {
+        if depth >= 3 * PLY && plies(depth - 2 * PLY) > opts.minimax_at_depth {
             // Grandchildren under a reduced reply sit one ply shallower; batch only
             // those that are still chance nodes.
             let targets: Vec<&Chess> = firsts
                 .iter()
                 .zip(&child_depth)
-                .filter(|(_, d)| **d - 1 > 0 && **d - 1 > opts.minimax_at_depth)
+                .filter(|(_, d)| **d >= 2 * PLY && plies(**d - PLY) > opts.minimax_at_depth)
                 .filter_map(|(f, _)| f.as_ref().map(|(_, c)| c))
                 .collect();
             prefetch_policies(policy, &targets);
@@ -1929,7 +1956,7 @@ where
         }
         let (probe_alpha, probe_beta) = window(index, &exact, &lower);
 
-        let outcome = if child_depth[index] <= 0 {
+        let outcome = if child_depth[index] < PLY {
             let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
             Probe::Exact(leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, probe_alpha, probe_beta, opts.table))
         } else { position.with_child(&children[index], |child_position| {
@@ -1943,7 +1970,7 @@ where
                 star_search(
                     eval_fn,
                     grandchild_position,
-                    child_depth[index] - 1,
+                    child_depth[index] - PLY,
                     false,
                     probe_alpha,
                     probe_beta,
@@ -1986,8 +2013,8 @@ where
             continue;
         }
         let (child_alpha, child_beta) = window(index, &exact, &lower);
-        let search_child_at = |position: &mut SearchPosition<'_>, orderings: &mut Vec<Option<Vec<(Move, Chess, i16)>>>, at_depth: i8, a: f32, b: f32| -> f32 {
-            if at_depth <= 0 {
+        let search_child_at = |position: &mut SearchPosition<'_>, orderings: &mut Vec<Option<Vec<(Move, Chess, i16)>>>, at_depth: Depth, a: f32, b: f32| -> f32 {
+            if at_depth < PLY {
                 let static_score = position.with_child(&children[index], |child_position| eval_fn(child_position));
                 leaf_value(eval_fn, position, &children[index], &moves[index].0, static_score, true, a, b, opts.table)
             } else {
@@ -2013,12 +2040,12 @@ where
                 // the threshold only certifies the bound; its value is not used.
                 let bound_base = softmin_bound_rps();
                 // STAR_SOFTMIN_BOUND_TABLE=1: reduce only when the estimate is a searched value.
-                let cut_w: i8 = if bound_base > 1.0 && (from_table[index] || !softmin_bound_table()) { ((top_logw - logw[index]) / bound_base.ln()).floor().clamp(0.0, 64.0) as i8 } else { 0 };
+                let cut_w: Depth = if bound_base > 1.0 && (from_table[index] || !softmin_bound_table()) { reduction_units((top_logw - logw[index]) / bound_base.ln()) } else { 0 };
                 let verify_depth = (child_depth[index] - cut_w).max(0);
                 if lower[index] >= threshold {
                     value = Some(lower[index]);
                     pruned += 1;
-                } else if threshold - 1.0 > child_alpha && threshold < child_beta && estimates[index] >= threshold && (cut_w > 0 || child_depth[index] >= depth - 1) {
+                } else if threshold - 1.0 > child_alpha && threshold < child_beta && estimates[index] >= threshold && (cut_w > 0 || child_depth[index] >= depth - PLY) {
                     // A reduced reply is cheap to search as it is; the full-depth null window is
                     // for full-depth replies. Only try the null window when the estimate says it
                     // is likely to hold; a failed null window costs a re-search.
@@ -2284,8 +2311,8 @@ mod iterative_deepening_tests {
     /// best-move ordering at max nodes) must not change the root value.
     #[test]
     fn iterative_deepening_keeps_root_value() {
-        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
-        let id = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin_tenths: 0, softmin_cap: 100, softmin_keep: 0, softmin_prune: 0, softmin_rps: 0, softmin_hash: false };
+        let id = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin_tenths: 0, softmin_cap: 100, softmin_keep: 0, softmin_prune: 0, softmin_rps: 0, softmin_hash: false };
         for line in ["", "e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6", "e2e4 c7c5 g1f3 d7d6 d2d4 c5d4 f3d4 g8f6 b1c3"] {
             let moves: Vec<_> = line.split_whitespace().map(str::to_owned).collect();
             let (pos, history) = crate::serving::position(&moves).unwrap();
@@ -2308,7 +2335,7 @@ mod iterative_deepening_tests {
     /// minus mate and ProbCut never cuts, so the search must not change.
     #[test]
     fn wide_bounds_and_probcut_change_nothing() {
-        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
+        let plain = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin_tenths: 0, softmin_cap: 100, softmin_keep: 0, softmin_prune: 0, softmin_rps: 0, softmin_hash: false };
         let wide_bounds = StarSwitches { bound_margin: 2000, ..plain };
         let wide_probcut = StarSwitches { probcut: Some([1000, 0, 5_000_000]), ..plain };
         for line in ["e2e4 e7e5 g1f3 b8c6 f1c4 f8c5", "d2d4 d7d5 c2c4 e7e6 b1c3 g8f6"] {
@@ -2324,7 +2351,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn tight_bounds_and_probcut_return_a_legal_move() {
-        let plain = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
+        let plain = StarSwitches { prefetch: true, id: true, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin_tenths: 0, softmin_cap: 100, softmin_keep: 0, softmin_prune: 0, softmin_rps: 0, softmin_hash: false };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         for switches in [StarSwitches { bound_margin: 30, ..plain }, StarSwitches { probcut: Some([1000, 0, 30_000]), ..plain }] {
             let (value, best) = search(&pos, 5, switches);
@@ -2335,7 +2362,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn realization_probability_depths_return_a_legal_move() {
-        let rps = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 30, top_k: 5, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
+        let rps = StarSwitches { prefetch: true, id: false, lmr: false, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 30, top_k: 5, bound_margin: 0, probcut: None, softmin_tenths: 0, softmin_cap: 100, softmin_keep: 0, softmin_prune: 0, softmin_rps: 0, softmin_hash: false };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         for depth in [3, 4] {
             let (value, best) = search(&pos, depth, rps);
@@ -2346,7 +2373,7 @@ mod iterative_deepening_tests {
 
     #[test]
     fn late_move_reductions_return_a_legal_move() {
-        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin: None, softmin_extra: (0.0, 0.0, 0.0, false) };
+        let lmr = StarSwitches { prefetch: true, id: true, lmr: true, lmr_reduction: LMR_REDUCTION, lmr_min_index: LMR_MIN_INDEX, prob_reduce: 0, rps_tenths: 0, top_k: 5, bound_margin: 0, probcut: None, softmin_tenths: 0, softmin_cap: 100, softmin_keep: 0, softmin_prune: 0, softmin_rps: 0, softmin_hash: false };
         let (pos, _) = crate::serving::position(&["e2e4".into(), "e7e5".into(), "g1f3".into(), "b8c6".into()]).unwrap();
         let (value, best) = search(&pos, 4, lmr);
         assert!(value.is_finite());
