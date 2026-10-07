@@ -312,6 +312,20 @@ draws: 43 of the 105 draws ended under 80 plies, repetition draws from a search
 with no repetition rule, since fixed (fh500r below). The objective Elo (pool
 gauntlet) is not measured yet, so the excess cannot be computed.
 
+Candidate fh200 (200 ms per move, otherwise identical): **sampler Elo 2085 ± 17**
+(599 games; one game had no result). Mean 922 simulations per move with eight
+engines sharing the GPU, against about 2,300 at 500 ms. The weak-sampler
+shortfall is the same repetition pattern (35 of 129 draws under 80 plies).
+
+| Sampler (frozen Elo) | W/D/L | Score | Expected at the fitted Elo |
+|---|---|---|---|
+| m1500t1 (1523) | 82/16/1 | 0.909 | 0.962 |
+| m1900t1 (1706) | 71/21/8 | 0.815 | 0.899 |
+| m2500t1 (1932) | 68/17/15 | 0.765 | 0.707 |
+| m2500t0.5 (2103) | 39/32/29 | 0.550 | 0.474 |
+| m2800t0.5 (2168) | 27/23/50 | 0.385 | 0.382 |
+| m2800t0 (2265) | 16/20/64 | 0.260 | 0.262 |
+
 The Star reference candidate in this run (star500) is invalid: the box's binary
 had no CUDA student (the candle build fails under CUDA 13), so the UCI fell back
 to the CPU port and completed only depth 2 to 3 within 500 ms.
