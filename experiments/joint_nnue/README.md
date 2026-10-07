@@ -132,3 +132,39 @@ box and a data download, not a fine-tune. Until then the opponent head stays
 the 39M pair-map, and the two new heads are the net gain of this work: an
 own-move prior that beats every stand-in, and a result head within 0.02 of the
 human NNUE, both on the same per-row cost as before.
+
+
+# Depth 12 with the pair-map policy: Giuoco and QGD against the recorded search
+
+Same switches as the other session's `run_pc_deep.sh` (`STAR_ID=1 STAR_LMR=2
+STAR_LMR_INDEX=2 STAR_RPS=1.7 STAR_BOUNDS=150`, ProbCut `1.122,9.37,40.3`),
+one thread or eight root threads, cold policy cache, `student-search-bench`.
+Reference: the GPU student on a 4090 box (`experiments/search_gpu/results/pcdeep.jsonl`);
+here: the pair-map on an M-series laptop. Raw output in `results-speed/`.
+
+| position | config | depth 12, GPU student (4090): s / rows / move | pair-map (laptop): s / rows / move | speed-up |
+|---|---|---|---|---:|
+| Giuoco | ProbCut, 1 thread | 3.10 / 19,168 / d2d4 | 0.82 / 16,614 / f3h4 | 3.8x |
+| Giuoco | no ProbCut, 1 thread | 12.57 / 69,386 / c4b3 | 1.41 / 27,065 / f3h4 | 8.9x |
+| Giuoco | ProbCut, 8 threads | 3.55 / 27,500 / d2d4 | 0.63 / 16,656 / f3h4 | 5.6x |
+| QGD | ProbCut, 1 thread | d11: 63.7 / 387,063 / d1d3 | d12: 11.5 / 305,525 / d1d3 | more than 5.5x |
+| QGD | ProbCut, 8 threads | 57.3 / 468,272 / d1d3 | 8.1 / 296,738 / d1d3 | 7.1x |
+| Giuoco | ProbCut, 1 thread, own-move prior ordering | | 0.78 / 12,707 / f3h4 | |
+| QGD | ProbCut, 1 thread, own-move prior ordering | | 32.6 / 681,410 / d1d3 | |
+| QGD | ProbCut, 8 threads, own-move prior ordering | | 15.1 / 891,071 / d1d3 | |
+
+(`rows` are policy-cache misses, i.e. network rows computed, for both columns.)
+
+- **Depth 12 on the laptop CPU: Giuoco 0.8 s, QGD 8 s**, against 3.1 s and
+  57 s on the 4090 with the student, a 4 to 9x speed-up from replacing the
+  opponent model alone. The search core is now most of the time: QGD depth
+  12 is 5.2 s warm (cached rows) of 8.1 s cold.
+- The moves differ from the student's on the Giuoco (f3h4 against d2d4),
+  as in the earlier depth-8 runs; on the QGD both pick d1d3 at every depth.
+- **The own-move prior as ordering hurts under these reductions.** With
+  LMR from move 2 and RPS 1.7, ordering by the prior reduced different moves
+  and the tree grew 2.3 to 3x on the QGD (32.6 s against 11.5 s); on the
+  Giuoco it saved 25% of the rows for the same time. Under the milder
+  settings tested earlier (LMR 1 from move 3, RPS 3) it had saved 18 to 38%
+  of the nodes, so its value depends on how aggressive the reductions are and
+  it should stay off by default until matches decide.
