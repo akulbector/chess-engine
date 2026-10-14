@@ -1,0 +1,85 @@
+{
+  "device": "cpu",
+  "gpu": null,
+  "cpu_count": 24,
+  "engine_commit": "3f4c28d6aa64e66824bc55135b2b8b9df42e9c96",
+  "onnx_sha256": "5f11754d92e5c76731202c7bab6d163e71eaff15257caa1c0cdeeb0a2531a30e",
+  "engine_on_gpu": false,
+  "gpu_compute_apps": null,
+  "engine_load_seconds": 0.23,
+  "first_move_seconds": 0.96,
+  "first_move_simulations": 114,
+  "fixed_2000": [
+    {
+      "batch": 64,
+      "simulations": 2000,
+      "sims_per_s": 121.6,
+      "net_rows_per_s": 677.2,
+      "ms_per_move_mean": 16634,
+      "ms_per_move_max": 18102,
+      "moves": [
+        "d4f4",
+        "c5d4",
+        "e4d3",
+        "f8d6",
+        "a2b3",
+        "f7g8",
+        "g5f7",
+        "d3b5",
+        "a1a3",
+        "d8a5",
+        "h5f4",
+        "e8e7",
+        "e7e6",
+        "e4e5",
+        "f6d5",
+        "c7c5"
+      ]
+    }
+  ],
+  "timed": [
+    {
+      "budget_ms": 500,
+      "softmin_t": 0.0,
+      "batch": 64,
+      "simulations_mean": 94,
+      "simulations_min": 68,
+      "simulations_max": 114,
+      "ms_mean": 859,
+      "ms_max": 1023
+    },
+    {
+      "budget_ms": 500,
+      "softmin_t": 0.03,
+      "batch": 64,
+      "simulations_mean": 93,
+      "simulations_min": 67,
+      "simulations_max": 112,
+      "ms_mean": 865,
+      "ms_max": 1191
+    },
+    {
+      "budget_ms": 1000,
+      "softmin_t": 0.0,
+      "batch": 64,
+      "simulations_mean": 156,
+      "simulations_min": 132,
+      "simulations_max": 178,
+      "ms_mean": 1385,
+      "ms_max": 1569
+    },
+    {
+      "budget_ms": 1000,
+      "softmin_t": 0.03,
+      "batch": 64,
+      "simulations_mean": 143,
+      "simulations_min": 110,
+      "simulations_max": 173,
+      "ms_mean": 1316,
+      "ms_max": 1533
+    }
+  ],
+  "engine_stderr_tail": "",
+  "container_seconds": 338.26,
+  "call_seconds": 342.68
+}
