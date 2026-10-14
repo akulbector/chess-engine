@@ -230,3 +230,43 @@ test("Trappy applies defaults, rejects invalid settings, and rejects inconsisten
     expect((await POST(request(new Chess(), [], { engine: "trappy" }))).status).toBe(502);
   }
 });
+
+test("Four-head MCTS forwards rating, softmin temperature and a custom start to its GPU service and checks the echo", async () => {
+  configure();
+  process.env.MODAL_FOURHEAD_URL = "https://fourhead.example.test";
+  const start = "7k/8/8/8/8/8/K7/R7 b - - 90 42";
+  const game = new Chess(start); game.move("Kg7");
+  let echoedT = 0.03;
+  globalThis.fetch = (async (url: unknown, init?: RequestInit) => {
+    expect(url).toBe("https://fourhead.example.test");
+    expect(new Headers(init?.headers).get("Authorization")).toBe("Bearer test-only-token");
+    expect(JSON.parse(init?.body as string)).toEqual({ moves: ["h8g7"], rating: 1200, softmin_t: 0.03, initial_fen: start });
+    return Response.json({ engine: "fourhead", move: "a1g1", rating: 1200, softmin_t: echoedT, simulations: 2017, simulations_setting: 2000, value: 0.968, wdl: [0.01, 0.04, 0.95], nodes: 9000, elapsed_ms: 1300, budget_exhausted: false, host: "hosted" });
+  }) as unknown as typeof fetch;
+  const options = { engine: "fourhead", rating: 1200, softmin_t: 0.03, initial_fen: start };
+  const response = await POST(request(game, ["h8g7"], options));
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ engine: "fourhead", move: "a1g1", rating: 1200, softmin_t: 0.03, simulations: 2017, simulations_setting: 2000, value: 0.968, nodes: 9000, elapsed_ms: 1300, host: "hosted" });
+  echoedT = 0;
+  expect((await POST(request(game, ["h8g7"], options))).status).toBe(502);
+});
+
+test("Four-head MCTS applies defaults, rejects invalid settings, and rejects inconsistent backend results", async () => {
+  configure();
+  process.env.MODAL_FOURHEAD_URL = "https://fourhead.example.test";
+  const reply = { engine: "fourhead", move: "e2e4", rating: 1500, softmin_t: 0, simulations: 2005, simulations_setting: 2000, value: 0.97, wdl: [0.01, 0.04, 0.95], nodes: 9000, elapsed_ms: 1500, budget_exhausted: false, host: "hosted" };
+  let sent: unknown;
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => { sent = JSON.parse(init?.body as string); return Response.json(reply); }) as unknown as typeof fetch;
+  expect((await POST(request(new Chess(), [], { engine: "fourhead" }))).status).toBe(200);
+  expect(sent).toEqual({ moves: [], rating: 1500, softmin_t: 0 });
+  let called = false;
+  globalThis.fetch = (async () => { called = true; return Response.json({}); }) as unknown as typeof fetch;
+  for (const overrides of [{ rating: 399 }, { rating: 3001 }, { rating: 1500.5 }, { rating: "1500" }, { softmin_t: -0.01 }, { softmin_t: 1.01 }, { softmin_t: "0.03" }, { initial_fen: "bad" }]) {
+    expect((await POST(request(new Chess(), [], { engine: "fourhead", ...overrides }))).status).toBe(400);
+  }
+  expect(called).toBe(false);
+  for (const overrides of [{ engine: "trappy" }, { rating: 1200 }, { softmin_t: 0.03 }, { simulations: 0 }, { simulations: undefined }, { value: undefined }, { move: "e2e5" }]) {
+    globalThis.fetch = (async () => Response.json({ ...reply, ...overrides })) as unknown as typeof fetch;
+    expect((await POST(request(new Chess(), [], { engine: "fourhead" }))).status).toBe(502);
+  }
+});

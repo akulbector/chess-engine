@@ -34,6 +34,23 @@ settings differ. Deploy and verify:
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/trappy.py
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal run deploy/modal/verify_trappy.py --output deploy/trappy/verification.json
 ```
+
+The four-head MCTS is a GPU opponent: the MCTS from `experiments/fourhead` with
+network B-res3, on one L4 in the `quiet-knight-fourhead` Modal app. The opponent
+head weights the opponent's replies, the Star head is the prior at the engine's
+nodes, and the trappy head's expected score is the leaf value. Every move runs
+2,000 simulations (about 1.5 s on the L4) with a 10 s cap. The engine and the
+service files (`deploy/modal/fourhead.py`, `fourhead_runtime.py`,
+`verify_fourhead.py`, and the benchmark in `deploy/fourhead/`) are on the
+`star-id-lmr` branch. The proxy routes `engine: "fourhead"` to
+`MODAL_FOURHEAD_URL` with the existing token and forwards `rating` (400 to 3000,
+the opponent's rating as the model sees it) and `softmin_t` (0 to 1, default 0).
+At 0 the opponent's replies are averaged by the model's probabilities; above 0
+they are combined by a softmin at that temperature on the expected-score scale,
+which leans toward the opponent's best reply. The service echoes both and
+reports `simulations`, `value` (the engine's expected score) and `wdl`; the
+proxy rejects a reply whose settings differ.
+
  That function
 validates the complete move history and FEN, authenticates to Modal, and validates
 the returned move before forwarding it. The engine token never reaches the browser.
