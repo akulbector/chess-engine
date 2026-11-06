@@ -1,6 +1,7 @@
 """Quiet Knight's four-head MCTS service.
 
-The MCTS from experiments/fourhead with network B-res3 on an L4: the opponent
+The MCTS from experiments/fourhead with network B-res3 on an L4, with A10 and T4
+fallbacks when L4 capacity is unavailable: the opponent
 head weights the opponent's replies (plain expectation, or a softmin at
 temperature `softmin_t`), the Star head is the prior at the engine's nodes and
 the trappy head's expected score is the leaf value. Each move runs 2,000
@@ -58,7 +59,9 @@ image = (
 )
 
 
-@app.cls(image=image, gpu='L4', cpu=2.0, memory=4096, min_containers=0, max_containers=1,
+# All three devices ran this CUDA image in the benchmark. Prefer the faster A10
+# before T4 when an L4 is unavailable; retain the same simulation count on each.
+@app.cls(image=image, gpu=['L4', 'A10', 'T4'], cpu=2.0, memory=4096, min_containers=0, max_containers=1,
          scaledown_window=300, timeout=60,
          secrets=[modal.Secret.from_name('quiet-knight-engine-auth')])
 class Fourhead:

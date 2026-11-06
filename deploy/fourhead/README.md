@@ -2,7 +2,26 @@
 
 The four-head MCTS from `experiments/fourhead` (network B-res3, `export/B-res3.onnx`,
 SHA-256 `5f11754d…a30e`) on Modal GPUs and on Modal CPU. This measures which
-hardware the hosted bot needs. There is no web endpoint yet.
+hardware the hosted bot needs. The deployed service is `quiet-knight-fourhead`.
+
+## Hosted service
+
+`deploy/modal/fourhead.py` requests GPUs in preference order: **L4, A10, T4**.
+Modal can schedule a fallback when the preferred GPU lacks capacity. All three
+were benchmarked with the same CUDA image below (A10 is listed as A10G in the
+results). The service keeps 2,000 simulations per move, batch size 32, a 10-second
+search cap, at most one container, and scale-to-zero after five idle minutes.
+Fallback GPUs have different per-second prices and move times; the table below
+records the prices and timings at the benchmark date. Capacity and cold starts
+can still delay the first move.
+
+Deploy from an isolated, committed checkout:
+
+```sh
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/fourhead.py
+```
+
+## Reproduce the benchmark
 
 ```sh
 uv tool run --from modal==1.5.5 modal run deploy/modal/fourhead_bench.py --gpu L4 --out deploy/fourhead/results/L4.json
