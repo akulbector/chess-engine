@@ -4,5 +4,5 @@
   "buildCommand": "bun run build:web",
   "outputDirectory": "dist",
   "installCommand": "bun install --frozen-lockfile",
-  "functions": { "api/engine-move.ts": { "maxDuration": 120 } }
+  "functions": { "api/engine-move.ts": { "maxDuration": 120 }, "api/engine-wake.ts": { "maxDuration": 120 } }
 }
