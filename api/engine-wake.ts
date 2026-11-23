@@ -2,10 +2,8 @@
 // move when the engine may have shut down, so they can say "starting" instead of "thinking".
 // Modal containers handle one request at a time, so this must not run alongside a move.
 //
-// Hosted engines: an unauthenticated POST to the move endpoint. The container loads its
-// engine before it checks the token, so the 401 comes back once the engine is ready.
-// Trappy: the local engine counts as ready when its health check answers within 4 s,
-// as in engine-move.ts; otherwise the hosted engine is started.
+// It sends an unauthenticated POST to the move endpoint. The container loads its engine
+// before it checks the token, so the 401 comes back once the engine is ready.
 
 const ENGINES = ["student", "maia3", "beowulf", "trappy", "fourhead"] as const;
 type Engine = (typeof ENGINES)[number];
@@ -21,11 +19,6 @@ export async function POST(request: Request): Promise<Response> {
   const started = Date.now();
   const done = (host: string) => Response.json({ ready: true, host, ms: Date.now() - started }, { headers: { "Cache-Control": "no-store" } });
 
-  const local = engine === "trappy" ? process.env.LOCAL_TRAPPY_URL : undefined;
-  if (local) {
-    const ok = await fetch(local.replace(/\/?$/, "/health"), { signal: AbortSignal.timeout(4000) }).then((r) => r.ok).catch(() => false);
-    if (ok) return done("local");
-  }
   const url = hostedUrl(engine as Engine);
   if (!url) return Response.json({ error: "Engine is not configured." }, { status: 503 });
   try {

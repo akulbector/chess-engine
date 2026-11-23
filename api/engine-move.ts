@@ -96,25 +96,9 @@ export async function POST(request: Request): Promise<Response> {
   const endpoint = engine === "fourhead" ? process.env.MODAL_FOURHEAD_URL : engine === "trappy" ? process.env.MODAL_TRAPPY_URL : engine === "beowulf" ? process.env.MODAL_BEOWULF_URL : engine === "maia3" ? process.env.MODAL_MAIA_URL : process.env.MODAL_ENGINE_URL;
   const token = process.env.ENGINE_API_TOKEN;
   if (!endpoint || !token) return Response.json({ error: "Engine is not configured." }, { status: 503 });
-  // Trappy: a local engine (LOCAL_TRAPPY_URL, e.g. a laptop behind a Tailscale Funnel, with its own
-  // LOCAL_TRAPPY_TOKEN) is tried first when its health check answers within 4 s; otherwise the hosted engine serves the move.
-  const endpoints = engine === "trappy" && process.env.LOCAL_TRAPPY_URL ? [process.env.LOCAL_TRAPPY_URL, endpoint] : [endpoint];
   try {
     const payload = JSON.stringify({ ...(initialFen ? { initial_fen: initialFen } : {}), ...(engine === "trappy" ? { moves, rating, p, backup, t, mode, lambda_cp: lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, draw_weight: drawWeight, budget_ms: budgetMs } : engine === "fourhead" ? { moves, rating, softmin_t: softminT } : engine === "beowulf" ? { moves, budget_ms: budgetMs } : engine === "maia3" ? { moves, maia_rating: maiaRating, opponent_rating: opponentRating } : { moves, student_rating: studentRating, depth: requestedDepth, budget_ms: budgetMs, search_variant: searchVariant }) });
-    let response: globalThis.Response | undefined;
-    const tried: string[] = [];
-    for (const url of endpoints) {
-      if (url !== endpoint) {
-        const alive = await fetch(url.replace(/\/?$/, "/health"), { signal: AbortSignal.timeout(4000) }).then((r) => (r.ok ? "ok" : `HTTP ${r.status}`)).catch((e: unknown) => `error ${String((e as Error)?.name ?? e)}`);
-        tried.push(`local health ${alive}`);
-        if (alive !== "ok") continue;
-      }
-      const bearer = url === endpoint ? token : process.env.LOCAL_TRAPPY_TOKEN ?? token;
-      response = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${bearer}` }, body: payload, signal: AbortSignal.timeout(110_000) });
-      tried.push(`${url === endpoint ? "hosted" : "local"} POST ${response.status}`);
-      if (response.ok || url === endpoint) break;
-    }
-    if (!response) throw new Error("No engine reachable");
+    const response = await fetch(endpoint, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` }, body: payload, signal: AbortSignal.timeout(110_000) });
     if (!response.ok) throw new Error(`Engine HTTP ${response.status}`);
     const result = await response.json() as { engine?: string; trap_search_completed?: boolean; search_variant?: string; move?: unknown; depth?: number; elapsed_ms?: number; opening_variety?: boolean; student_rating?: number; requested_depth?: number; budget_exhausted?: boolean; budget_ms?: number; rating?: number; p?: number; backup?: string; t?: number; mode_setting?: string; lambda_cp?: number; eval?: string; self_rating?: number; eval_mix?: number; policy?: string; horizon?: number; deep?: string; hold_cp?: number; draw_weight?: number; score_cp?: number | null; mode?: string; nodes?: number; seldepth?: number; host?: string; softmin_t?: number; simulations?: number; simulations_setting?: number; value?: number; wdl?: number[] };
     if (typeof result.move !== "string" || !/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(result.move)) throw new Error("Invalid engine response");
@@ -137,7 +121,7 @@ export async function POST(request: Request): Promise<Response> {
       throw new Error("Four-head MCTS returned mismatching search settings");
     }
     game.move({ from: result.move.slice(0, 2), to: result.move.slice(2, 4), promotion: result.move[4] });
-    return Response.json({ move: result.move, fen: game.fen(), engine, depth: result.depth, elapsed_ms: result.elapsed_ms, opening_variety: result.opening_variety, ...(engine === "beowulf" ? { requested_depth: 5, budget_ms: result.budget_ms, budget_exhausted: result.budget_exhausted, trap_search_completed: result.trap_search_completed } : engine === "trappy" ? { rating, p, backup, t, mode_setting: mode, lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, draw_weight: drawWeight, budget_ms: result.budget_ms, score_cp: result.score_cp, mode: result.mode, nodes: result.nodes, seldepth: result.seldepth, host: result.host ?? "hosted", engine_route: tried } : engine === "fourhead" ? { rating, softmin_t: softminT, simulations: result.simulations, simulations_setting: result.simulations_setting, value: result.value, wdl: result.wdl, nodes: result.nodes, budget_exhausted: result.budget_exhausted, host: result.host ?? "hosted" } : engine === "maia3" ? { maia_rating: maiaRating, opponent_rating: opponentRating } : { search_variant: result.search_variant, student_rating: result.student_rating, requested_depth: result.requested_depth, budget_exhausted: result.budget_exhausted, budget_ms: result.budget_ms }) }, { headers: { "Cache-Control": "no-store" } });
+    return Response.json({ move: result.move, fen: game.fen(), engine, depth: result.depth, elapsed_ms: result.elapsed_ms, opening_variety: result.opening_variety, ...(engine === "beowulf" ? { requested_depth: 5, budget_ms: result.budget_ms, budget_exhausted: result.budget_exhausted, trap_search_completed: result.trap_search_completed } : engine === "trappy" ? { rating, p, backup, t, mode_setting: mode, lambda, eval: evalKind, self_rating: selfRating, eval_mix: evalMix, policy: policyKind, horizon, deep, hold_cp: holdCp, draw_weight: drawWeight, budget_ms: result.budget_ms, score_cp: result.score_cp, mode: result.mode, nodes: result.nodes, seldepth: result.seldepth, host: result.host ?? "hosted" } : engine === "fourhead" ? { rating, softmin_t: softminT, simulations: result.simulations, simulations_setting: result.simulations_setting, value: result.value, wdl: result.wdl, nodes: result.nodes, budget_exhausted: result.budget_exhausted, host: result.host ?? "hosted" } : engine === "maia3" ? { maia_rating: maiaRating, opponent_rating: opponentRating } : { search_variant: result.search_variant, student_rating: result.student_rating, requested_depth: result.requested_depth, budget_exhausted: result.budget_exhausted, budget_ms: result.budget_ms }) }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     console.error("Engine request failed", error instanceof Error ? error.message : "unknown error");
     return Response.json({ error: "The engine could not respond. Please try a new game." }, { status: 502 });
