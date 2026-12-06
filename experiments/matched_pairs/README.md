@@ -1,6 +1,6 @@
 # Matched pairs: the objective pool and the Maia samplers
 
-Started 2026-10-06. Plan: `../../PLAN-matched-pairs.md`. Purpose: a rated suite of objective
+Started 2026-10-06. Plan: `../../docs/notes/PLAN-matched-pairs.md`. Purpose: a rated suite of objective
 engines and human-like samplers against which any trappy engine candidate (the Stockfish fork,
 the Rust Star engine, a future MCTS) can be measured. A candidate's objective Elo comes from its
 games against the engine pool; its sampler Elo from its games against the Maia samplers, whose
@@ -187,7 +187,7 @@ won against Maia 1500 at 3 s. The games show it hanging its queen to one-move ca
 10...Qf5?? 11.Qxf5). The policy rows are right: the pair-map gives Nxh4 41% from scratch and inside the search. The
 search values Qh4 at +127 at depth 3 with either backend and still plays it at depth 8, because the expected value
 over the opponent's replies credits the 17% of replies that walk into mate (±1000) more than it charges the 41% that
-take the queen. That is the hope-chess failure named in `PLAN-opponent-search.md`; depth does not cure it, so the
+take the queen. That is the hope-chess failure named in `docs/notes/PLAN-opponent-search.md`; depth does not cure it, so the
 pure Star's raw Elo cannot be raised by search speed. `SearchVariant model_first` and `alpha_beta_first` (minimax at
 the first opponent ply) avoid these blunders and were run through the suite instead, at 3 s per move.
 

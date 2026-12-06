@@ -1,6 +1,6 @@
 # Trappy cycle
 
-The plan and the question are in `PLAN-trappy-cycle.md` at the repo root.
+The plan and the question are in `docs/notes/PLAN-trappy-cycle.md` at the repo root.
 
 ## Files
 

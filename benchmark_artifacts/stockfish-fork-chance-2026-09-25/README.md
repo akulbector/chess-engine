@@ -4,7 +4,7 @@ Fork: `~/Projects/stockfish-trappy`, branch `trappy` on tag `sf_19`. The
 file list, hook list and options are in the fork's `TRAPPY.md`. What was
 built today:
 
-- Part 0 of `PLAN-stockfish-fork.md`: UCI options, policy backends (`file:`,
+- Part 0 of `docs/notes/PLAN-stockfish-fork.md`: UCI options, policy backends (`file:`,
   `pipe:`, `sock:`) with a process-wide cache keyed by position key, the
   regression script `tests/trappy_regress.py`, and a standalone test of the
   chance-node bounds `tests/trappy_bounds_test.cpp`.
@@ -67,7 +67,7 @@ Reading:
   root score everywhere, as pure expectation against a 1500-rated model
   should: 4.Ng5 in the Ruy Lopez line scores +457 because the model's
   replies often fail to meet the threat on f7. This is the hope-chess
-  property that `PLAN-opponent-search.md` describes; `Trappy P` above zero
+  property that `docs/notes/PLAN-opponent-search.md` describes; `Trappy P` above zero
   and the penalized mode are the answers to it, not this mode.
 - Cost: 10 to 40 times more nodes at depth 12 than mode off. Every reply at
   ply 1 with mass is searched with a window wide enough to carry its

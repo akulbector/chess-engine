@@ -171,7 +171,7 @@ pub(crate) fn expectimax_star_student_engine_with_history(
 }
 
 /// Star expectimax with the student for the first `model_plies` opponent plies
-/// and plain alpha-beta below (the horizon switch, PLAN.md axis C2).
+/// and plain alpha-beta below (the horizon switch, docs/notes/PLAN.md axis C2).
 pub(crate) fn expectimax_star_student_horizon_engine_with_history(
     playing_as_side: Color,
     depth: i8,

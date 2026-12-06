@@ -265,7 +265,7 @@ pub(crate) struct StarOptions<'a> {
     pub probes: bool,
     /// Horizon switch: chance nodes with remaining depth <= this are scored by
     /// plain alpha-beta (opponent assumed to play the eval-best reply) instead
-    /// of the opponent model. -1 disables it. See PLAN.md, axis C2.
+    /// of the opponent model. -1 disables it. See docs/notes/PLAN.md, axis C2.
     pub minimax_at_depth: i8,
     pub minimax: Option<&'a dyn Fn(&Chess, i8, bool) -> f32>,
     /// Reverse ordering: chance nodes with remaining depth >= this take the

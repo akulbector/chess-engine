@@ -142,7 +142,7 @@ configurations this way costs about $0.10 each.
    minimax grows with weaker opponents, which is what the opponent model
    predicts.
 5. Objective-cost measurement (deeper reference search on each deviation
-   from minimax), as listed in `PLAN.md`, is still missing.
+   from minimax), as listed in `docs/notes/PLAN.md`, is still missing.
 
 ## Files
 

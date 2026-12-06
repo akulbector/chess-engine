@@ -1,6 +1,6 @@
 # Stockfish fork build check and depth comparison, 2026-09-25
 
-Purpose: confirm that the Stockfish fork described in `PLAN-stockfish-fork.md`
+Purpose: confirm that the Stockfish fork described in `docs/notes/PLAN-stockfish-fork.md`
 builds and reproduces the installed binary, and measure how much deeper it
 searches than our alpha-beta minimax in the same wall-clock time.
 

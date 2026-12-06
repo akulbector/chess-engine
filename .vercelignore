@@ -8,7 +8,7 @@ deploy/
 .venv/
 node_modules/
 dist/
-PLAN.md
+docs/notes/PLAN.md
 *.log
 .env*
 
