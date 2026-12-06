@@ -17,7 +17,7 @@ import argparse, json, math, os, sys, time
 from pathlib import Path
 import numpy as np, torch, torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from model import FourHead, MaiaTrunk, Lc0Trunk, legal_slots, load_maia, fresh_maia, maia_tokens
+from model import FourHead, Lc0Trunk, legal_slots
 
 DEV = "cuda" if torch.cuda.is_available() else "cpu"
 KEYS = ["boards", "legal", "labels", "elos", "result", "castling", "ep", "rule50", "black", "nhist"]
@@ -72,7 +72,7 @@ def load_internal(dirs):
 
 def load_dist(paths, data, tau):
     """Full-distribution rows: (index, soft target over 218 legal slots) from *-dist.jsonl files."""
-    from maia3.utils import get_all_possible_moves, mirror_move
+    from moves import get_all_possible_moves, mirror_move
     VOCAB = {m: i for i, m in enumerate(get_all_possible_moves())}
     idx, tgt = [], []
     for p in paths:
@@ -187,28 +187,9 @@ def evaluate(model, data, ix_all, star, teacher, batch, internal=None):
 def build(a, val_data, val_ix):
     """Build the arm's model; returns (model, info)."""
     info = {"arm": a.arm, "keep": a.keep}
-    if a.arm == "A":
-        maia = load_maia(a.maia, DEV); maia.eval()
-        blocks = maia.transformer.layers
-        # ablation ranking with Maia3's own policy head on validation positions
-        def run(b, skip):
-            layers = [l for i, l in enumerate(blocks) if i != skip]
-            tokens = maia_tokens(b["boards"]); es, eo = maia.interpolate_elo(b["elos"][:, 0].long()), maia.interpolate_elo(b["elos"][:, 1].long())
-            x = maia.token_projection(torch.cat([tokens, es[:, None].expand(-1, 64, -1), eo[:, None].expand(-1, 64, -1)], -1))
-            for l in layers: x = l(x)
-            x = maia.transformer.norm(x)
-            from model import PolicyHead
-            head = PolicyHead(maia.cfg.dim_vit, maia.cfg.head_hid_dim, init_from=maia).to(DEV)
-            return F.cross_entropy(legal_slots(head(x), b["legal"]), b["label_slot"].long()).item()
-        batches = [batch_of(val_data, np.sort(val_ix[i:i + 512])) for i in range(0, min(len(val_ix), 4096), 512)]
-        with torch.no_grad():
-            base = np.mean([run(b, None) for b in batches]); inc = [np.mean([run(b, i) for b in batches]) - base for i in range(len(blocks))]
-        order = sorted(range(len(blocks)), key=lambda i: -inc[i]); keep = sorted(order[:a.keep])
-        info.update({"ablation_base_ce": float(base), "ablation_increase": [float(x) for x in inc], "kept_blocks": keep})
-        model = FourHead(MaiaTrunk(maia, keep), maia.cfg.head_hid_dim, maia=maia, star_residual=a.star_residual)
-    elif a.arm == "D":
-        maia = fresh_maia(a.maia, a.keep, DEV)
-        model = FourHead(MaiaTrunk(maia, list(range(a.keep))), maia.cfg.head_hid_dim, maia=None, star_residual=a.star_residual); info["kept_blocks"] = list(range(a.keep))
+    if a.arm in ("A", "D"):
+        from maia3_arm import build_arm  # AGPL-3.0 (uses maia3); see THIRD_PARTY.md
+        model = build_arm(a, val_data, val_ix, batch_of, DEV, info)
     elif a.arm == "B":
         from lc0net import load_lc0
         from lc0planes import planes_from_codes

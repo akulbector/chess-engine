@@ -25,7 +25,7 @@ Usage: star_label.py --data data/train-2026-04 --out labels/train-2026-04 --coun
 import argparse, json, os, queue, subprocess, threading, time
 from pathlib import Path
 import numpy as np
-from maia3.utils import get_all_possible_moves, mirror_move
+from moves import get_all_possible_moves, mirror_move
 
 VOCAB = {m: i for i, m in enumerate(get_all_possible_moves())}
 

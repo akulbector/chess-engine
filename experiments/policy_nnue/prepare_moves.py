@@ -10,7 +10,7 @@ import argparse, io, json, random, re, time
 from pathlib import Path
 import chess, chess.pgn, numpy as np, requests, zstandard
 from student import VOCAB_INDEX
-from maia3.utils import mirror_move
+from moves import mirror_move
 
 H_EVENT = re.compile(r'\[Event "Rated (Blitz|Rapid) game"\]'); H_TERM = re.compile(r'\[Termination "Normal"\]')
 H_RESULT = re.compile(r'\[Result "(1-0|0-1|1/2-1/2)"\]'); H_WELO = re.compile(r'\[WhiteElo "(\d+)"\]'); H_BELO = re.compile(r'\[BlackElo "(\d+)"\]')

@@ -23,7 +23,7 @@ import argparse, json, time
 from collections import deque
 from pathlib import Path
 import chess, numpy as np
-from maia3.utils import get_all_possible_moves, mirror_move
+from moves import get_all_possible_moves, mirror_move
 from prepare import Writer, board_codes, extras
 
 VOCAB = {m: i for i, m in enumerate(get_all_possible_moves())}

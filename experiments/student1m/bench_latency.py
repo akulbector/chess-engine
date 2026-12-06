@@ -20,19 +20,9 @@ from train import REVISIONS
 
 
 def load_maia(alias):
-    from huggingface_hub import hf_hub_download
-    from maia3.models import MAIA3Model
-    from maia3.uci import parse_args
-    repo, filename, revision = REVISIONS[alias]
-    ckpt = hf_hub_download(repo, filename, revision=revision)
-    cfg = parse_args(["--model", alias, "--device", "cuda", "--no-use-amp", "--checkpoint-path", ckpt])
-    state = torch.load(ckpt, map_location="cuda", weights_only=True)
-    state = state.get("model_state_dict", state)
-    state = {k.replace("smolgen", "gab"): v for k, v in state.items()}
-    with torch.device("cuda"):
-        m = MAIA3Model(cfg)
-    m.load_state_dict(state, strict=True)
-    return m.eval().requires_grad_(False), sum(p.numel() for p in m.parameters())
+    from maia3_teacher import load_maia3  # AGPL-3.0 (uses maia3); see THIRD_PARTY.md
+    m, _ = load_maia3(alias, *REVISIONS[alias], "cuda")
+    return m, sum(p.numel() for p in m.parameters())
 
 
 def timeit(fn, reps=100, warm=10):

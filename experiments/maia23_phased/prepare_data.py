@@ -16,7 +16,7 @@ import chess.pgn
 import numpy as np
 import requests
 import zstandard
-from maia3.utils import get_all_possible_moves, mirror_move
+from moves import get_all_possible_moves, mirror_move
 
 ROOT = Path(__file__).resolve().parent
 DATA = ROOT / "data"

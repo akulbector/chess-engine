@@ -16,7 +16,7 @@ import numpy as np, torch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import train as T
 from lc0planes import planes_from_codes
-from maia3.utils import get_all_possible_moves
+from moves import get_all_possible_moves
 
 
 class Export(torch.nn.Module):

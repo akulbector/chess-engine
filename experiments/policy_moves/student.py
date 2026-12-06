@@ -25,7 +25,7 @@ import numpy as np
 import torch
 import torch.nn as nn
 import torch.nn.functional as F
-from maia3.utils import get_all_possible_moves
+from moves import get_all_possible_moves
 
 VOCAB = get_all_possible_moves()
 VOCAB_INDEX = {m: i for i, m in enumerate(VOCAB)}

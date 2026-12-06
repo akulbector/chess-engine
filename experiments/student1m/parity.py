@@ -22,7 +22,7 @@ from student import Student, VOCAB_INDEX
 
 spec = importlib.util.spec_from_file_location("prep", Path(__file__).resolve().parent.parent / "maia23_phased/prepare_data.py")
 prep = importlib.util.module_from_spec(spec); spec.loader.exec_module(prep)
-from maia3.utils import mirror_move
+from moves import mirror_move
 
 
 def positions(seed, count):

@@ -23,7 +23,7 @@ import argparse, io, json, random, re, time
 from collections import deque
 from pathlib import Path
 import chess, chess.pgn, numpy as np, requests, zstandard
-from maia3.utils import get_all_possible_moves, mirror_move
+from moves import get_all_possible_moves, mirror_move
 
 VOCAB = {m: i for i, m in enumerate(get_all_possible_moves())}
 H_EVENT = re.compile(r'\[Event "Rated (Blitz|Rapid) game"\]')

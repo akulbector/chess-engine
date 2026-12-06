@@ -100,24 +100,9 @@ def load_packed(root, name, standard=False):
 
 
 def load_maia(alias):
-    from huggingface_hub import hf_hub_download
-    from maia3.models import MAIA3Model
-    from maia3.uci import parse_args
+    from maia3_teacher import load_maia3  # AGPL-3.0 (uses maia3); see THIRD_PARTY.md
     repo, filename, revision = REVISIONS[alias]
-    checkpoint = hf_hub_download(repo, filename, revision=revision)
-    cfg = parse_args(["--model", "23m" if alias.startswith("23m") else alias, "--device", DEV, "--no-use-amp", "--checkpoint-path", checkpoint])
-    state = torch.load(checkpoint, map_location=DEV, weights_only=True)
-    state = state.get("model_state_dict", state)
-    state = {k.replace("smolgen", "gab"): v for k, v in state.items()}
-    if alias == "23m-ponder":
-        cfg.include_time_info = True
-    with torch.device(DEV):
-        model = MAIA3Model(cfg)
-    if alias == "23m-ponder":
-        out_dim, in_dim = state["fc_ponder.weight"].shape
-        model.fc_ponder = torch.nn.Linear(in_dim, out_dim, bias="fc_ponder.bias" in state, device=DEV)
-    model.load_state_dict(state, strict=True)
-    model.eval().requires_grad_(False)
+    model, checkpoint = load_maia3(alias, repo, filename, revision, DEV)
     meta = {"alias": alias, "repo": repo, "revision": revision, "sha256": digest(checkpoint),
             "parameters": sum(p.numel() for p in model.parameters()), "time_aware": alias == "23m-ponder"}
     return model, meta

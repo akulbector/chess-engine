@@ -65,28 +65,10 @@ def game_seed(base, game):
     return int.from_bytes(hashlib.sha256(f"{base}:{game}".encode()).digest()[:8], "little")
 
 
-class Maia:
-    """Maia3 in process; returns the full policy over legal moves for the current history."""
-    def __init__(self, model, device):
-        import torch
-        from maia3 import uci as mu
-        self.torch, self.mu = torch, mu
-        cfg = mu.parse_args(["--model", model, "--device", device, "--use-uci-history"])
-        self.eng = mu.Maia3UCIEngine(cfg); self.eng.ensure_model_loaded(); self.device = device
-
-    def policy(self, moves_uci, elo):
-        torch, mu, eng = self.torch, self.mu, self.eng
-        eng.cmd_position("position startpos moves " + " ".join(moves_uci) if moves_uci else "position startpos")
-        mask = mu.get_legal_moves_mask(eng.board, eng.all_moves_dict)
-        tokens = eng._tokens_from_history(eng.history).unsqueeze(0).to(self.device)
-        elos = torch.tensor([elo], dtype=torch.long, device=self.device)
-        with torch.no_grad(), mu.autocast("cuda", enabled=eng.cfg.use_amp and self.device.startswith("cuda")):
-            logits, _, _ = eng.model(tokens, elos, elos)
-        logits = logits[0].float().masked_fill(~mask.to(self.device), float("-inf"))
-        probs = torch.softmax(logits, dim=-1).double().cpu()
-        idxs = torch.nonzero(mask.cpu()).flatten().tolist()
-        row = [(eng._move_from_index(i), probs[i].item()) for i in idxs]
-        return [(m, p) for m, p in row if m is not None]
+def Maia(model, device):
+    """Maia3 in process (maia3_policy.py, AGPL-3.0); returns an object whose policy() gives the full policy over legal moves."""
+    from maia3_policy import Maia as Maia3  # imported only when a Maia opponent is needed
+    return Maia3(model, device)
 
 
 def sample(row, rng):

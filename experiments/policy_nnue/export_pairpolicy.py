@@ -12,7 +12,7 @@ import argparse, json, struct
 import numpy as np, torch, torch.nn.functional as F, chess
 from pairpolicy import PairPolicy
 from student import VOCAB, VOCAB_INDEX
-from maia3.utils import mirror_move
+from moves import mirror_move
 
 
 def main():

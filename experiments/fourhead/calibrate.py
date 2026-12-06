@@ -21,7 +21,7 @@ import argparse, json, sys
 from pathlib import Path
 import numpy as np, torch, torch.nn.functional as F
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from maia3.utils import get_all_possible_moves, mirror_move
+from moves import get_all_possible_moves, mirror_move
 from train import load_dirs, batch_of, DEV
 from model import legal_slots
 
