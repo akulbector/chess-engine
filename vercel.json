@@ -2,5 +2,14 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "bun install --frozen-lockfile",
-  "functions": { "api/engine-move.ts": { "maxDuration": 120 }, "api/engine-wake.ts": { "maxDuration": 120 } }
+  "buildCommand": "mkdir -p public && printf 'User-agent: *\\nDisallow: /\\n' > public/robots.txt",
+  "outputDirectory": "public",
+  "functions": {
+    "api/engine-move.ts": {
+      "maxDuration": 120
+    },
+    "api/engine-wake.ts": {
+      "maxDuration": 120
+    }
+  }
 }
