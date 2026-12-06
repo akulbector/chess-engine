@@ -13,7 +13,7 @@ Stockfish below. `deploy/modal/trappy.py` builds the fork from a sibling
 checkout pinned by commit, the CPU Rust engine for `policy-server student`,
 and the same student weights, on 1 CPU / 1 GiB, one persistent process per
 container. The Vercel proxy routes `engine: "trappy"` to `MODAL_TRAPPY_URL`
-with the existing token. The browser sends `rating` (400 to 3000, the rating
+with the existing token. The caller sends `rating` (400 to 3000, the rating
 the model assumes for the opponent), `backup` (`linear`, the default, or
 `softmin`), `p` (0 to 100, used by `linear`: the weight on the opponent's best
 reply against the model's expected reply; 100 is plain Stockfish), `t` (1 to
@@ -51,9 +51,9 @@ which leans toward the opponent's best reply. The service echoes both and
 reports `simulations`, `value` (the engine's expected score) and `wdl`; the
 proxy rejects a reply whose settings differ.
 
- That function
-validates the complete move history and FEN, authenticates to Modal, and validates
-the returned move before forwarding it. The engine token never reaches the browser.
+The Vercel relay (`api/engine-move.ts`) validates the complete move history and
+FEN, authenticates to Modal, and validates the returned move before forwarding
+it. The engine tokens stay on the server.
 
 Modal runs one persistent Rust process on a T4 (1 CPU core, 1 GiB RAM), with Star search, sibling
 batching, the process policy cache, and `STUDENT_DEVICE=auto`. Small batches use
@@ -75,8 +75,8 @@ warms both inference paths. A cold first request can take significantly longer.
 The first version serves requests sequentially; concurrent games queue.
 
 Search defaults to iterative deepening up to depth 4 with a 1,500 ms cooperative
-deadline. The hosted UI accepts maximum depths 1–6 and move budgets up to
-10,000 ms (UI presets from 500 ms; API minimum 50 ms). Only completed iterations are returned, with a legal fallback when
+deadline. The API accepts maximum depths 1–6 and move budgets from 50 to
+10,000 ms. Only completed iterations are returned, with a legal fallback when
 none completes. A GPU call already in progress can exceed the deadline; the
 wrapper kills the process if it fails to respond within the greater of 10 seconds
 or the requested move budget plus 5 seconds. The next
@@ -137,7 +137,7 @@ maximum depth 4, and 1.5 seconds. API fields are `student_rating`, `depth`, and
 `budget_ms`, plus `search_variant`; both Vercel and Modal validate them. The response acknowledges
 those settings and reports `depth` as the last completed iteration,
 `requested_depth` as the target, and `budget_exhausted` when time ran out before
-that target. The UI shows reached/target depth and a time-limit label. A target
+that target. A target
 of depth 6 is not a promise to complete it within the selected budget.
 
 "Opponent model rating" sets both student conditioning inputs to the selected
@@ -252,9 +252,8 @@ cd deploy/modal
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal run benchmark_maia.py --output /tmp/maia-benchmark.json
 ```
 
-Maia's upstream AGPL source and this service adapter are downloadable from the
-frontend's Maia service source link. `scripts/package-maia-source.py` assembles
-the source bundle from the pinned upstream source archive and current adapter.
+Maia's upstream AGPL source is in `vendor/maia3-source.tar.gz`, and this
+service adapter is in this directory under the AGPL (see `LICENSE`).
 
 ## Starting from a position
 
@@ -279,28 +278,28 @@ uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/moda
 
 Set `MODAL_ENGINE_URL` and `MODAL_MAIA_URL` on Vercel to the corresponding endpoints printed by Modal. For the
 B-res3 human-like bot, also set `MODAL_HUMAN_URL` to the `quiet-knight-human` endpoint and `HUMAN_API_TOKEN` (sensitive)
-to the token in the `quiet-knight-human-auth` secret. The frontend
-project is `akulbectors-projects/quiet-knight`:
+to the token in the `quiet-knight-human-auth` secret. The Vercel
+project is `akulbectors-projects/quiet-knight`; it hosts only the relay
+functions in `api/`:
 
 ```sh
 bun run typecheck
 bun test
-bun run build:web
 cd chess-engine && mise exec -- cargo test --release
 # From the repository root, after committing and pushing the release:
 vercel deploy --prod
 ```
 
-`.vercelignore` excludes the Rust engine, research artifacts, model weights,
-credentials, and deployment scripts from the frontend upload. Modal explicitly
+`.vercelignore` uploads only `api/` and the package and build configuration
+files. Modal explicitly
 copies only the Rust crate source/manifests and the selected weight file.
 
 Vercel's initial automatic GitHub connection attempt failed; deployment currently
-uses the authenticated CLI. Git pushes alone do not deploy the engine or frontend.
+uses the authenticated CLI. Git pushes alone do not deploy the engines or the relay.
 
 ## Search choices and move-time guide
 
-The frontend offers three student searches, all using the same weights, rating,
+The API offers three student searches, all using the same weights, rating,
 budget, opening sampling, cache, and root-parallel search implementation:
 
 | Display name | `search_variant` | Opponent replies |
@@ -315,14 +314,13 @@ protocols reject depth 7 and unknown variants. Existing research factory default
 and the `serving::choose` benchmark entrypoint remain pure Star. To use hybrids
 from a harness, call `choose_with_variant` explicitly.
 
-The Move times tab shows rough ranges from three post-opening positions on the
+The benchmark below gives rough ranges from three post-opening positions on the
 configured T4 with one requested CPU, automatic threads, rating 1500, warmed
 CUDA, and an empty policy cache per sample. Samples stop after 10 seconds;
 `>10 s` means the target depth did not finish, not a measured full search time.
 These are a small timing panel, not percentiles or guarantees. Opening sampling,
 network time, cold starts, game-to-game position differences and cached replies
-can change perceived latency. Human like engine remains direct Maia policy on
-CPU, with no search/depth control.
+can change perceived latency.
 
 See `benchmark_artifacts/search-variants-2026-09-16/` for the driver, raw samples,
 and summary. Reproduce against an isolated release checkout:

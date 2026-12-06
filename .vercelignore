@@ -1,15 +1,8 @@
-chess-engine/
-experiments/
-benchmark_artifacts/
-deploy/
-.git/
-.agents/
-.codex/
-.venv/
-node_modules/
-dist/
-docs/notes/PLAN.md
-*.log
-.env*
-
-api/*.test.ts
+# Upload only what the relay functions in api/ need. There is no web page.
+/*
+!/api
+!/package.json
+!/bun.lock
+!/tsconfig.json
+!/vercel.json
+/api/*.test.ts

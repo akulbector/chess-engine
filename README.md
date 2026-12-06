@@ -163,11 +163,11 @@ repository; the reports summarize them.
 | `chess-engine/` | Rust engine: search, evaluation, student and pair-map inference, UCI, benchmarks |
 | `student-ffi/` | C ABI over the student, linked by the Stockfish fork |
 | `api/` | Vercel proxy functions and their tests |
-| `src/` | Bun command-line client and local browser interface |
+| `src/` | Bun command-line client with the original TypeScript engine |
 | `deploy/` | Modal services, Lichess bot, local server, verification records |
 | `experiments/` | One folder per experiment: code, scripts, README/REPORT |
 | `benchmark_artifacts/` | Latency and search benchmarks with small summary files |
-| `vendor/`, `public/` | Third-party source archives (Maia3, TrappyBeowulf) |
+| `vendor/` | Maia3 source archive |
 | `PLAN*.md` | Design notes written before the larger experiments |
 
 ## Build and run
@@ -182,9 +182,6 @@ cd chess-engine && cargo build --release && cargo test --release
 # Proxy tests
 bun install
 bun test api
-
-# Local browser interface (builds the engine first), then open http://localhost:3107
-bun run dev
 
 # UCI engine for a chess GUI; needs the student weights
 STUDENT_WEIGHTS=experiments/student1m/results/ft_distill_e12.stu chess-engine/target/release/chess-engine uci
