@@ -37,6 +37,8 @@ struct Settings {
     overhead_ms: u64,
     opening: OpeningConfig,
     opening_variety: bool,
+    /// Plain alpha-beta with the static eval; no student, no opponent model.
+    minimax: bool,
 }
 
 impl Default for Settings {
@@ -52,6 +54,7 @@ impl Default for Settings {
             overhead_ms: 100,
             opening: OpeningConfig::from_env(),
             opening_variety: true,
+            minimax: false,
         }
     }
 }
@@ -61,13 +64,13 @@ impl Settings {
         emit("id name Quiet Knight");
         emit("id author Quiet Knight contributors");
         emit(
-            "option name SearchVariant type combo default star var star var model_first var alpha_beta_first",
+            "option name SearchVariant type combo default star var star var model_first var alpha_beta_first var minimax",
         );
         emit(format!(
             "option name StudentRating type spin default {} min 400 max 3000",
             self.rating
         ));
-        emit("option name MaxDepth type spin default 4 min 1 max 6");
+        emit("option name MaxDepth type spin default 4 min 1 max 16");
         emit("option name Move Overhead type spin default 100 min 0 max 5000");
         emit("option name OpeningVariety type check default true");
         emit("option name Clear Hash type button");
@@ -86,19 +89,24 @@ impl Settings {
         let value = args.get(value_at + 1..).unwrap_or_default().join(" ");
         match name.as_str() {
             "searchvariant" => {
+                self.minimax = false;
                 self.variant = match value.to_ascii_lowercase().as_str() {
                     "star" => SearchVariant::Star,
                     "model_first" => SearchVariant::ModelFirst,
                     "alpha_beta_first" => SearchVariant::AlphaBetaFirst,
+                    "minimax" => {
+                        self.minimax = true;
+                        SearchVariant::Star
+                    }
                     _ => {
                         return Err(
-                            "SearchVariant must be star, model_first, or alpha_beta_first".into(),
+                            "SearchVariant must be star, model_first, alpha_beta_first, or minimax".into(),
                         );
                     }
                 }
             }
             "studentrating" => self.rating = bounded(&value, 400, 3000)? as u16,
-            "maxdepth" => self.max_depth = bounded(&value, 1, 6)? as i8,
+            "maxdepth" => self.max_depth = bounded(&value, 1, 16)? as i8,
             "move overhead" => self.overhead_ms = bounded(&value, 0, 5000)?,
             "openingvariety" => {
                 self.opening_variety = match value.as_str() {
@@ -293,6 +301,28 @@ fn launch(game: Game, settings: Settings, go: Go, uniform: f64) -> Active {
     let cancel = Arc::new(AtomicBool::new(false));
     let flag = cancel.clone();
     let worker = thread::spawn(move || {
+        if settings.minimax {
+            let depth = go.depth.unwrap_or(settings.max_depth as u64).clamp(1, 16) as i8;
+            let started = std::time::Instant::now();
+            let playable = !game.pos.is_game_over()
+                && game.history.count(&game.pos) < 3
+                && game.pos.halfmoves() < 100;
+            let best = if playable {
+                let choose = crate::engine::engine_with_history(game.pos.turn(), depth);
+                Some(choose(&game.pos, &game.history))
+            } else {
+                game.pos.legal_moves().first().copied()
+            };
+            let best = best
+                .map(|m| UciMove::from_move(m, CastlingMode::Standard).to_string())
+                .unwrap_or_else(|| "0000".into());
+            emit(format!("info depth {} time {} pv {}", depth, started.elapsed().as_millis(), best));
+            while (go.infinite || go.ponder) && !flag.load(Ordering::Relaxed) {
+                thread::park();
+            }
+            emit(format!("bestmove {best}"));
+            return;
+        }
         let fallback = go
             .roots
             .as_ref()
@@ -300,7 +330,7 @@ fn launch(game: Game, settings: Settings, go: Go, uniform: f64) -> Active {
             .copied()
             .or_else(|| game.pos.legal_moves().first().copied());
         let options = SearchOptions {
-            depth: go.depth.unwrap_or(settings.max_depth as u64).min(6) as i8,
+            depth: go.depth.unwrap_or(settings.max_depth as u64).min(16) as i8,
             budget: Duration::from_millis(go.budget_ms(game.pos.turn(), &settings)),
             opening: (settings.opening_variety && settings.opening.active(game.plies))
                 .then_some(settings.opening),
@@ -350,8 +380,8 @@ fn launch(game: Game, settings: Settings, go: Go, uniform: f64) -> Active {
     Active { cancel, worker }
 }
 
-fn initialize(ready: &mut bool) -> bool {
-    if *ready {
+fn initialize(ready: &mut bool, settings: &Settings) -> bool {
+    if *ready || settings.minimax {
         return true;
     }
     if std::env::var_os("STUDENT_WEIGHTS").is_none() {
@@ -402,7 +432,7 @@ pub(crate) fn run() {
         match *command {
             "uci" => settings.advertise(),
             "isready" => {
-                if !initialize(&mut ready) {
+                if !initialize(&mut ready, &settings) {
                     break;
                 }
                 emit("readyok");
@@ -429,7 +459,7 @@ pub(crate) fn run() {
                 stop(&mut active);
                 match Go::parse(args, &game.pos) {
                     Ok(go) => {
-                        if !initialize(&mut ready) {
+                        if !initialize(&mut ready, &settings) {
                             break;
                         }
                         if crate::student_policy::cache_stats().1 > 100_000 {

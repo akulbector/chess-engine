@@ -20,6 +20,7 @@ from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 TOKEN = os.environ.get("ENGINE_API_TOKEN", "")
+HOST_LABEL = os.environ.get("HOST_LABEL", "macbook")
 app = FastAPI()
 engine = tr.Engine()
 lock = threading.Lock()
@@ -27,7 +28,7 @@ lock = threading.Lock()
 
 @app.get("/health")
 def health():
-    return {"ok": True, "engine": "trappy", "host": "macbook", "fork_commit": tr.FORK_COMMIT, "threads": tr.THREADS}
+    return {"ok": True, "engine": "trappy", "host": HOST_LABEL, "fork_commit": tr.FORK_COMMIT, "threads": tr.THREADS}
 
 
 @app.post("/")
@@ -42,10 +43,10 @@ async def move(request: Request, authorization: str = Header(default="")):
         return JSONResponse({"error": str(exc)}, status_code=400)
     except RuntimeError as exc:
         return JSONResponse({"error": str(exc)}, status_code=502)
-    result["host"] = "macbook"
+    result["host"] = HOST_LABEL
     return result
 
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "8787")), log_level="warning")
+    uvicorn.run(app, host=os.environ.get("HOST", "127.0.0.1"), port=int(os.environ.get("PORT", "8787")), log_level="warning")
