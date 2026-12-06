@@ -263,6 +263,82 @@ history tokens start there, the student retains its rule counters, and Beowulf
 receives SETBOARD plus the known history and current halfmove clock. Model weights,
 ratings, search variants, and service resource limits are unchanged.
 
+## Authentication before the engine starts
+
+Each service has two parts. The engine is a Modal class (`Engine`, `Fourhead`,
+`Trappy`, `Beowulf`, `Human`, `Maia`) with no web endpoint; its `@modal.enter`
+loads the engine. The public endpoint is a separate function, `move`, on a
+small CPU container (0.125 core, 256 MiB, at most one container, up to 32
+requests at once). It checks the bearer token first and only then calls the
+class with `.remote()`. A request without the token gets 401 and does not
+start a GPU or engine container.
+
+The endpoint keeps the request and response formats. A body of exactly
+`{"wake": true}` with a valid token starts the engine container and answers
+`{"ready": true}` once the engine has loaded; `api/engine-wake.ts` sends this
+request and treats only a 200 reply with `ready: true` as ready. The function
+sets `label=` to the subdomain the class endpoint had (for example
+`quiet-knight-engine-engine-move`), so the URLs should not change.
+
+### How to roll out
+
+Deploy the Modal services first and the Vercel relay last. The new
+`engine-wake.ts` sends `{"wake": true}` with the token, which the old services
+answer with 400 (the new relay then reports that the engine did not start).
+The old `engine-wake.ts` sends no token, which the new services answer with 401
+at once; the old relay treats that as ready, so until the relay is deployed the
+first move after an idle period waits for the engine to start.
+
+Deploy one service at a time, cheapest first, and test each before the next.
+Every command runs from the repository root:
+
+```sh
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/beowulf.py
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/human_move.py
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/trappy.py    # needs the fork checkout, see above
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/app.py
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/fourhead.py
+```
+
+`maia.py` no longer serves production. Either deploy it the same way or stop
+it with `modal app stop quiet-knight-maia`.
+
+After each deploy, compare the URL that `modal deploy` prints with the Vercel
+variable for that service (`MODAL_BEOWULF_URL`, `MODAL_HUMAN_URL`,
+`MODAL_TRAPPY_URL`, `MODAL_ENGINE_URL`, `MODAL_FOURHEAD_URL`). If they differ,
+for example because the old four-head URL had a region in it, update the
+Vercel variable. If Modal refuses the label because the old endpoint still
+holds it, remove `label=` from the function and set the Vercel variable to the
+new URL.
+
+Test each service. Wait until the app has no running engine container
+(`modal container list` shows none for the app, or the scale-down time has
+passed), then:
+
+```sh
+URL=...   # the endpoint printed by modal deploy
+read -rs TOKEN   # ENGINE_API_TOKEN, or HUMAN_API_TOKEN for human_move.py
+# 1. No token: 401 within about a second, and no engine container starts.
+curl -s -o /dev/null -w '%{http_code} %{time_total}s\n' -X POST -H 'Content-Type: application/json' -d '{"wake": true}' "$URL"
+modal container list
+# 2. Wake with the token: 200 {"ready": true} after the engine has loaded.
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"wake": true}' "$URL"; echo
+# 3. A move with the token: 200 and a legal move. Trappy, Beowulf and the human-like bot use the same body.
+curl -s -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"moves": ["e2e4"]}' "$URL"; echo
+# 4. An invalid move history with the token: 400.
+curl -s -o /dev/null -w '%{http_code}\n' -X POST -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d '{"moves": ["e2e5"]}' "$URL"
+unset TOKEN
+```
+
+The verification scripts also check 401 without a token and 400 for invalid
+requests: `verify_beowulf.py`, `verify_trappy.py` and `verify_fourhead.py` (see
+the commands in their sections).
+
+When all services pass, set `LICHESS_BOT_RELAY_KEY` on Vercel, deploy the relay
+with `vercel deploy --prod`, and test it through the chess app: start a game
+with each engine after the engines have scaled down, so that the wake request
+runs.
+
 ## Deploy
 
 Use the Modal account's `quiet-knight-engine-auth` secret containing

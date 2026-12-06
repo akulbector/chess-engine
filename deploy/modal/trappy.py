@@ -39,6 +39,7 @@ if modal.is_local():
         raise RuntimeError('Unexpected student weights')
 
 app = modal.App('quiet-knight-trappy')
+WEB_IMAGE = modal.Image.debian_slim(python_version='3.12').uv_pip_install('fastapi==0.135.1')
 image = (
     modal.Image.debian_slim(python_version='3.12')
     .apt_install('curl', 'build-essential', 'pkg-config', 'libssl-dev')
@@ -80,26 +81,49 @@ class Trappy:
         """Same as the endpoint without HTTP; used by verify_trappy.py."""
         return self.engine.choose(body)
 
-    @modal.fastapi_endpoint(method='POST', docs=False)
-    async def move(self, request: Request):
-        import hmac
-        import json
-        from fastapi import HTTPException
-        from starlette.concurrency import run_in_threadpool
+    @modal.method()
+    def ready(self):
+        """Answers once the engine has started; the endpoint's wake request calls it."""
+        return {'ready': True}
 
-        if not hmac.compare_digest(request.headers.get('authorization', ''),
-                                   'Bearer ' + os.environ['ENGINE_API_TOKEN']):
-            raise HTTPException(401, 'Unauthorized')
-        raw = await request.body()
-        if len(raw) > 32768:
-            raise HTTPException(413, 'Request too large')
+    @modal.method()
+    def handle(self, body):
+        """Runs one move request. Returns (HTTP status, result or error detail)."""
         try:
-            body = json.loads(raw)
-            result = await run_in_threadpool(self.engine.choose, body)
-        except (ValueError, TypeError, KeyError) as exc:
-            raise HTTPException(400, str(exc) or 'Invalid request')
+            result = self.engine.choose(body)
+        except (ValueError, TypeError, KeyError, AttributeError) as exc:
+            return 400, str(exc) or 'Invalid request'
         except RuntimeError as exc:
-            raise HTTPException(502, str(exc))
+            return 502, str(exc)
         result['model_sha256'] = os.environ['MODEL_SHA256']
         result['worker'] = os.environ.get('MODAL_TASK_ID', 'unknown')
-        return result
+        return 200, result
+
+
+# The public endpoint runs on a small CPU container and checks the bearer token before
+# it calls the Trappy class, so requests without the token never start the engine. The
+# label keeps the URL the class endpoint had.
+@app.function(image=WEB_IMAGE, cpu=0.125, memory=256, max_containers=1, scaledown_window=60, timeout=120,
+              secrets=[modal.Secret.from_name('quiet-knight-engine-auth')])
+@modal.concurrent(max_inputs=32)
+@modal.fastapi_endpoint(method='POST', docs=False, label='quiet-knight-trappy-trappy-move')
+async def move(request: Request):
+    import hmac
+    import json
+    from fastapi import HTTPException
+    if not hmac.compare_digest(request.headers.get('authorization', '').encode(), ('Bearer ' + os.environ['ENGINE_API_TOKEN']).encode()):
+        raise HTTPException(401, 'Unauthorized')
+    raw = await request.body()
+    if len(raw) > 32768:
+        raise HTTPException(413, 'Request too large')
+    try:
+        body = json.loads(raw)
+    except ValueError:
+        raise HTTPException(400, 'Invalid request')
+    # {"wake": true} starts the engine without a move (api/engine-wake.ts).
+    if body == {'wake': True}:
+        return await Trappy().ready.remote.aio()
+    status, result = await Trappy().handle.remote.aio(body)
+    if status != 200:
+        raise HTTPException(status, result)
+    return result
