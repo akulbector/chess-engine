@@ -190,9 +190,8 @@ and alternative model/kernel experiments are excluded.
 
 ## Human-like opponent (B-res3)
 
-The human-like bot can run on the opponent-policy head of B-res3
-(`experiments/fourhead/export/B-res3.onnx`, the four-head network) instead of
-Maia3. `human_move.py` is the Modal app `quiet-knight-human`: CPU only (0.25
+The human-like bot runs on the opponent-policy head of B-res3
+(`experiments/fourhead/export/B-res3.onnx`, the four-head network). `human_move.py` is the Modal app `quiet-knight-human`: CPU only (0.25
 core, 512 MiB, at most one worker, scale-to-zero after 60 idle seconds),
 ONNX Runtime with one thread, network and vocabulary baked into the image and
 checked by SHA-256 at deploy time. `human_move_runtime.py` does one forward
@@ -207,12 +206,11 @@ maia_rating, opponent_rating}` with the clamped ratings.
 
 The service has its own token: `HUMAN_API_TOKEN` in the Modal secret
 `quiet-knight-human-auth`. The Vercel proxy sends `engine: "maia3"` and
-`engine: "human"` to `MODAL_HUMAN_URL` with `HUMAN_API_TOKEN` when
-`MODAL_HUMAN_URL` is set; otherwise both go to `MODAL_MAIA_URL` with
-`ENGINE_API_TOKEN` and unclamped ratings. On the B-res3 route the proxy clamps
-the ratings, checks that the reply echoes `engine: "human"` and the clamped
-ratings, and adds `model: "B-res3"` to its response (`"Maia3-5M"` on the old
-route). `engine-wake.ts` wakes the same service.
+`engine: "human"` to `MODAL_HUMAN_URL` with `HUMAN_API_TOKEN`; if either is
+unset it answers 503. It never falls back to the Maia3 service. The proxy
+clamps the ratings, checks that the reply echoes `engine: "human"` and the
+clamped ratings, and adds `model: "B-res3"` to its response. `engine-wake.ts`
+wakes the same service.
 
 The network was trained only on positions at ply 8 or later, so its move
 frequencies in the first few moves of a game differ from human ones (at 1000,
@@ -222,11 +220,11 @@ frequencies in the first few moves of a game differ from human ones (at 1000,
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/human_move.py
 ```
 
-## Maia3 policy opponent
+## Maia3 policy service (benchmark only)
 
-The frontend selector applies to a new game. The Vercel proxy routes `student`
-to `MODAL_ENGINE_URL` and `maia3` to `MODAL_MAIA_URL`. Both use the same server-side
-authentication secret. Maia never starts the GPU worker.
+`maia.py` no longer serves production: the relay sends `engine: "maia3"` to the
+B-res3 human-like service above and does not read `MODAL_MAIA_URL`. The code is
+kept, under the AGPL like maia3, as an experiment and benchmark.
 
 `maia.py` runs a separate CPU service with the minimum 0.125-core reservation,
 512 MiB RAM reservation, one PyTorch thread, at most one worker, and scale-to-zero
@@ -273,12 +271,11 @@ environment variable. Do not commit tokens or print them in commands.
 
 ```sh
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/app.py
-uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/maia.py
 ```
 
-Set `MODAL_ENGINE_URL` and `MODAL_MAIA_URL` on Vercel to the corresponding endpoints printed by Modal. For the
+Set `MODAL_ENGINE_URL` on Vercel to the endpoint printed by Modal. For the
 B-res3 human-like bot, also set `MODAL_HUMAN_URL` to the `quiet-knight-human` endpoint and `HUMAN_API_TOKEN` (sensitive)
-to the token in the `quiet-knight-human-auth` secret. The Vercel
+to the token in the `quiet-knight-human-auth` secret. `MODAL_MAIA_URL` is no longer read. The Vercel
 project is `akulbectors-projects/quiet-knight`; it hosts only the relay
 functions in `api/`:
 

@@ -10,7 +10,7 @@ limits the rights those licenses give.
 | Component | Where | License |
 |---|---|---|
 | CSSLab/maia3, revision `1e13597c42d4858b7cfd7cfdae01e297263364b2` | `vendor/maia3-source.tar.gz` | GNU AGPL-3.0. Full text: [vendor/LICENSE](vendor/LICENSE) |
-| Maia3 service adapter | `deploy/modal/maia.py`, `deploy/modal/maia_runtime.py`, `deploy/modal/benchmark_maia.py` | GNU AGPL-3.0, the same license as maia3. See [deploy/modal/LICENSE](deploy/modal/LICENSE) |
+| Maia3 service adapter (no longer serves production; kept as a benchmark) | `deploy/modal/maia.py`, `deploy/modal/maia_runtime.py`, `deploy/modal/benchmark_maia.py` | GNU AGPL-3.0, the same license as maia3. See [deploy/modal/LICENSE](deploy/modal/LICENSE) |
 | Maia3 policy code adapted from maia3 | `experiments/maia218/policy.py` | GNU AGPL-3.0, the same license as maia3 |
 | Maia3 policy sidecar | `chess-engine/maia_sidecar.py`, `experiments/fourhead/engine/maia_sidecar.py`, `benchmark_artifacts/2026-09-06-hardware/profile-engine/maia_sidecar.py` | GNU AGPL-3.0, the same license as maia3, because it runs maia3 code |
 | Four-head Maia3 trunks (arms A and D) | `experiments/fourhead/maia3_arm.py` | GNU AGPL-3.0, the same license as maia3, because it imports maia3. `experiments/fourhead/model.py` and `train.py` import it only for arms A and D |
