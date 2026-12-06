@@ -1,0 +1,970 @@
+{
+  "maia23_phased/val": {
+    "positions": 25000,
+    "samples": [
+      {
+        "index": 0,
+        "fen": "rnbqkbnr/pppp1ppp/8/4p3/4P3/3P4/PPP2PPP/RNBQKBNR b KQkq - 0 2",
+        "move": "g8f6",
+        "times": [
+          300.0,
+          0.0,
+          300.0
+        ],
+        "elos": [
+          609,
+          630
+        ],
+        "ply": 3
+      },
+      {
+        "index": 1,
+        "fen": "rnbqkb1r/pppp1ppp/5n2/4p3/4P3/3P4/PPP2PPP/RNBQKBNR w KQkq - 1 3",
+        "move": "g2g3",
+        "times": [
+          300.0,
+          0.0,
+          300.0
+        ],
+        "elos": [
+          630,
+          609
+        ],
+        "ply": 4
+      },
+      {
+        "index": 2,
+        "fen": "rnbqkb1r/ppp2ppp/5n2/4p3/4p3/3P2P1/PPP2PBP/RNBQK1NR w KQkq - 0 5",
+        "move": "d3e4",
+        "times": [
+          300.0,
+          0.0,
+          278.0
+        ],
+        "elos": [
+          630,
+          609
+        ],
+        "ply": 8
+      },
+      {
+        "index": 3,
+        "fen": "rnbqkb1r/ppp2ppp/5n2/4p3/4P3/6P1/PPP2PBP/RNBQK1NR b KQkq - 0 5",
+        "move": "f8b4",
+        "times": [
+          300.0,
+          0.0,
+          284.0
+        ],
+        "elos": [
+          609,
+          630
+        ],
+        "ply": 9
+      },
+      {
+        "index": 4,
+        "fen": "rnbqk2r/ppp2ppp/5n2/4p3/1b2P3/6P1/PPP2PBP/RNBQK1NR w KQkq - 1 6",
+        "move": "c1d2",
+        "times": [
+          300.0,
+          0.0,
+          277.0
+        ],
+        "elos": [
+          630,
+          609
+        ],
+        "ply": 10
+      },
+      {
+        "index": 5,
+        "fen": "rnbqk2r/ppp2ppp/5n2/4p3/1b2P3/6P1/PPPB1PBP/RN1QK1NR b KQkq - 2 6",
+        "move": "d8d2",
+        "times": [
+          300.0,
+          0.0,
+          280.0
+        ],
+        "elos": [
+          609,
+          630
+        ],
+        "ply": 11
+      },
+      {
+        "index": 6,
+        "fen": "rnb1k2r/ppp2ppp/8/4p3/1b2n3/6P1/PPPNKPBP/R2Q2NR b kq - 1 8",
+        "move": "c8g4",
+        "times": [
+          300.0,
+          0.0,
+          263.0
+        ],
+        "elos": [
+          609,
+          630
+        ],
+        "ply": 15
+      },
+      {
+        "index": 7,
+        "fen": "rn2k2r/ppp2ppp/8/4p3/1b2n1b1/6P1/PPPNKPBP/R2Q2NR w kq - 2 9",
+        "move": "f2f3",
+        "times": [
+          300.0,
+          0.0,
+          243.0
+        ],
+        "elos": [
+          630,
+          609
+        ],
+        "ply": 16
+      },
+      {
+        "index": 8,
+        "fen": "rn2k2r/ppp2ppp/4b3/2b1p3/8/5PP1/PPPN2BP/R2Q1KNR w kq - 3 12",
+        "move": "d1e2",
+        "times": [
+          300.0,
+          0.0,
+          229.0
+        ],
+        "elos": [
+          630,
+          609
+        ],
+        "ply": 22
+      },
+      {
+        "index": 9,
+        "fen": "rn2k2r/ppp2ppp/4b3/2b1p3/8/5PP1/PPPNQ1BP/R4KNR b kq - 4 12",
+        "move": "e8g8",
+        "times": [
+          300.0,
+          0.0,
+          211.0
+        ],
+        "elos": [
+          609,
+          630
+        ],
+        "ply": 23
+      },
+      {
+        "index": 10,
+        "fen": "rn3rk1/ppp2ppp/4b3/2b1p3/8/5PP1/PPPNQ1BP/R4KNR w - - 5 13",
+        "move": "e2e5",
+        "times": [
+          300.0,
+          0.0,
+          215.0
+        ],
+        "elos": [
+          630,
+          609
+        ],
+        "ply": 24
+      },
+      {
+        "index": 11,
+        "fen": "rn3rk1/ppp2ppp/4b3/2b1Q3/8/5PP1/PPPN2BP/R4KNR b - - 0 13",
+        "move": "b8d7",
+        "times": [
+          300.0,
+          0.0,
+          197.0
+        ],
+        "elos": [
+          609,
+          630
+        ],
+        "ply": 25
+      }
+    ],
+    "arrays": {
+      "boards": {
+        "shape": [
+          25000,
+          8,
+          64
+        ],
+        "dtype": "uint8",
+        "sha256": "93ef1f8fd60d262b4dee9b2af9e8bc418bece15c4cbcc8aee624be1d47c79b2e"
+      },
+      "legal": {
+        "shape": [
+          25000,
+          218
+        ],
+        "dtype": "int16",
+        "sha256": "ca05622711c7f0602a56fc00203bfebd95fb78f7e3130b3df7fd99343e442aa8"
+      },
+      "labels": {
+        "shape": [
+          25000
+        ],
+        "dtype": "int16",
+        "sha256": "899c3b29dd22d3c80601aff84164d7b5be5fc3b79a6a0dd84c1a0fe265fe4d19"
+      },
+      "elos": {
+        "shape": [
+          25000,
+          2
+        ],
+        "dtype": "int16",
+        "sha256": "674f653a0ce71fe72ef586c305b0416e5b4251da67add5f276b6104a2058afc1"
+      },
+      "times": {
+        "shape": [
+          25000,
+          3
+        ],
+        "dtype": "float32",
+        "sha256": "4a794ca072519ad2395e06950869079c4eaab2eb87f22abd372526c7ea3e5c2a"
+      },
+      "game_ids": {
+        "shape": [
+          25000
+        ],
+        "dtype": "int32",
+        "sha256": "13b7eb44d36a1a27c96b706e3bfe10334e5ce621777ef90b6f5e418a069d1af2"
+      },
+      "plies": {
+        "shape": [
+          25000
+        ],
+        "dtype": "int16",
+        "sha256": "5437420cc7dc9a01e743465b11c9fbab3994595fbcbef5cf69d0fc1419a7e38b"
+      }
+    }
+  },
+  "maia23_phased/allie": {
+    "positions": 884049,
+    "samples": [
+      {
+        "index": 0,
+        "fen": "r1bqkbnr/1p1p1ppp/p1n1p3/4P3/3Q4/5N2/PPP2PPP/RNB1KB1R w KQkq - 1 6",
+        "move": "d4a4",
+        "times": [
+          180.0,
+          2.0,
+          182.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 10
+      },
+      {
+        "index": 1,
+        "fen": "r1bqkbnr/1p1p1ppp/p1n1p3/4P3/Q7/5N2/PPP2PPP/RNB1KB1R b KQkq - 2 6",
+        "move": "d8c7",
+        "times": [
+          180.0,
+          2.0,
+          184.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 11
+      },
+      {
+        "index": 2,
+        "fen": "r1b1kbnr/1pqp1ppp/p1n1p3/4P3/Q7/5N2/PPP2PPP/RNB1KB1R w KQkq - 3 7",
+        "move": "c1f4",
+        "times": [
+          180.0,
+          2.0,
+          182.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 12
+      },
+      {
+        "index": 3,
+        "fen": "r1b1kbnr/1pqp1ppp/p1n1p3/4P3/Q4B2/5N2/PPP2PPP/RN2KB1R b KQkq - 4 7",
+        "move": "g8e7",
+        "times": [
+          180.0,
+          2.0,
+          178.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 13
+      },
+      {
+        "index": 4,
+        "fen": "r1b1kb1r/1pqpnppp/p1n1p3/4P3/Q4B2/5N2/PPP2PPP/RN2KB1R w KQkq - 5 8",
+        "move": "f1d3",
+        "times": [
+          180.0,
+          2.0,
+          178.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 14
+      },
+      {
+        "index": 5,
+        "fen": "r1b1kb1r/1pqpnppp/p1n1p3/4P3/Q4B2/3B1N2/PPP2PPP/RN2K2R b KQkq - 6 8",
+        "move": "e7g6",
+        "times": [
+          180.0,
+          2.0,
+          165.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 15
+      },
+      {
+        "index": 6,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p1n1/4P3/Q4B2/3B1N2/PPP2PPP/RN2K2R w KQkq - 7 9",
+        "move": "f4g3",
+        "times": [
+          180.0,
+          2.0,
+          177.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 16
+      },
+      {
+        "index": 7,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p1n1/4P3/Q7/3B1NB1/PPP2PPP/RN2K2R b KQkq - 8 9",
+        "move": "g6e5",
+        "times": [
+          180.0,
+          2.0,
+          161.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 17
+      },
+      {
+        "index": 8,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p3/4n3/Q7/3B1NB1/PPP2PPP/RN2K2R w KQkq - 0 10",
+        "move": "f3e5",
+        "times": [
+          180.0,
+          2.0,
+          176.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 18
+      },
+      {
+        "index": 9,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p3/4N3/Q7/3B2B1/PPP2PPP/RN2K2R b KQkq - 0 10",
+        "move": "c6e5",
+        "times": [
+          180.0,
+          2.0,
+          156.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 19
+      },
+      {
+        "index": 10,
+        "fen": "r1b1kb1r/1pqp1ppp/p3p3/4n3/Q7/3B2B1/PPP2PPP/RN2K2R w KQkq - 0 11",
+        "move": "e1g1",
+        "times": [
+          180.0,
+          2.0,
+          176.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 20
+      },
+      {
+        "index": 11,
+        "fen": "r1b1kb1r/1pqp1ppp/p3p3/4n3/Q7/3B2B1/PPP2PPP/RN3RK1 b kq - 1 11",
+        "move": "f8d6",
+        "times": [
+          180.0,
+          2.0,
+          155.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 21
+      }
+    ],
+    "arrays": {
+      "boards": {
+        "shape": [
+          884049,
+          8,
+          64
+        ],
+        "dtype": "uint8",
+        "sha256": "72e90b346956e9fa06c69586ac94eac35d8a7b78c90bc1b77f3a5e5257134c02"
+      },
+      "legal": {
+        "shape": [
+          884049,
+          218
+        ],
+        "dtype": "int16",
+        "sha256": "54cf86c8e4f9388eb867fc8490fe640bffcb7387447907af7dd5b8383c243c1a"
+      },
+      "labels": {
+        "shape": [
+          884049
+        ],
+        "dtype": "int16",
+        "sha256": "0b99bd3eedd26d4d60d93354671bf538b99a8258493022fb5fcb1e9c16540607"
+      },
+      "elos": {
+        "shape": [
+          884049,
+          2
+        ],
+        "dtype": "int16",
+        "sha256": "ecdefd112094c6b27bf4aefb1276d8aa51d3213e1d081f0d1b8c9f1ba7085563"
+      },
+      "times": {
+        "shape": [
+          884049,
+          3
+        ],
+        "dtype": "float32",
+        "sha256": "98554a1c570773bd20103bda4a056532608bd630c1d0f8cd4046d45b913787ad"
+      },
+      "game_ids": {
+        "shape": [
+          884049
+        ],
+        "dtype": "int32",
+        "sha256": "d97942706a923a7c0ef04081fe71ecd464b65f44b10ab569e13c8c4c511f52ed"
+      },
+      "plies": {
+        "shape": [
+          884049
+        ],
+        "dtype": "int16",
+        "sha256": "c14c9564549f3d6c2e3930ea8b8367d97a48deef9f6ebae1a48dcf7b832ba13d"
+      }
+    }
+  },
+  "maia23_phased/allie_full": {
+    "positions": 1057010,
+    "samples": [
+      {
+        "index": 0,
+        "fen": "r1bqkbnr/1p1p1ppp/p1n1p3/4P3/3Q4/5N2/PPP2PPP/RNB1KB1R w KQkq - 1 6",
+        "move": "d4a4",
+        "times": [
+          180.0,
+          2.0,
+          182.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 10
+      },
+      {
+        "index": 1,
+        "fen": "r1bqkbnr/1p1p1ppp/p1n1p3/4P3/Q7/5N2/PPP2PPP/RNB1KB1R b KQkq - 2 6",
+        "move": "d8c7",
+        "times": [
+          180.0,
+          2.0,
+          184.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 11
+      },
+      {
+        "index": 2,
+        "fen": "r1b1kbnr/1pqp1ppp/p1n1p3/4P3/Q7/5N2/PPP2PPP/RNB1KB1R w KQkq - 3 7",
+        "move": "c1f4",
+        "times": [
+          180.0,
+          2.0,
+          182.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 12
+      },
+      {
+        "index": 3,
+        "fen": "r1b1kbnr/1pqp1ppp/p1n1p3/4P3/Q4B2/5N2/PPP2PPP/RN2KB1R b KQkq - 4 7",
+        "move": "g8e7",
+        "times": [
+          180.0,
+          2.0,
+          178.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 13
+      },
+      {
+        "index": 4,
+        "fen": "r1b1kb1r/1pqpnppp/p1n1p3/4P3/Q4B2/5N2/PPP2PPP/RN2KB1R w KQkq - 5 8",
+        "move": "f1d3",
+        "times": [
+          180.0,
+          2.0,
+          178.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 14
+      },
+      {
+        "index": 5,
+        "fen": "r1b1kb1r/1pqpnppp/p1n1p3/4P3/Q4B2/3B1N2/PPP2PPP/RN2K2R b KQkq - 6 8",
+        "move": "e7g6",
+        "times": [
+          180.0,
+          2.0,
+          165.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 15
+      },
+      {
+        "index": 6,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p1n1/4P3/Q4B2/3B1N2/PPP2PPP/RN2K2R w KQkq - 7 9",
+        "move": "f4g3",
+        "times": [
+          180.0,
+          2.0,
+          177.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 16
+      },
+      {
+        "index": 7,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p1n1/4P3/Q7/3B1NB1/PPP2PPP/RN2K2R b KQkq - 8 9",
+        "move": "g6e5",
+        "times": [
+          180.0,
+          2.0,
+          161.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 17
+      },
+      {
+        "index": 8,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p3/4n3/Q7/3B1NB1/PPP2PPP/RN2K2R w KQkq - 0 10",
+        "move": "f3e5",
+        "times": [
+          180.0,
+          2.0,
+          176.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 18
+      },
+      {
+        "index": 9,
+        "fen": "r1b1kb1r/1pqp1ppp/p1n1p3/4N3/Q7/3B2B1/PPP2PPP/RN2K2R b KQkq - 0 10",
+        "move": "c6e5",
+        "times": [
+          180.0,
+          2.0,
+          156.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 19
+      },
+      {
+        "index": 10,
+        "fen": "r1b1kb1r/1pqp1ppp/p3p3/4n3/Q7/3B2B1/PPP2PPP/RN2K2R w KQkq - 0 11",
+        "move": "e1g1",
+        "times": [
+          180.0,
+          2.0,
+          176.0
+        ],
+        "elos": [
+          1695,
+          1778
+        ],
+        "ply": 20
+      },
+      {
+        "index": 11,
+        "fen": "r1b1kb1r/1pqp1ppp/p3p3/4n3/Q7/3B2B1/PPP2PPP/RN3RK1 b kq - 1 11",
+        "move": "f8d6",
+        "times": [
+          180.0,
+          2.0,
+          155.0
+        ],
+        "elos": [
+          1778,
+          1695
+        ],
+        "ply": 21
+      }
+    ],
+    "arrays": {
+      "boards": {
+        "shape": [
+          1057010,
+          8,
+          64
+        ],
+        "dtype": "uint8",
+        "sha256": "887cb7edf69683e58ea7b162e852e459a479b35367c4a47548d333f3898cc8de"
+      },
+      "legal": {
+        "shape": [
+          1057010,
+          218
+        ],
+        "dtype": "int16",
+        "sha256": "7fd9c42d1239801b7b5f925cade12a7636d114a4ce3a3c97d94fd809fa94276d"
+      },
+      "labels": {
+        "shape": [
+          1057010
+        ],
+        "dtype": "int16",
+        "sha256": "8f62d5c5121dbcc799f070a697ec96f9171211eb48bdf44ef9492605bdf6ec16"
+      },
+      "elos": {
+        "shape": [
+          1057010,
+          2
+        ],
+        "dtype": "int16",
+        "sha256": "a1a6e5a9d81b15ae347d9f9c86af054f51fa4650618bf7be123a8fc42866dcd6"
+      },
+      "times": {
+        "shape": [
+          1057010,
+          3
+        ],
+        "dtype": "float32",
+        "sha256": "fa6635c3af0796252d1d429ff4838e02978e9c2286f33efe2873fca64f5ea916"
+      },
+      "game_ids": {
+        "shape": [
+          1057010
+        ],
+        "dtype": "int32",
+        "sha256": "04a2bf3cc7e6021a3234526c64d331e333d7ea4e11941d4f8745eb87df66c0e2"
+      },
+      "plies": {
+        "shape": [
+          1057010
+        ],
+        "dtype": "int16",
+        "sha256": "cbea5b1d60925bd72574fdc5e8d75eb18369b8d077040e69f53f8277c6402c6b"
+      }
+    },
+    "standard_positions": 884049,
+    "active_player_under_30": 114865,
+    "standard_subset_identical": true,
+    "protocol": "Same 18239 games; first 10 plies excluded; all later positions retained, including clock recovery after time pressure"
+  },
+  "maia23_data_lr/train": {
+    "positions": 1000000,
+    "samples": [
+      {
+        "index": 0,
+        "fen": "rnbqkb1r/1pp1pppp/p4n2/3p4/3P1B2/2N2P2/PPP1P1PP/R2QKBNR b KQkq - 0 4",
+        "move": "c8f5",
+        "times": [
+          300.0,
+          0.0,
+          292.0
+        ],
+        "elos": [
+          1479,
+          1487
+        ],
+        "ply": 7
+      },
+      {
+        "index": 1,
+        "fen": "r3k2r/1p1nq3/p3p1p1/b2p1pPp/1n1PPB1P/2NQ1P2/PPP1N3/2K1R2R w kq - 2 17",
+        "move": "d3d2",
+        "times": [
+          300.0,
+          0.0,
+          267.0
+        ],
+        "elos": [
+          1487,
+          1479
+        ],
+        "ply": 32
+      },
+      {
+        "index": 2,
+        "fen": "r3k2r/1p1nq3/p3p1p1/b2p1pPp/3PPB1P/2N2P2/1PPQ4/1K2R2R b kq - 0 19",
+        "move": "d7b6",
+        "times": [
+          300.0,
+          0.0,
+          201.0
+        ],
+        "elos": [
+          1479,
+          1487
+        ],
+        "ply": 37
+      },
+      {
+        "index": 3,
+        "fen": "r3k2r/1p2q3/pn2p3/b2pRpPp/3P1B1P/2N2P2/1PPQ4/1K5R b kq - 1 21",
+        "move": "e7b4",
+        "times": [
+          300.0,
+          0.0,
+          192.0
+        ],
+        "elos": [
+          1479,
+          1487
+        ],
+        "ply": 41
+      },
+      {
+        "index": 4,
+        "fen": "r6r/1p2k3/pn1R4/b2p1pPp/1q1P1B1P/2N2P2/1PPQ4/1K5R w - - 3 24",
+        "move": "h1e1",
+        "times": [
+          300.0,
+          0.0,
+          232.0
+        ],
+        "elos": [
+          1487,
+          1479
+        ],
+        "ply": 46
+      },
+      {
+        "index": 5,
+        "fen": "r6r/1p2k3/pn1R4/b2p1pPp/1q1P1B1P/2N2P2/1PPQ4/1K2R3 b - - 4 24",
+        "move": "e7f7",
+        "times": [
+          300.0,
+          0.0,
+          174.0
+        ],
+        "elos": [
+          1479,
+          1487
+        ],
+        "ply": 47
+      },
+      {
+        "index": 6,
+        "fen": "r5kr/1p1R4/p3R1P1/b2p1p1p/1q1P1B1P/nPN2P2/2PQ4/1K6 w - - 1 29",
+        "move": "b1b2",
+        "times": [
+          300.0,
+          0.0,
+          181.0
+        ],
+        "elos": [
+          1487,
+          1479
+        ],
+        "ply": 56
+      },
+      {
+        "index": 7,
+        "fen": "r5kr/1p1R4/p3R1P1/b2p1p1p/1qnP1B1P/1PN2P2/2PQ4/2K5 b - - 4 30",
+        "move": "c4d2",
+        "times": [
+          300.0,
+          0.0,
+          154.0
+        ],
+        "elos": [
+          1479,
+          1487
+        ],
+        "ply": 59
+      },
+      {
+        "index": 8,
+        "fen": "rn2kb1r/ppp1q1p1/3p1n1p/4p3/4P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 1 8",
+        "move": "f6e4",
+        "times": [
+          300.0,
+          3.0,
+          282.0
+        ],
+        "elos": [
+          975,
+          993
+        ],
+        "ply": 15
+      },
+      {
+        "index": 9,
+        "fen": "1k1n4/1pp5/p2p3r/4p3/5P1p/2P5/PPP3PP/R4RK1 b - - 0 21",
+        "move": "h6g6",
+        "times": [
+          300.0,
+          3.0,
+          274.0
+        ],
+        "elos": [
+          975,
+          993
+        ],
+        "ply": 41
+      },
+      {
+        "index": 10,
+        "fen": "1k1n1R2/1pp5/p2r4/4p3/7p/2P5/PPP3PP/R5K1 w - - 2 24",
+        "move": "g1f2",
+        "times": [
+          300.0,
+          3.0,
+          252.0
+        ],
+        "elos": [
+          993,
+          975
+        ],
+        "ply": 46
+      },
+      {
+        "index": 11,
+        "fen": "8/7P/1k6/1pr3RK/p7/8/8/7R b - - 21 54",
+        "move": "c5c7",
+        "times": [
+          300.0,
+          3.0,
+          210.0
+        ],
+        "elos": [
+          975,
+          993
+        ],
+        "ply": 107
+      }
+    ],
+    "arrays": {
+      "boards": {
+        "shape": [
+          1000000,
+          8,
+          64
+        ],
+        "dtype": "uint8",
+        "sha256": "6ae68d698bd1237ac357aa487db5eb2b825bb93ef5773509d34cf68a23112056"
+      },
+      "legal": {
+        "shape": [
+          1000000,
+          218
+        ],
+        "dtype": "int16",
+        "sha256": "51a6514303f6535a7c339cc4f1c4cdd147bad1e297def56720d1692ed3001a54"
+      },
+      "labels": {
+        "shape": [
+          1000000
+        ],
+        "dtype": "int16",
+        "sha256": "2444c676287e8d93a34f3d913c3d6877c9ea1e4738341bbfd1beb51c51ebf349"
+      },
+      "elos": {
+        "shape": [
+          1000000,
+          2
+        ],
+        "dtype": "int16",
+        "sha256": "8943104ef531e5a4e902b8db303fbb7b5f6a5f8403cf1a920aa41269c15365a9"
+      },
+      "times": {
+        "shape": [
+          1000000,
+          3
+        ],
+        "dtype": "float32",
+        "sha256": "062327c7df55b1185cf9f1b9c6c207b4234ecfdc5753e96bf0e2f1048c2baf33"
+      },
+      "game_ids": {
+        "shape": [
+          1000000
+        ],
+        "dtype": "int32",
+        "sha256": "73a6115657d593b6a10025358e9ad38a9e756aa5c280b0b612dd8bc6fe53d3ae"
+      },
+      "plies": {
+        "shape": [
+          1000000
+        ],
+        "dtype": "int16",
+        "sha256": "9d9c7a15afbffb6aaeb802394bed7fb288c04b0b83afd538abd1e9aa488dda3d"
+      }
+    }
+  }
+}

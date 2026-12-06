@@ -1,0 +1,9 @@
+__pycache__/
+data/
+results/*.pt
+results/*.npz
+results/*.log
+*.tar.gz
+known_hosts
+bin/
+maia-source/

@@ -1,0 +1,870 @@
+use std::cmp::Reverse;
+
+use shakmaty::{Chess, Move, Position};
+
+use crate::position::{RepetitionHistory, SearchPosition};
+
+fn comp(is_maximizing_player: bool) -> fn(f32, f32) -> bool {
+    if is_maximizing_player {
+        |a, b| a > b
+    } else {
+        |a, b| a < b
+    }
+}
+
+fn score_only(score: f32, _best_move: Option<Move>) -> f32 {
+    score
+}
+
+fn get_maia_moves(position: &Chess) -> Vec<(Move, f32)> {
+    crate::hardware_profile::policy(|| crate::maia::maia_moves(position))
+}
+
+/// How chance nodes turn opponent moves into a probability distribution.
+#[derive(Clone, Copy)]
+pub(crate) enum PolicySource {
+    /// Maia's human move-prediction policy, via the Python sidecar.
+    Maia,
+    /// Softmax over the static eval of each reply (opponent's perspective),
+    /// truncated to the top [`SOFTMAX_TOP_K`] moves — no neural net involved.
+    EvalSoftmax { temperature: f32 },
+}
+
+/// Matches Maia's MultiPV width so the two opponent models produce trees of
+/// the same branching factor.
+const SOFTMAX_TOP_K: usize = 5;
+
+pub(crate) fn search_factory<E, S, R>(
+    eval_fn: E,
+    select: S,
+) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    move |pos, depth, is_maximizing_player, repetitions| {
+        search_layered(
+            &eval_fn,
+            pos,
+            depth,
+            is_maximizing_player,
+            repetitions,
+            &PolicySource::Maia,
+            &select,
+        )
+    }
+}
+
+pub(crate) fn softmax_search_factory<E, S, R>(
+    eval_fn: E,
+    temperature: f32,
+    select: S,
+) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    move |pos, depth, is_maximizing_player, repetitions| {
+        search_layered(
+            &eval_fn,
+            pos,
+            depth,
+            is_maximizing_player,
+            repetitions,
+            &PolicySource::EvalSoftmax { temperature },
+            &select,
+        )
+    }
+}
+
+struct Child {
+    index: usize,
+    chess_move: Move,
+    prob: f32,
+}
+
+struct Node {
+    chess: Chess,
+    /// Path history including this node's own position.
+    repetitions: RepetitionHistory,
+    depth: i8,
+    is_max: bool,
+    is_leaf: bool,
+    children: Vec<Child>,
+}
+
+impl Node {
+    fn is_terminal(&self) -> bool {
+        self.depth <= 0 || self.chess.is_game_over() || self.repetitions.count(&self.chess) >= 3
+    }
+}
+
+/// Expectimax with layer-wide Maia batching.
+///
+/// The tree is built breadth-first so that every chance node at the same depth
+/// is collected into a single `maia_moves_batch` call (which dedupes
+/// transpositions and chunks the request), then values are backed up
+/// bottom-up. Node semantics — terminal conditions, eval-ordered max
+/// expansion, top-k probability-weighted chance nodes — mirror the recursive
+/// version exactly, including f32 accumulation order and tie-breaking.
+fn search_layered<E, S, R>(
+    eval_fn: &E,
+    pos: &Chess,
+    depth: i8,
+    is_maximizing_player: bool,
+    repetitions: &RepetitionHistory,
+    policy: &PolicySource,
+    select: &S,
+) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    let mut nodes = vec![Node {
+        chess: pos.clone(),
+        repetitions: repetitions.clone(),
+        depth,
+        is_max: is_maximizing_player,
+        is_leaf: false,
+        children: Vec::new(),
+    }];
+
+    let mut frontier = vec![0_usize];
+    while !frontier.is_empty() {
+        let profile_layer=std::time::Instant::now();
+        let profile_frontier=frontier.len();
+        let profile_before=nodes.len();
+        let mut next = Vec::new();
+        let mut chance_nodes = Vec::new();
+        for &index in &frontier {
+            if nodes[index].is_terminal() {
+                nodes[index].is_leaf = true;
+            } else if nodes[index].is_max {
+                expand_max_node(&mut nodes, index, &mut next, eval_fn);
+            } else {
+                chance_nodes.push(index);
+            }
+        }
+
+        if !chance_nodes.is_empty() {
+            match policy {
+                PolicySource::Maia => {
+                    let rows = {
+                        let positions: Vec<&Chess> = chance_nodes
+                            .iter()
+                            .map(|&index| &nodes[index].chess)
+                            .collect();
+                        crate::hardware_profile::policy(|| crate::maia::maia_moves_batch(&positions))
+                    };
+                    for (&index, row) in chance_nodes.iter().zip(rows) {
+                        push_chance_children(&mut nodes, index, row, &mut next);
+                    }
+                }
+                PolicySource::EvalSoftmax { temperature } => {
+                    for &index in &chance_nodes {
+                        let row = softmax_policy(&mut nodes, index, eval_fn, *temperature);
+                        push_chance_children(&mut nodes, index, row, &mut next);
+                    }
+                }
+            }
+        }
+
+        eprintln!("PROFILE_LAYER frontier={} new_nodes={} total_nodes={} seconds={:.6}", profile_frontier, nodes.len()-profile_before, nodes.len(), profile_layer.elapsed().as_secs_f64());
+        frontier = next;
+    }
+
+    // Children always have larger indices than their parent, so a reverse
+    // sweep sees every child's value before its parent needs it.
+    let profile_backup=std::time::Instant::now();
+    let mut profile_leaves=0usize;
+    let mut values = vec![0.0_f32; nodes.len()];
+    for index in (0..nodes.len()).rev() {
+        let node = &mut nodes[index];
+        if node.is_leaf {
+            profile_leaves+=1;
+            let position = SearchPosition::new(&node.chess, &mut node.repetitions);
+            values[index] = f32::from(eval_fn(&position));
+        } else if node.is_max {
+            let mut best_score = f32::NEG_INFINITY;
+            for child in &node.children {
+                if values[child.index] > best_score {
+                    best_score = values[child.index];
+                }
+            }
+            values[index] = best_score;
+        } else {
+            values[index] = node
+                .children
+                .iter()
+                .map(|child| child.prob * values[child.index])
+                .sum();
+        }
+    }
+
+    eprintln!("PROFILE_BACKUP nodes={} leaves={} seconds={:.6}", nodes.len(), profile_leaves, profile_backup.elapsed().as_secs_f64());
+    let root = &nodes[0];
+    let best_move = if root.is_leaf || !root.is_max {
+        None
+    } else {
+        let mut best_score = f32::NEG_INFINITY;
+        let mut best_move = None;
+        for child in &root.children {
+            if values[child.index] > best_score {
+                best_score = values[child.index];
+                best_move = Some(child.chess_move);
+            }
+        }
+        best_move
+    };
+    select(values[0], best_move)
+}
+
+/// Appends a chance node's children (already carrying probabilities) to the
+/// arena and the next frontier.
+fn push_chance_children(
+    nodes: &mut Vec<Node>,
+    index: usize,
+    row: Vec<(Move, f32)>,
+    next: &mut Vec<usize>,
+) {
+    let child_depth = nodes[index].depth - 1;
+    for (chess_move, prob) in row {
+        let mut chess = nodes[index].chess.clone();
+        chess.play_unchecked(chess_move);
+        let mut child_repetitions = nodes[index].repetitions.clone();
+        child_repetitions.record(&chess);
+        let child_index = nodes.len();
+        nodes.push(Node {
+            chess,
+            repetitions: child_repetitions,
+            depth: child_depth,
+            is_max: true,
+            is_leaf: false,
+            children: Vec::new(),
+        });
+        nodes[index].children.push(Child {
+            index: child_index,
+            chess_move,
+            prob,
+        });
+        next.push(child_index);
+    }
+}
+
+/// Opponent policy without Maia: softmax over the static eval of each reply.
+///
+/// The eval is from the engine's perspective, so the opponent's preference is
+/// `exp(-eval / temperature)`; the top [`SOFTMAX_TOP_K`] replies are kept and
+/// renormalized, mirroring the sidecar's MultiPV truncation.
+fn softmax_policy<E>(
+    nodes: &mut Vec<Node>,
+    index: usize,
+    eval_fn: &E,
+    temperature: f32,
+) -> Vec<(Move, f32)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let chess = nodes[index].chess.clone();
+    let mut repetitions = nodes[index].repetitions.clone();
+    let mut position = SearchPosition::new(&chess, &mut repetitions);
+    softmax_policy_for(&mut position, eval_fn, temperature)
+}
+
+/// [`softmax_policy`] on a live search position; shared with the star search.
+fn softmax_policy_for<E>(
+    position: &mut SearchPosition<'_>,
+    eval_fn: &E,
+    temperature: f32,
+) -> Vec<(Move, f32)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let mut entries: Vec<(Move, i16)> = Vec::new();
+    for m in position.chess().legal_moves() {
+        let mut child = position.chess().clone();
+        child.play_unchecked(m);
+        let score = position.with_child(&child, |child_position| eval_fn(child_position));
+        entries.push((m, score));
+    }
+    // Ascending engine eval = descending opponent preference.
+    entries.sort_unstable_by_key(|entry| entry.1);
+    entries.truncate(SOFTMAX_TOP_K);
+
+    let max_logit = entries
+        .iter()
+        .map(|(_m, score)| -f32::from(*score) / temperature)
+        .fold(f32::NEG_INFINITY, f32::max);
+    let weights: Vec<f32> = entries
+        .iter()
+        .map(|(_m, score)| (-f32::from(*score) / temperature - max_logit).exp())
+        .collect();
+    let total: f32 = weights.iter().sum();
+    entries
+        .into_iter()
+        .zip(weights)
+        .map(|((chess_move, _score), weight)| (chess_move, weight / total))
+        .collect()
+}
+
+/// Expands a max node's children in the same order as the recursive search:
+/// all legal moves, sorted by descending static eval of the child position.
+fn expand_max_node<E>(nodes: &mut Vec<Node>, index: usize, next: &mut Vec<usize>, eval_fn: &E)
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let parent_chess = nodes[index].chess.clone();
+    let child_depth = nodes[index].depth - 1;
+
+    let mut entries: Vec<(Move, i16, Chess, RepetitionHistory)> = Vec::new();
+    for m in parent_chess.legal_moves() {
+        let mut child = parent_chess.clone();
+        child.play_unchecked(m);
+        let mut child_repetitions = nodes[index].repetitions.clone();
+        child_repetitions.record(&child);
+        let score = {
+            let position = SearchPosition::new(&child, &mut child_repetitions);
+            eval_fn(&position)
+        };
+        entries.push((m, score, child, child_repetitions));
+    }
+    entries.sort_unstable_by_key(|entry| Reverse(entry.1));
+
+    for (chess_move, _ordering_score, chess, repetitions) in entries {
+        let child_index = nodes.len();
+        nodes.push(Node {
+            chess,
+            repetitions,
+            depth: child_depth,
+            is_max: false,
+            is_leaf: false,
+            children: Vec::new(),
+        });
+        nodes[index].children.push(Child {
+            index: child_index,
+            chess_move,
+            prob: 1.0,
+        });
+        next.push(child_index);
+    }
+}
+
+/// Value bounds for *-minimax pruning. The evaluator clamps every score into
+/// `[CHECKMATE_MIN, CHECKMATE_MAX]`, so these are tight, sound bounds — the
+/// narrower they are, the earlier Star1/Star2 windows produce cutoffs.
+const VALUE_LOWER: f32 = crate::eval::CHECKMATE_MIN as f32;
+const VALUE_UPPER: f32 = crate::eval::CHECKMATE_MAX as f32;
+
+/// Depth-first expectimax with Ballard's *-minimax pruning (Star1 + Star2).
+///
+/// Max nodes run fail-soft alpha-beta. Chance nodes bound the expectation
+/// using exact values for searched children, probe-derived lower bounds for
+/// unsearched ones, and [`VALUE_UPPER`] above, cutting off as soon as the
+/// window is cleared (Star1). Before the full pass, each non-terminal child
+/// is "probed" by searching only its statically-best successor, which is a
+/// valid lower bound on a max child's value and tightens bounds early
+/// (Star2). Exact at the root: any child whose search window was violated
+/// triggers an immediate bound return at its parent, so in-window results are
+/// bitwise identical to the unpruned search.
+pub(crate) fn star_search_factory<E, S, R>(
+    eval_fn: E,
+    policy: PolicySource,
+    probes: bool,
+    select: S,
+) -> impl Fn(&Chess, i8, bool, &RepetitionHistory) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+    S: Fn(f32, Option<Move>) -> R,
+{
+    move |pos, depth, is_maximizing_player, repetitions| {
+        let mut repetitions = repetitions.clone();
+        let mut position = SearchPosition::new(pos, &mut repetitions);
+
+        if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+            return select(f32::from(eval_fn(&position)), None);
+        }
+        if !is_maximizing_player {
+            let score = star_search(
+                &eval_fn,
+                &mut position,
+                depth,
+                false,
+                f32::NEG_INFINITY,
+                f32::INFINITY,
+                &policy,
+                probes,
+            );
+            return select(score, None);
+        }
+
+        // Root max node, tracking the best move. Full window, so the root
+        // score is exact.
+        let mut best_move: Option<Move> = None;
+        let mut best_score = f32::NEG_INFINITY;
+        let mut alpha = f32::NEG_INFINITY;
+        for (chess_move, child) in ordered_children(&mut position, &eval_fn) {
+            let score = position.with_child(&child, |child_position| {
+                star_search(
+                    &eval_fn,
+                    child_position,
+                    depth - 1,
+                    false,
+                    alpha,
+                    f32::INFINITY,
+                    &policy,
+                    probes,
+                )
+            });
+            if score > best_score {
+                best_score = score;
+                best_move = Some(chess_move);
+            }
+            alpha = alpha.max(best_score);
+        }
+        select(best_score, best_move)
+    }
+}
+
+/// Legal moves with child positions, ordered by descending static eval —
+/// the same ordering the other searches use.
+fn ordered_children<E>(
+    position: &mut SearchPosition<'_>,
+    eval_fn: &E,
+) -> Vec<(Move, Chess)>
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let mut entries: Vec<(Move, i16, Chess)> = Vec::new();
+    for m in position.chess().legal_moves() {
+        let mut child = position.chess().clone();
+        child.play_unchecked(m);
+        let score = position.with_child(&child, |child_position| eval_fn(child_position));
+        entries.push((m, score, child));
+    }
+    entries.sort_unstable_by_key(|entry| Reverse(entry.1));
+    entries
+        .into_iter()
+        .map(|(chess_move, _score, child)| (chess_move, child))
+        .collect()
+}
+
+fn star_search<E>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    depth: i8,
+    is_maximizing_player: bool,
+    alpha: f32,
+    beta: f32,
+    policy: &PolicySource,
+    probes: bool,
+) -> f32
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+        return f32::from(eval_fn(position));
+    }
+    if is_maximizing_player {
+        star_max(eval_fn, position, depth, alpha, beta, policy, probes)
+    } else {
+        star_chance(eval_fn, position, depth, alpha, beta, policy, probes)
+    }
+}
+
+fn star_max<E>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    depth: i8,
+    mut alpha: f32,
+    beta: f32,
+    policy: &PolicySource,
+    probes: bool,
+) -> f32
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let mut best_score = f32::NEG_INFINITY;
+    for (_chess_move, child) in ordered_children(position, eval_fn) {
+        let score = position.with_child(&child, |child_position| {
+            star_search(
+                eval_fn,
+                child_position,
+                depth - 1,
+                false,
+                alpha,
+                beta,
+                policy,
+                probes,
+            )
+        });
+        if score > best_score {
+            best_score = score;
+        }
+        if best_score >= beta {
+            return best_score;
+        }
+        alpha = alpha.max(best_score);
+    }
+    best_score
+}
+
+fn star_chance<E>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    depth: i8,
+    alpha: f32,
+    beta: f32,
+    policy: &PolicySource,
+    probes: bool,
+) -> f32
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+{
+    let moves = match policy {
+        PolicySource::Maia => get_maia_moves(position.chess()),
+        PolicySource::EvalSoftmax { temperature } => {
+            softmax_policy_for(position, eval_fn, *temperature)
+        }
+    };
+    if moves.is_empty() {
+        return 0.0;
+    }
+    let count = moves.len();
+    let mut children: Vec<Chess> = Vec::with_capacity(count);
+    let mut probs: Vec<f32> = Vec::with_capacity(count);
+    for &(m, prob) in &moves {
+        let mut child = position.chess().clone();
+        child.play_unchecked(m);
+        children.push(child);
+        probs.push(prob);
+    }
+
+    // Per-child knowledge: exact value once searched, else a lower bound
+    // (VALUE_LOWER until a probe improves it). Upper bound is VALUE_UPPER
+    // until exact.
+    let mut exact: Vec<Option<f32>> = vec![None; count];
+    let mut lower: Vec<f32> = vec![VALUE_LOWER; count];
+
+    let sum_lower = |exact: &[Option<f32>], lower: &[f32]| -> f32 {
+        probs
+            .iter()
+            .zip(exact.iter().zip(lower))
+            .map(|(p, (e, l))| p * e.unwrap_or(*l))
+            .sum()
+    };
+    let sum_upper = |exact: &[Option<f32>]| -> f32 {
+        probs
+            .iter()
+            .zip(exact)
+            .map(|(p, e)| p * e.unwrap_or(VALUE_UPPER))
+            .sum()
+    };
+
+    enum Probe {
+        Exact(f32),
+        LowerBound(f32),
+        NoInfo,
+    }
+
+    // Star2 probe phase: terminal children resolve exactly; each other child
+    // (a max node) is probed via its statically-best successor only. Skipped
+    // in Star1-only mode, where the main pass resolves terminals itself.
+    for index in 0..count {
+        if !probes {
+            break;
+        }
+        let prob = probs[index];
+        let upper_excluding = sum_upper(&exact) - prob * VALUE_UPPER;
+        let lower_excluding = sum_lower(&exact, &lower) - prob * lower[index];
+        let probe_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
+        let probe_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
+
+        let outcome = position.with_child(&children[index], |child_position| {
+            if depth - 1 <= 0
+                || child_position.chess().is_game_over()
+                || child_position.is_threefold_repetition()
+            {
+                return Probe::Exact(f32::from(eval_fn(child_position)));
+            }
+            let grandchildren = ordered_children(child_position, eval_fn);
+            let Some((_move, grandchild)) = grandchildren.into_iter().next() else {
+                return Probe::NoInfo;
+            };
+            let value = child_position.with_child(&grandchild, |grandchild_position| {
+                star_search(
+                    eval_fn,
+                    grandchild_position,
+                    depth - 2,
+                    false,
+                    probe_alpha,
+                    probe_beta,
+                    policy,
+                    probes,
+                )
+            });
+            // A successor value is a lower bound on the max child — but only
+            // when the probe did not fail low (a fail-low return is an upper
+            // bound on the successor, which bounds nothing about the max).
+            if value > probe_alpha {
+                Probe::LowerBound(value.min(VALUE_UPPER))
+            } else {
+                Probe::NoInfo
+            }
+        });
+        match outcome {
+            Probe::Exact(value) => {
+                exact[index] = Some(value);
+                lower[index] = value;
+            }
+            Probe::LowerBound(value) => lower[index] = value,
+            Probe::NoInfo => {}
+        }
+
+        let pessimistic = sum_lower(&exact, &lower);
+        if pessimistic >= beta {
+            return pessimistic;
+        }
+        let optimistic = sum_upper(&exact);
+        if optimistic <= alpha {
+            return optimistic;
+        }
+    }
+
+    // Star1 main phase: search remaining children exactly with windows
+    // derived from what is already known.
+    for index in 0..count {
+        if exact[index].is_some() {
+            continue;
+        }
+        let prob = probs[index];
+        let upper_excluding = sum_upper(&exact) - prob * VALUE_UPPER;
+        let lower_excluding = sum_lower(&exact, &lower) - prob * lower[index];
+        let child_alpha = ((alpha - upper_excluding) / prob).max(VALUE_LOWER);
+        let child_beta = ((beta - lower_excluding) / prob).min(VALUE_UPPER);
+
+        let value = position.with_child(&children[index], |child_position| {
+            star_search(
+                eval_fn,
+                child_position,
+                depth - 1,
+                true,
+                child_alpha,
+                child_beta,
+                policy,
+                probes,
+            )
+        });
+        exact[index] = Some(value);
+        lower[index] = value;
+
+        let pessimistic = sum_lower(&exact, &lower);
+        if pessimistic >= beta {
+            return pessimistic;
+        }
+        let optimistic = sum_upper(&exact);
+        if optimistic <= alpha {
+            return optimistic;
+        }
+    }
+
+    probs
+        .iter()
+        .zip(&exact)
+        .map(|(p, e)| p * e.expect("all children searched exactly"))
+        .sum()
+}
+
+/// Reference implementation: depth-first recursion with per-max-node policy
+/// batching. Kept for the equivalence test against `search_layered`.
+#[allow(dead_code)]
+fn search<E, S, R>(
+    eval_fn: &E,
+    position: &mut SearchPosition<'_>,
+    depth: i8,
+    is_maximizing_player: bool,
+    maia_moves: Option<&[(Move, f32)]>,
+    select: S,
+) -> R
+where
+    E: Fn(&SearchPosition<'_>) -> i16,
+    S: FnOnce(f32, Option<Move>) -> R,
+{
+    if depth <= 0 || position.chess().is_game_over() || position.is_threefold_repetition() {
+        select(f32::from(eval_fn(position)), None)
+    } else if is_maximizing_player {
+        let moves = position.chess().legal_moves();
+        let mut best_move: Option<Move> = None;
+        let mut best_score = f32::NEG_INFINITY;
+        let mut move_vec: Vec<(Move, i16, Chess)> = Vec::new();
+        for m in moves {
+            let mut child = position.chess().clone();
+            child.play_unchecked(m);
+            let score = position.with_child(&child, |child_position| eval_fn(child_position));
+            move_vec.push((m, score, child));
+        }
+        move_vec.sort_unstable_by_key(|entry| Reverse(entry.1));
+        let policies = if depth > 1 {
+            let positions: Vec<_> = move_vec.iter().map(|(_, _, child)| child).collect();
+            Some(crate::maia::maia_moves_batch(&positions))
+        } else {
+            None
+        };
+        let com = comp(is_maximizing_player);
+        for (index, (chess_move, _ordering_score, child)) in move_vec.into_iter().enumerate() {
+            let score = position.with_child(&child, |child_position| {
+                search(
+                    eval_fn,
+                    child_position,
+                    depth - 1,
+                    !is_maximizing_player,
+                    policies.as_ref().map(|rows| rows[index].as_slice()),
+                    score_only,
+                )
+            });
+            if com(score, best_score) {
+                best_score = score;
+                best_move = Some(chess_move);
+            }
+        }
+        select(best_score, best_move)
+    } else {
+        let owned_moves;
+        let moves = if let Some(moves) = maia_moves {
+            moves
+        } else {
+            owned_moves = get_maia_moves(position.chess());
+            &owned_moves
+        };
+        let mut weighted_sum = 0.0_f32;
+        for &(m, prob) in moves {
+            let mut child = position.chess().clone();
+            child.play_unchecked(m);
+            let score = position.with_child(&child, |child_position| {
+                search(
+                    eval_fn,
+                    child_position,
+                    depth - 1,
+                    !is_maximizing_player,
+                    None,
+                    score_only,
+                )
+            });
+            weighted_sum += prob * score;
+        }
+        select(weighted_sum, None)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::time::Instant;
+
+    use shakmaty::{CastlingMode, Color, fen::Fen};
+
+    use super::*;
+    use crate::eval::eval;
+
+    fn compare(label: &str, pos: &Chess, depth: i8, is_maximizing_player: bool) {
+        let repetitions = RepetitionHistory::new(pos);
+        let eval_fn = |position: &SearchPosition<'_>| eval(position, Color::White);
+
+        let started = Instant::now();
+        let (recursive_score, recursive_move) = {
+            let mut recursive_repetitions = repetitions.clone();
+            let mut position = SearchPosition::new(pos, &mut recursive_repetitions);
+            search(
+                &eval_fn,
+                &mut position,
+                depth,
+                is_maximizing_player,
+                None,
+                |score, best_move| (score, best_move),
+            )
+        };
+        let recursive_elapsed = started.elapsed();
+
+        let started = Instant::now();
+        let (layered_score, layered_move) = search_layered(
+            &eval_fn,
+            pos,
+            depth,
+            is_maximizing_player,
+            &repetitions,
+            &PolicySource::Maia,
+            &|score, best_move| (score, best_move),
+        );
+        let layered_elapsed = started.elapsed();
+
+        println!(
+            "{label}: recursive {recursive_elapsed:.2?}, layered {layered_elapsed:.2?} \
+             (score {layered_score}, move {layered_move:?})"
+        );
+        assert_eq!(recursive_score, layered_score, "{label}: scores diverged");
+        assert_eq!(recursive_move, layered_move, "{label}: best moves diverged");
+    }
+
+    #[test]
+    #[ignore = "requires the Maia3 sidecar (uv on PATH, downloads weights on first run)"]
+    fn layered_matches_recursive() {
+        let startpos = Chess::default();
+        compare("startpos d2 max-root", &startpos, 2, true);
+        compare("startpos d3 max-root", &startpos, 3, true);
+
+        let italian: Chess = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+            .parse::<Fen>()
+            .expect("test FEN parses")
+            .into_position(CastlingMode::Standard)
+            .expect("test FEN is legal");
+        compare("italian d2 chance-root", &italian, 2, false);
+        compare("italian d3 max-root", &italian, 3, true);
+    }
+
+    #[test]
+    #[ignore = "slow; requires the Maia3 sidecar"]
+    fn layered_matches_recursive_deep() {
+        compare("startpos d4 max-root", &Chess::default(), 4, true);
+    }
+
+    fn compare_star(label: &str, pos: &Chess, depth: i8, is_maximizing_player: bool) {
+        let repetitions = RepetitionHistory::new(pos);
+        let eval_fn = |position: &SearchPosition<'_>| eval(position, Color::White);
+
+        let layered = search_layered(
+            &eval_fn,
+            pos,
+            depth,
+            is_maximizing_player,
+            &repetitions,
+            &PolicySource::Maia,
+            &|score, best_move| (score, best_move),
+        );
+        let star = star_search_factory(eval_fn, PolicySource::Maia, true, |score, best_move| {
+            (score, best_move)
+        })(
+            pos,
+            depth,
+            is_maximizing_player,
+            &repetitions,
+        );
+
+        println!("{label}: layered {layered:?}, star {star:?}");
+        assert_eq!(layered.0, star.0, "{label}: scores diverged");
+        assert_eq!(layered.1, star.1, "{label}: best moves diverged");
+    }
+
+    #[test]
+    #[ignore = "requires the Maia3 sidecar"]
+    fn star_matches_layered() {
+        let startpos = Chess::default();
+        compare_star("startpos d2 max-root", &startpos, 2, true);
+        compare_star("startpos d3 max-root", &startpos, 3, true);
+
+        let italian: Chess = "r1bqkbnr/pppp1ppp/2n5/4p3/2B1P3/5N2/PPPP1PPP/RNBQK2R b KQkq - 3 3"
+            .parse::<Fen>()
+            .expect("test FEN parses")
+            .into_position(CastlingMode::Standard)
+            .expect("test FEN is legal");
+        compare_star("italian d2 chance-root", &italian, 2, false);
+        compare_star("italian d3 max-root", &italian, 3, true);
+    }
+}

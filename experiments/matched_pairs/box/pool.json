@@ -1,0 +1,346 @@
+{
+ "sf19_n10": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 10,
+  "family": "sf19"
+ },
+ "sf19_n30": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 30,
+  "family": "sf19"
+ },
+ "sf19_n100": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 100,
+  "family": "sf19"
+ },
+ "sf19_n300": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 300,
+  "family": "sf19"
+ },
+ "sf19_n1000": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 1000,
+  "family": "sf19"
+ },
+ "sf19_n3000": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 3000,
+  "family": "sf19"
+ },
+ "sf15nnue_n30": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": true
+  },
+  "nodes": 30,
+  "family": "sf15nnue"
+ },
+ "sf15nnue_n100": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": true
+  },
+  "nodes": 100,
+  "family": "sf15nnue"
+ },
+ "sf15nnue_n300": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": true
+  },
+  "nodes": 300,
+  "family": "sf15nnue"
+ },
+ "sf15nnue_n1000": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": true
+  },
+  "nodes": 1000,
+  "family": "sf15nnue"
+ },
+ "sf15hce_n100": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": false
+  },
+  "nodes": 100,
+  "family": "sf15hce"
+ },
+ "sf15hce_n300": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": false
+  },
+  "nodes": 300,
+  "family": "sf15hce"
+ },
+ "sf15hce_n1000": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": false
+  },
+  "nodes": 1000,
+  "family": "sf15hce"
+ },
+ "sf15hce_n3000": {
+  "cmd": "/workspace/mp/sf15/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Use NNUE": false
+  },
+  "nodes": 3000,
+  "family": "sf15hce"
+ },
+ "stash34_n1000": {
+  "cmd": "/workspace/mp/anchors/stash-34.0",
+  "options": {
+   "Hash": 16
+  },
+  "nodes": 1000,
+  "family": "stash34"
+ },
+ "stash34_n3000": {
+  "cmd": "/workspace/mp/anchors/stash-34.0",
+  "options": {
+   "Hash": 16
+  },
+  "nodes": 3000,
+  "family": "stash34"
+ },
+ "stash34_n10000": {
+  "cmd": "/workspace/mp/anchors/stash-34.0",
+  "options": {
+   "Hash": 16
+  },
+  "nodes": 10000,
+  "family": "stash34"
+ },
+ "stash34_n30000": {
+  "cmd": "/workspace/mp/anchors/stash-34.0",
+  "options": {
+   "Hash": 16
+  },
+  "nodes": 30000,
+  "family": "stash34"
+ },
+ "stash19_n10000": {
+  "cmd": "/workspace/mp/anchors/stash-19.0",
+  "options": {
+   "Hash": 16
+  },
+  "nodes": 10000,
+  "family": "stash19"
+ },
+ "stash19_n30000": {
+  "cmd": "/workspace/mp/anchors/stash-19.0",
+  "options": {
+   "Hash": 16
+  },
+  "nodes": 30000,
+  "family": "stash19"
+ },
+ "rustmm_d4": {
+  "cmd": [
+   "/workspace/mp/rust/target/release/chess-engine",
+   "uci"
+  ],
+  "options": {
+   "SearchVariant": "minimax"
+  },
+  "depth": 4,
+  "family": "rustmm"
+ },
+ "rustmm_d5": {
+  "cmd": [
+   "/workspace/mp/rust/target/release/chess-engine",
+   "uci"
+  ],
+  "options": {
+   "SearchVariant": "minimax"
+  },
+  "depth": 5,
+  "family": "rustmm"
+ },
+ "rustmm_d6": {
+  "cmd": [
+   "/workspace/mp/rust/target/release/chess-engine",
+   "uci"
+  ],
+  "options": {
+   "SearchVariant": "minimax"
+  },
+  "depth": 6,
+  "family": "rustmm"
+ },
+ "rustmm_d2": {
+  "cmd": [
+   "/workspace/mp/rust/target/release/chess-engine",
+   "uci"
+  ],
+  "options": {
+   "SearchVariant": "minimax"
+  },
+  "depth": 2,
+  "family": "rustmm"
+ },
+ "rustmm_d3": {
+  "cmd": [
+   "/workspace/mp/rust/target/release/chess-engine",
+   "uci"
+  ],
+  "options": {
+   "SearchVariant": "minimax"
+  },
+  "depth": 3,
+  "family": "rustmm"
+ },
+ "sf19_n1": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 1,
+  "family": "sf19"
+ },
+ "sf19_n3": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off"
+  },
+  "nodes": 3,
+  "family": "sf19"
+ },
+ "sf19_elo1320_n1000": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off",
+   "UCI_LimitStrength": true,
+   "UCI_Elo": 1320
+  },
+  "nodes": 1000,
+  "family": "sf19elo"
+ },
+ "sf19_elo1500_n1000": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off",
+   "UCI_LimitStrength": true,
+   "UCI_Elo": 1500
+  },
+  "nodes": 1000,
+  "family": "sf19elo"
+ },
+ "sf19_elo1700_n1000": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off",
+   "UCI_LimitStrength": true,
+   "UCI_Elo": 1700
+  },
+  "nodes": 1000,
+  "family": "sf19elo"
+ },
+ "rustmm_d1": {
+  "cmd": [
+   "/workspace/mp/rust/target/release/chess-engine",
+   "uci"
+  ],
+  "options": {
+   "SearchVariant": "minimax"
+  },
+  "depth": 1,
+  "family": "rustmm"
+ },
+ "sf19_skill0_n30": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off",
+   "Skill Level": 0
+  },
+  "nodes": 30,
+  "family": "sf19skill"
+ },
+ "sf19_skill0_n100": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off",
+   "Skill Level": 0
+  },
+  "nodes": 100,
+  "family": "sf19skill"
+ },
+ "sf19_elo1320_n100": {
+  "cmd": "/workspace/mp/trappy/src/stockfish",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Mode": "off",
+   "UCI_LimitStrength": true,
+   "UCI_Elo": 1320
+  },
+  "nodes": 100,
+  "family": "sf19elo"
+ }
+}

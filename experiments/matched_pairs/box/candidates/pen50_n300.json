@@ -1,0 +1,4 @@
+{"pen50_n300": {"cmd": "/workspace/mp/trappy/src/stockfish", "nodes": 300, "family": "candidate",
+ "options": {"Threads": 1, "Hash": 16, "Trappy Mode": "penalized", "Trappy Horizon": 0, "Trappy Hold Margin": 100, "Trappy Lambda": 50,
+             "Trappy Policy": "pairmap:/workspace/mp/pairpolicy-relu-k32king-39m.bin", "Trappy Human Net": "/workspace/mp/pairmap-k8king-static.bin",
+             "Trappy Elo": 2500, "Trappy Self Elo": 2500}}}

@@ -1,0 +1,7 @@
+__pycache__/
+results/*.pt
+results/*.log
+results-cuda/*.pt
+results-cuda/*.log
+*.tar.gz
+known_hosts

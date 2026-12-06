@@ -1,0 +1,260 @@
+{
+ "lin_p25": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "linear",
+   "Trappy P": 25
+  }
+ },
+ "lin_p50": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "linear",
+   "Trappy P": 50
+  }
+ },
+ "lin_p75": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "linear",
+   "Trappy P": 75
+  }
+ },
+ "lin_p50_deeppen50": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "linear",
+   "Trappy P": 50,
+   "Trappy Deep Mode": "penalized",
+   "Trappy Lambda": 50,
+   "Trappy Hold Margin": 100
+  }
+ },
+ "soft_t50": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "softmin",
+   "Trappy T": 50
+  }
+ },
+ "soft_t100": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "softmin",
+   "Trappy T": 100
+  }
+ },
+ "soft_t200": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "softmin",
+   "Trappy T": 200
+  }
+ },
+ "soft_t100_deeppen50": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "softmin",
+   "Trappy T": 100,
+   "Trappy Deep Mode": "penalized",
+   "Trappy Lambda": 50,
+   "Trappy Hold Margin": 100
+  }
+ },
+ "lin_p50_elo1900": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 1900,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "linear",
+   "Trappy P": 50
+  }
+ },
+ "lin_p50_elo2800": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2800,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "chance",
+   "Trappy Horizon": 1,
+   "Trappy Backup": "linear",
+   "Trappy P": 50
+  }
+ },
+ "pen50_hm0": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "penalized",
+   "Trappy Horizon": 0,
+   "Trappy Lambda": 50,
+   "Trappy Hold Margin": 0
+  }
+ },
+ "pen50_hm200": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "penalized",
+   "Trappy Horizon": 0,
+   "Trappy Lambda": 50,
+   "Trappy Hold Margin": 200
+  }
+ },
+ "pen25": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "penalized",
+   "Trappy Horizon": 0,
+   "Trappy Lambda": 25,
+   "Trappy Hold Margin": 100
+  }
+ },
+ "pen100": {
+  "cmd": "~/Projects/stockfish-trappy/src/stockfish",
+  "nodes": 300,
+  "family": "candidate",
+  "options": {
+   "Threads": 1,
+   "Hash": 16,
+   "Trappy Policy": "pairmap:~/Projects/chess-engine/experiments/policy_nnue/export/pairpolicy-relu-k32king-39m.bin",
+   "Trappy Human Net": "~/Projects/chess-engine/experiments/result_cheap/export/pairmap-k8king-static.bin",
+   "Trappy Elo": 2500,
+   "Trappy Self Elo": 2500,
+   "Trappy TopK": 5,
+   "Trappy Mode": "penalized",
+   "Trappy Horizon": 0,
+   "Trappy Lambda": 100,
+   "Trappy Hold Margin": 100
+  }
+ }
+}

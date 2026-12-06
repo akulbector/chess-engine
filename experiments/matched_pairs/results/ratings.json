@@ -1,0 +1,814 @@
+{
+ "anchor": {
+  "sf19_st500": 3708.0
+ },
+ "pool": {
+  "lc0_n1": {
+   "elo": 2471.2,
+   "games": 120,
+   "score": 0.604,
+   "spec": null
+  },
+  "lc0_n2": {
+   "elo": 2583.6,
+   "games": 60,
+   "score": 0.55,
+   "spec": null
+  },
+  "lc0_n4": {
+   "elo": 2625.3,
+   "games": 60,
+   "score": 0.608,
+   "spec": null
+  },
+  "rustmm_d1": {
+   "elo": 741.1,
+   "games": 780,
+   "score": 0.009,
+   "spec": {
+    "cmd": [
+     "/workspace/mp/rust/target/release/chess-engine",
+     "uci"
+    ],
+    "options": {
+     "SearchVariant": "minimax"
+    },
+    "depth": 1,
+    "family": "rustmm"
+   }
+  },
+  "rustmm_d2": {
+   "elo": 1404.6,
+   "games": 780,
+   "score": 0.242,
+   "spec": {
+    "cmd": [
+     "/workspace/mp/rust/target/release/chess-engine",
+     "uci"
+    ],
+    "options": {
+     "SearchVariant": "minimax"
+    },
+    "depth": 2,
+    "family": "rustmm"
+   }
+  },
+  "rustmm_d3": {
+   "elo": 1556.5,
+   "games": 600,
+   "score": 0.251,
+   "spec": {
+    "cmd": [
+     "/workspace/mp/rust/target/release/chess-engine",
+     "uci"
+    ],
+    "options": {
+     "SearchVariant": "minimax"
+    },
+    "depth": 3,
+    "family": "rustmm"
+   }
+  },
+  "rustmm_d4": {
+   "elo": 1816.6,
+   "games": 600,
+   "score": 0.122,
+   "spec": {
+    "cmd": [
+     "/workspace/mp/rust/target/release/chess-engine",
+     "uci"
+    ],
+    "options": {
+     "SearchVariant": "minimax"
+    },
+    "depth": 4,
+    "family": "rustmm"
+   }
+  },
+  "rustmm_d5": {
+   "elo": 1898.7,
+   "games": 600,
+   "score": 0.172,
+   "spec": {
+    "cmd": [
+     "/workspace/mp/rust/target/release/chess-engine",
+     "uci"
+    ],
+    "options": {
+     "SearchVariant": "minimax"
+    },
+    "depth": 5,
+    "family": "rustmm"
+   }
+  },
+  "rustmm_d6": {
+   "elo": 2053.3,
+   "games": 600,
+   "score": 0.29,
+   "spec": {
+    "cmd": [
+     "/workspace/mp/rust/target/release/chess-engine",
+     "uci"
+    ],
+    "options": {
+     "SearchVariant": "minimax"
+    },
+    "depth": 6,
+    "family": "rustmm"
+   }
+  },
+  "sf15hce_n100": {
+   "elo": 1682.1,
+   "games": 960,
+   "score": 0.233,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": false
+    },
+    "nodes": 100,
+    "family": "sf15hce"
+   }
+  },
+  "sf15hce_n1000": {
+   "elo": 2035.4,
+   "games": 600,
+   "score": 0.275,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": false
+    },
+    "nodes": 1000,
+    "family": "sf15hce"
+   }
+  },
+  "sf15hce_n30": {
+   "elo": 1739.4,
+   "games": 120,
+   "score": 0.062,
+   "spec": null
+  },
+  "sf15hce_n300": {
+   "elo": 1788.7,
+   "games": 600,
+   "score": 0.108,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": false
+    },
+    "nodes": 300,
+    "family": "sf15hce"
+   }
+  },
+  "sf15hce_n3000": {
+   "elo": 2274.8,
+   "games": 480,
+   "score": 0.46,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": false
+    },
+    "nodes": 3000,
+    "family": "sf15hce"
+   }
+  },
+  "sf15nnue_n100": {
+   "elo": 1855.0,
+   "games": 600,
+   "score": 0.144,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": true
+    },
+    "nodes": 100,
+    "family": "sf15nnue"
+   }
+  },
+  "sf15nnue_n1000": {
+   "elo": 2302.0,
+   "games": 600,
+   "score": 0.511,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": true
+    },
+    "nodes": 1000,
+    "family": "sf15nnue"
+   }
+  },
+  "sf15nnue_n30": {
+   "elo": 1826.2,
+   "games": 840,
+   "score": 0.365,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": true
+    },
+    "nodes": 30,
+    "family": "sf15nnue"
+   }
+  },
+  "sf15nnue_n300": {
+   "elo": 1975.3,
+   "games": 600,
+   "score": 0.227,
+   "spec": {
+    "cmd": "/workspace/mp/sf15/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Use NNUE": true
+    },
+    "nodes": 300,
+    "family": "sf15nnue"
+   }
+  },
+  "sf15nnue_n3000": {
+   "elo": 2675.7,
+   "games": 120,
+   "score": 0.675,
+   "spec": null
+  },
+  "sf19_elo1320_n100": {
+   "elo": 1449.5,
+   "games": 360,
+   "score": 0.554,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off",
+     "UCI_LimitStrength": true,
+     "UCI_Elo": 1320
+    },
+    "nodes": 100,
+    "family": "sf19elo"
+   }
+  },
+  "sf19_elo1320_n1000": {
+   "elo": 1406.2,
+   "games": 780,
+   "score": 0.287,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off",
+     "UCI_LimitStrength": true,
+     "UCI_Elo": 1320
+    },
+    "nodes": 1000,
+    "family": "sf19elo"
+   }
+  },
+  "sf19_elo1500_n1000": {
+   "elo": 1641.7,
+   "games": 780,
+   "score": 0.528,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off",
+     "UCI_LimitStrength": true,
+     "UCI_Elo": 1500
+    },
+    "nodes": 1000,
+    "family": "sf19elo"
+   }
+  },
+  "sf19_elo1700_n1000": {
+   "elo": 1822.3,
+   "games": 600,
+   "score": 0.66,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off",
+     "UCI_LimitStrength": true,
+     "UCI_Elo": 1700
+    },
+    "nodes": 1000,
+    "family": "sf19elo"
+   }
+  },
+  "sf19_n1": {
+   "elo": 1938.2,
+   "games": 600,
+   "score": 0.779,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 1,
+    "family": "sf19"
+   }
+  },
+  "sf19_n10": {
+   "elo": 1937.3,
+   "games": 1320,
+   "score": 0.359,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 10,
+    "family": "sf19"
+   }
+  },
+  "sf19_n100": {
+   "elo": 2019.1,
+   "games": 1560,
+   "score": 0.4,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 100,
+    "family": "sf19"
+   }
+  },
+  "sf19_n1000": {
+   "elo": 2548.8,
+   "games": 4860,
+   "score": 0.847,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 1000,
+    "family": "sf19"
+   }
+  },
+  "sf19_n100000": {
+   "elo": 3661.4,
+   "games": 180,
+   "score": 0.497,
+   "spec": null
+  },
+  "sf19_n3": {
+   "elo": 1931.3,
+   "games": 600,
+   "score": 0.772,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 3,
+    "family": "sf19"
+   }
+  },
+  "sf19_n30": {
+   "elo": 1941.9,
+   "games": 1800,
+   "score": 0.428,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 30,
+    "family": "sf19"
+   }
+  },
+  "sf19_n300": {
+   "elo": 2209.9,
+   "games": 4740,
+   "score": 0.718,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 300,
+    "family": "sf19"
+   }
+  },
+  "sf19_n3000": {
+   "elo": 2972.2,
+   "games": 1500,
+   "score": 0.943,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off"
+    },
+    "nodes": 3000,
+    "family": "sf19"
+   }
+  },
+  "sf19_n30000": {
+   "elo": 3557.2,
+   "games": 180,
+   "score": 0.539,
+   "spec": null
+  },
+  "sf19_n300000": {
+   "elo": 3722.6,
+   "games": 120,
+   "score": 0.554,
+   "spec": null
+  },
+  "sf19_skill0_n100": {
+   "elo": 1464.5,
+   "games": 360,
+   "score": 0.575,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off",
+     "Skill Level": 0
+    },
+    "nodes": 100,
+    "family": "sf19skill"
+   }
+  },
+  "sf19_skill0_n30": {
+   "elo": 1457.5,
+   "games": 360,
+   "score": 0.565,
+   "spec": {
+    "cmd": "/workspace/mp/trappy/src/stockfish",
+    "options": {
+     "Threads": 1,
+     "Hash": 16,
+     "Trappy Mode": "off",
+     "Skill Level": 0
+    },
+    "nodes": 30,
+    "family": "sf19skill"
+   }
+  },
+  "sf19_st500": {
+   "elo": 3708.0,
+   "games": 180,
+   "score": 0.583,
+   "spec": null
+  },
+  "stash19_n100": {
+   "elo": 1858.2,
+   "games": 120,
+   "score": 0.117,
+   "spec": null
+  },
+  "stash19_n1000": {
+   "elo": 1855.7,
+   "games": 240,
+   "score": 0.067,
+   "spec": null
+  },
+  "stash19_n10000": {
+   "elo": 2127.8,
+   "games": 600,
+   "score": 0.355,
+   "spec": {
+    "cmd": "/workspace/mp/anchors/stash-19.0",
+    "options": {
+     "Hash": 16
+    },
+    "nodes": 10000,
+    "family": "stash19"
+   }
+  },
+  "stash19_n300": {
+   "elo": 1855.7,
+   "games": 240,
+   "score": 0.067,
+   "spec": null
+  },
+  "stash19_n3000": {
+   "elo": 1855.7,
+   "games": 240,
+   "score": 0.067,
+   "spec": null
+  },
+  "stash19_n30000": {
+   "elo": 2233.8,
+   "games": 480,
+   "score": 0.429,
+   "spec": {
+    "cmd": "/workspace/mp/anchors/stash-19.0",
+    "options": {
+     "Hash": 16
+    },
+    "nodes": 30000,
+    "family": "stash19"
+   }
+  },
+  "stash34_n100": {
+   "elo": 1762.7,
+   "games": 120,
+   "score": 0.071,
+   "spec": null
+  },
+  "stash34_n1000": {
+   "elo": 1891.1,
+   "games": 600,
+   "score": 0.167,
+   "spec": {
+    "cmd": "/workspace/mp/anchors/stash-34.0",
+    "options": {
+     "Hash": 16
+    },
+    "nodes": 1000,
+    "family": "stash34"
+   }
+  },
+  "stash34_n10000": {
+   "elo": 2258.7,
+   "games": 600,
+   "score": 0.472,
+   "spec": {
+    "cmd": "/workspace/mp/anchors/stash-34.0",
+    "options": {
+     "Hash": 16
+    },
+    "nodes": 10000,
+    "family": "stash34"
+   }
+  },
+  "stash34_n300": {
+   "elo": 1757.2,
+   "games": 240,
+   "score": 0.04,
+   "spec": null
+  },
+  "stash34_n3000": {
+   "elo": 2092.9,
+   "games": 600,
+   "score": 0.324,
+   "spec": {
+    "cmd": "/workspace/mp/anchors/stash-34.0",
+    "options": {
+     "Hash": 16
+    },
+    "nodes": 3000,
+    "family": "stash34"
+   }
+  },
+  "stash34_n30000": {
+   "elo": 2571.0,
+   "games": 480,
+   "score": 0.685,
+   "spec": {
+    "cmd": "/workspace/mp/anchors/stash-34.0",
+    "options": {
+     "Hash": 16
+    },
+    "nodes": 30000,
+    "family": "stash34"
+   }
+  }
+ },
+ "samplers": {
+  "m1500t1": {
+   "elo": 1520.7,
+   "games": 548,
+   "pool_score_against": 0.13
+  },
+  "m1900t1": {
+   "elo": 1706.0,
+   "games": 550,
+   "pool_score_against": 0.203
+  },
+  "m2500t0.5": {
+   "elo": 2102.9,
+   "games": 552,
+   "pool_score_against": 0.455
+  },
+  "m2500t1": {
+   "elo": 1932.3,
+   "games": 551,
+   "pool_score_against": 0.372
+  },
+  "m2800t0": {
+   "elo": 2264.7,
+   "games": 553,
+   "pool_score_against": 0.393
+  },
+  "m2800t0.5": {
+   "elo": 2168.4,
+   "games": 549,
+   "pool_score_against": 0.48
+  }
+ },
+ "null": {
+  "rustmm_d4": {
+   "objective_elo": 1816.6,
+   "sampler_elo": 1782.7,
+   "excess": -33.9,
+   "se": 50.4,
+   "games": 80
+  },
+  "rustmm_d5": {
+   "objective_elo": 1898.7,
+   "sampler_elo": 1920.8,
+   "excess": 22.1,
+   "se": 46.5,
+   "games": 80
+  },
+  "rustmm_d6": {
+   "objective_elo": 2053.3,
+   "sampler_elo": 1983.0,
+   "excess": -70.3,
+   "se": 24.1,
+   "games": 237
+  },
+  "sf15hce_n100": {
+   "objective_elo": 1682.1,
+   "sampler_elo": 1729.4,
+   "excess": 47.3,
+   "se": 46.1,
+   "games": 80
+  },
+  "sf15hce_n1000": {
+   "objective_elo": 2035.4,
+   "sampler_elo": 1996.8,
+   "excess": -38.6,
+   "se": 28.3,
+   "games": 160
+  },
+  "sf15hce_n300": {
+   "objective_elo": 1788.7,
+   "sampler_elo": 1816.4,
+   "excess": 27.7,
+   "se": 41.3,
+   "games": 78
+  },
+  "sf15hce_n3000": {
+   "objective_elo": 2274.8,
+   "sampler_elo": 2247.6,
+   "excess": -27.1,
+   "se": 27.8,
+   "games": 160
+  },
+  "sf15nnue_n100": {
+   "objective_elo": 1855.0,
+   "sampler_elo": 1861.3,
+   "excess": 6.2,
+   "se": 29.5,
+   "games": 156
+  },
+  "sf15nnue_n1000": {
+   "objective_elo": 2302.0,
+   "sampler_elo": 2348.8,
+   "excess": 46.8,
+   "se": 40.0,
+   "games": 80
+  },
+  "sf15nnue_n30": {
+   "objective_elo": 1826.2,
+   "sampler_elo": 1753.2,
+   "excess": -73.0,
+   "se": 48.8,
+   "games": 77
+  },
+  "sf15nnue_n300": {
+   "objective_elo": 1975.3,
+   "sampler_elo": 1976.7,
+   "excess": 1.4,
+   "se": 30.6,
+   "games": 158
+  },
+  "sf19_n10": {
+   "objective_elo": 1937.3,
+   "sampler_elo": 1907.5,
+   "excess": -29.8,
+   "se": 66.8,
+   "games": 77
+  },
+  "sf19_n100": {
+   "objective_elo": 2019.1,
+   "sampler_elo": 2059.4,
+   "excess": 40.2,
+   "se": 21.7,
+   "games": 389
+  },
+  "sf19_n1000": {
+   "objective_elo": 2548.8,
+   "sampler_elo": 2484.5,
+   "excess": -64.3,
+   "se": 31.8,
+   "games": 235
+  },
+  "sf19_n30": {
+   "objective_elo": 1941.9,
+   "sampler_elo": 1936.3,
+   "excess": -5.6,
+   "se": 28.4,
+   "games": 226
+  },
+  "sf19_n300": {
+   "objective_elo": 2209.9,
+   "sampler_elo": 2241.1,
+   "excess": 31.2,
+   "se": 20.9,
+   "games": 398
+  },
+  "sf19_n3000": {
+   "objective_elo": 2972.2,
+   "sampler_elo": 2712.7,
+   "excess": -259.5,
+   "se": 76.8,
+   "games": 78
+  },
+  "stash19_n30000": {
+   "objective_elo": 2233.8,
+   "sampler_elo": 2260.3,
+   "excess": 26.5,
+   "se": 39.3,
+   "games": 78
+  },
+  "stash34_n1000": {
+   "objective_elo": 1891.1,
+   "sampler_elo": 2117.2,
+   "excess": 226.1,
+   "se": 111.6,
+   "games": 80
+  },
+  "stash34_n10000": {
+   "objective_elo": 2258.7,
+   "sampler_elo": 2285.8,
+   "excess": 27.1,
+   "se": 24.0,
+   "games": 236
+  },
+  "stash34_n3000": {
+   "objective_elo": 2092.9,
+   "sampler_elo": 2082.0,
+   "excess": -11.0,
+   "se": 35.4,
+   "games": 160
+  }
+ },
+ "null_summary": {
+  "members": [
+   "rustmm_d6",
+   "sf15hce_n1000",
+   "sf15hce_n3000",
+   "sf15nnue_n100",
+   "sf15nnue_n1000",
+   "sf15nnue_n300",
+   "sf19_n100",
+   "sf19_n1000",
+   "sf19_n30",
+   "sf19_n300",
+   "stash19_n30000",
+   "stash34_n10000",
+   "stash34_n3000"
+  ],
+  "mean": -2.9,
+  "sd": 38.3,
+  "min": -70.3,
+  "max": 46.8,
+  "max_se": 40
+ }
+}

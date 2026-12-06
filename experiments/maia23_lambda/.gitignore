@@ -1,0 +1,7 @@
+data/
+results/*.pt
+results/*.part
+results/*.npz
+results/*.log
+*.tar.gz
+__pycache__/
