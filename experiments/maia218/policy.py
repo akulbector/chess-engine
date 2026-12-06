@@ -1,3 +1,5 @@
+# SPDX-License-Identifier: AGPL-3.0-only
+# Adapted from CSSLab/maia3 (AGPL-3.0), so this file is under the same license. See THIRD_PARTY.md.
 """Maia3 candidate heads, preserving pretrained scoring and GPU-only matmul.
 
 Move IDs are Maia vocabulary indices + 1; ID zero is padding. Inputs are
