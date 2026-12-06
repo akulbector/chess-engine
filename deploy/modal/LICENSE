@@ -1,0 +1,18 @@
+Most files in this folder are covered by the repository's LICENSE file.
+The following files are service adapters for third-party engines. They are
+published under the license of the engine they adapt, and the repository's
+LICENSE file does not apply to them:
+
+GNU Affero General Public License, version 3 (same as CSSLab/maia3; full
+text in vendor/LICENSE):
+  maia.py
+  maia_runtime.py
+  benchmark_maia.py
+
+GNU General Public License (same as TrappyBeowulf; full text in
+deploy/beowulf/LICENSE):
+  beowulf.py
+  beowulf_runtime.py
+  patch_beowulf.py
+
+See THIRD_PARTY.md in the repository root.

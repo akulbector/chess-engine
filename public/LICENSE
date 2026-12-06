@@ -1,0 +1,18 @@
+The archives in this folder are third-party source bundles. They are not
+covered by the repository's LICENSE file.
+
+maia-source.tar.gz
+  CSSLab/maia3 source at revision 1e13597c42d4858b7cfd7cfdae01e297263364b2
+  and the Maia3 service adapter. GNU Affero General Public License,
+  version 3. The full license text is upstream/LICENSE inside the archive
+  and vendor/LICENSE in this repository.
+
+beowulf-source.tar.gz
+  TrappyBeowulf (https://github.com/vollmerm/TrappyBeowulf) at revision
+  977f4ff32eca4821c0cfb7c263b330aeb8f667d0, with hosting patches and the
+  service adapter. GNU General Public License. The full license text is
+  upstream/GPL.txt inside the archive and deploy/beowulf/LICENSE in this
+  repository.
+
+The web server offers these archives for download so that users of the
+hosted Maia3 and Beowulf services can get the corresponding source.

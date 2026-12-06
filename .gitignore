@@ -37,3 +37,34 @@ report.[0-9]_.[0-9]_.[0-9]_.[0-9]_.json
 .venv
 __pycache__/
 .env*
+
+# secrets and rental records
+*.env
+labbook.env
+create-response*.json
+instance*.json
+known_hosts
+rental*.json
+
+# build output
+target/
+
+# experiment data and run outputs (files already tracked stay tracked)
+data-local/
+runs/
+**/results/**
+**/results-*/**
+!**/results/**/
+!**/results-*/**/
+!**/results/**/*.md
+!**/results-*/**/*.md
+!experiments/student1m/results/ft_distill_e12.stu
+!experiments/matched_pairs/results/ratings.json
+*.npy
+*.npz
+*.pgn
+*.log
+*.jsonl
+*.pt
+*.ckpt
+.playwright-mcp/
