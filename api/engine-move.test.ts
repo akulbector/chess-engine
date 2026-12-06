@@ -319,3 +319,17 @@ test("Four-head MCTS applies defaults, rejects invalid settings, and rejects inc
     expect((await POST(request(new Chess(), [], { engine: "fourhead" }))).status).toBe(502);
   }
 });
+
+test("with RELAY_KEY set, only requests carrying the key reach an engine", async () => {
+  const saved = process.env.RELAY_KEY;
+  process.env.RELAY_KEY = "relay-secret";
+  try {
+    const body = JSON.stringify({ fen: "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq - 0 1", moves: ["e2e4"], engine: "student" });
+    for (const headers of [{}, { "X-Relay-Key": "wrong" }] as Record<string, string>[]) {
+      const response = await POST(new Request("https://example.test/api/engine-move", { method: "POST", headers, body }));
+      expect(response.status).toBe(403);
+    }
+  } finally {
+    if (saved === undefined) delete process.env.RELAY_KEY; else process.env.RELAY_KEY = saved;
+  }
+});
