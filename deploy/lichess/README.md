@@ -20,7 +20,8 @@ uv run --no-project --python 3.13 deploy/lichess/setup_mac.py
 ```
 
 The `bws` CLI must already be authenticated. Each start retrieves only the
-`FORESIGHT_ENGINE` secret by its pinned ID and verifies that the token belongs
+`FORESIGHT_ENGINE` secret by the ID in the `FORESIGHT_SECRET_ID` environment
+variable and verifies that the token belongs
 to `ForesightEngine` with the `bot:play` scope. The token is passed in process
 environment, never saved in config or logs; the vault access token is removed
 before starting Lichess workers. No Lichess credentials go to the engine API.
