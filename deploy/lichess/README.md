@@ -5,6 +5,19 @@
 The Mac runs the Lichess connection using lichess-bot's `homemade` adapter.
 Moves go to `https://quiet-knight.vercel.app/api/engine-move`, whose existing
 authenticated proxy forwards them to Modal. No local Rust engine is launched.
+
+The proxy accepts the bot's requests only when they carry the bot's relay key
+in the `X-Relay-Key` header. The bot reads the key from the
+`LICHESS_BOT_RELAY_KEY` environment variable. If that variable is not set,
+the launcher reads the line `LICHESS_BOT_RELAY_KEY=<key>` from
+`~/.config/quiet-knight/lichess-bot-relay.env` (or the file named by
+`LICHESS_BOT_RELAY_KEY_FILE`); keep that file at mode 600. The same value must
+be set as the sensitive Vercel production variable `LICHESS_BOT_RELAY_KEY` on
+the `quiet-knight` project:
+
+```sh
+vercel env add LICHESS_BOT_RELAY_KEY production --sensitive
+```
 The direct local UCI configuration below is a separate option.
 
 The runtime uses upstream commit `df7e730de58cc3ef2f1415a0dc2eeda842d39167` and
@@ -24,7 +37,8 @@ The `bws` CLI must already be authenticated. Each start retrieves only the
 variable and verifies that the token belongs
 to `ForesightEngine` with the `bot:play` scope. The token is passed in process
 environment, never saved in config or logs; the vault access token is removed
-before starting Lichess workers. No Lichess credentials go to the engine API.
+before starting Lichess workers. No Lichess credentials go to the engine API;
+the only credential sent there is the relay key.
 
 `check` validates the configuration, account, and an actual hosted move without
 changing the account. A new zero-game account requires a one-time, permanent

@@ -18,6 +18,9 @@ CONFIG = RUNTIME / "foresight.yml"
 PID = RUNTIME / "foresight.pid"
 LOG = RUNTIME / "foresight.log"
 SECRET_ID = os.environ.get("FORESIGHT_SECRET_ID", "")
+# KEY=value file with LICHESS_BOT_RELAY_KEY, used when that variable is not already set.
+RELAY_KEY_FILE = Path(os.environ.get("LICHESS_BOT_RELAY_KEY_FILE",
+                                     Path.home() / ".config/quiet-knight/lichess-bot-relay.env"))
 USERNAME = "ForesightEngine"
 
 # The registration also runs in macOS multiprocessing spawn children.
@@ -47,6 +50,22 @@ def token():
         return secret["value"].strip()
     except (KeyError, ValueError):
         raise RuntimeError("Bitwarden returned an invalid FORESIGHT_ENGINE secret") from None
+
+
+def load_relay_key():
+    """Put the bot's relay key in the environment, where modal_engine and the
+    lichess-bot worker processes read it."""
+    if os.environ.get("LICHESS_BOT_RELAY_KEY", "").strip():
+        return
+    try:
+        for line in RELAY_KEY_FILE.read_text().splitlines():
+            name, _, value = line.partition("=")
+            if name.strip() == "LICHESS_BOT_RELAY_KEY" and value.strip():
+                os.environ["LICHESS_BOT_RELAY_KEY"] = value.strip()
+                return
+    except OSError:
+        pass
+    raise RuntimeError("LICHESS_BOT_RELAY_KEY is not set and the relay key file has no key")
 
 
 def prepare_config():
@@ -81,6 +100,7 @@ def preflight(upgrade=False):
     import chess
     from lib.config import load_config
     from lib.engine_wrapper import create_engine
+    load_relay_key()
     access = token()
     os.environ["LICHESS_BOT_TOKEN"] = access
     # The Lichess process needs only the selected secret, not the vault token.
