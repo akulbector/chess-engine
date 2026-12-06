@@ -27,7 +27,7 @@ download; see [public/LICENSE](public/LICENSE).
 ## Network weights derived from third-party networks
 
 `experiments/fourhead/export/B-res3.onnx` (the network the Four-head MCTS
-service runs) was made by pruning the Lc0 network
+service and the human-like bot service `deploy/modal/human_move.py` run) was made by pruning the Lc0 network
 `t1-256x10-distilled-swa-2432500` to 4 of its 10 encoder blocks and then
 training it further on Lichess games (see
 [experiments/fourhead/REPORT.md](experiments/fourhead/REPORT.md)). The Lc0

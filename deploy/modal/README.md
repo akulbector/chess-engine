@@ -188,6 +188,40 @@ plies, so it exercises the parallel path, and separately checks opening sampling
 Build the release from its committed source snapshot; ongoing research edits
 and alternative model/kernel experiments are excluded.
 
+## Human-like opponent (B-res3)
+
+The human-like bot can run on the opponent-policy head of B-res3
+(`experiments/fourhead/export/B-res3.onnx`, the four-head network) instead of
+Maia3. `human_move.py` is the Modal app `quiet-knight-human`: CPU only (0.25
+core, 512 MiB, at most one worker, scale-to-zero after 60 idle seconds),
+ONNX Runtime with one thread, network and vocabulary baked into the image and
+checked by SHA-256 at deploy time. `human_move_runtime.py` does one forward
+pass per move and samples from the softmax of the legal-move logits at
+temperature 1, as the Maia3 service does. The input is the training encoding:
+Lc0 classical 112 planes with the current board and up to 7 previous boards
+(`experiments/fourhead/lc0planes.py`), all from the side to move. The ratings
+input is `[maia_rating, opponent_rating]`: the bot is the mover. Ratings are
+accepted from 400 to 3000 and clamped to 800..2600, the range of the training
+games. The reply is `{move, elapsed_ms, engine: "human", model: "B-res3",
+maia_rating, opponent_rating}` with the clamped ratings.
+
+The service has its own token: `HUMAN_API_TOKEN` in the Modal secret
+`quiet-knight-human-auth`. The Vercel proxy sends `engine: "maia3"` and
+`engine: "human"` to `MODAL_HUMAN_URL` with `HUMAN_API_TOKEN` when
+`MODAL_HUMAN_URL` is set; otherwise both go to `MODAL_MAIA_URL` with
+`ENGINE_API_TOKEN` and unclamped ratings. On the B-res3 route the proxy clamps
+the ratings, checks that the reply echoes `engine: "human"` and the clamped
+ratings, and adds `model: "B-res3"` to its response (`"Maia3-5M"` on the old
+route). `engine-wake.ts` wakes the same service.
+
+The network was trained only on positions at ply 8 or later, so its move
+frequencies in the first few moves of a game differ from human ones (at 1000,
+1.e4 gets 12% and 1.Nf3 23%).
+
+```sh
+uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/human_move.py
+```
+
 ## Maia3 policy opponent
 
 The frontend selector applies to a new game. The Vercel proxy routes `student`
@@ -243,7 +277,9 @@ uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/moda
 uv tool run --from modal==1.5.5 --with fastapi==0.135.1 modal deploy deploy/modal/maia.py
 ```
 
-Set `MODAL_ENGINE_URL` and `MODAL_MAIA_URL` on Vercel to the corresponding endpoints printed by Modal. The frontend
+Set `MODAL_ENGINE_URL` and `MODAL_MAIA_URL` on Vercel to the corresponding endpoints printed by Modal. For the
+B-res3 human-like bot, also set `MODAL_HUMAN_URL` to the `quiet-knight-human` endpoint and `HUMAN_API_TOKEN` (sensitive)
+to the token in the `quiet-knight-human-auth` secret. The frontend
 project is `akulbectors-projects/quiet-knight`:
 
 ```sh

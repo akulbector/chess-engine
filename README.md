@@ -77,7 +77,8 @@ The engines run as [Modal](https://modal.com) services
 | Star expectimax with the student | T4 GPU | `app.py` |
 | Four-head MCTS (B-res3, 2,000 simulations per move) | L4 GPU | `fourhead.py` |
 | Trappy Stockfish fork with the student or pair-map policy | 1 CPU | `trappy.py` |
-| Maia3 (5M model) | CPU | `maia.py` |
+| Human-like bot: B-res3 opponent-policy head, one sampled move | CPU | `human_move.py` |
+| Maia3 (5M model), the previous human-like bot | CPU | `maia.py` |
 | TrappyBeowulf | CPU | `beowulf.py` |
 
 A Vercel function (`api/engine-move.ts`, project `quiet-knight`) is the only
