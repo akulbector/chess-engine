@@ -6,7 +6,8 @@
 //! `ok <uci> <prob> ...` line per position.
 //!
 //! Environment overrides:
-//! - `MAIA3_PKG`: path to the cloned maia3 repo (passed to `uv run --with`)
+//! - `MAIA3_PKG`: path to the cloned maia3 repo (passed to `uv run --with`;
+//!   default `$HOME/ClonedPackages/maia3`)
 //! - `MAIA_SIDECAR_PYTHON`: run the sidecar with this interpreter (which must
 //!   already have maia3 installed) instead of through `uv run`
 //! - `MAIA_MODEL`: which Maia3 checkpoint to serve: `5m`, `23m`, or `79m` (default `5m`)
@@ -32,7 +33,8 @@ use shakmaty::{
     uci::UciMove,
 };
 
-const DEFAULT_MAIA3_PKG: &str = "$HOME/ClonedPackages/maia3";
+/// Default maia3 checkout, relative to the home directory.
+const DEFAULT_MAIA3_PKG: &str = "ClonedPackages/maia3";
 const SIDECAR_PATH: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/maia_sidecar.py");
 
 pub(crate) struct MaiaClient {
@@ -43,7 +45,10 @@ pub(crate) struct MaiaClient {
 
 impl MaiaClient {
     fn spawn() -> io::Result<Self> {
-        let pkg = env::var("MAIA3_PKG").unwrap_or_else(|_| DEFAULT_MAIA3_PKG.to_string());
+        let pkg = env::var("MAIA3_PKG").unwrap_or_else(|_| {
+            let home = env::var("HOME").unwrap_or_else(|_| ".".to_string());
+            format!("{home}/{DEFAULT_MAIA3_PKG}")
+        });
         let model = env::var("MAIA_MODEL").unwrap_or_else(|_| "5m".to_string());
         let device = env::var("MAIA_DEVICE").unwrap_or_else(|_| "mps".to_string());
         let top_k = env::var("MAIA_TOP_K").unwrap_or_else(|_| "0".to_string());

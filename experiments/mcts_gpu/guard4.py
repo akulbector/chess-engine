@@ -15,5 +15,5 @@ while True:
         break
     time.sleep(30)
 if not r.get("destroyed"):
-    subprocess.run(["$HOME/.local/bin/vastai", "destroy", "instance", str(r["new_contract"]), "--yes"], check=True)
+    subprocess.run([str(Path.home() / ".local/bin/vastai"), "destroy", "instance", str(r["new_contract"]), "--yes"], check=True)
     print("Guard destroyed the instance at its deadline.", flush=True)

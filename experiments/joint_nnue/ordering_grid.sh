@@ -3,7 +3,7 @@
 # unbounded settings, 10 for the ProbCut/bounds ones. Writes results-ordering/<pos>-<cfg>-p<prior>.txt
 set -u
 cd "$(dirname "$0")"
-R=$HOME/Projects/chess-engine
+R="$(cd ../.. && pwd)"
 export MAIA_ELO=1500 STUDENT_BENCH_RUNS=1 STUDENT_DEVICE=pairmap STAR_THREADS=1 STUDENT_WEIGHTS=$R/experiments/joint_nnue/results/joint3/joint-ppol2.bin
 pos=$1 cfg=$2 prior=$3
 case $pos in

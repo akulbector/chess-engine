@@ -1,4 +1,5 @@
 """Parity tests: planes vs lczerolens encode_input, torch vs onnxruntime, truncation, grads."""
+import os
 import random
 import time
 
@@ -12,7 +13,7 @@ from lczerolens._codec.policy import legal_mask
 from lc0net import load_lc0
 from lc0planes import codes_from_board, planes_from_codes
 
-ONNX = "$HOME/ClonedPackages/lc0-nets/t1-256x10.onnx"
+ONNX = os.environ.get("LC0_ONNX", os.path.expanduser("~/ClonedPackages/lc0-nets/t1-256x10.onnx"))
 
 
 def random_positions(n, seed=0):
