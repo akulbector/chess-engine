@@ -1,0 +1,137 @@
+{
+  "device": "cuda",
+  "gpu": "Tesla T4, 610.57.04, 15360 MiB",
+  "cpu_count": 18,
+  "engine_commit": "3f4c28d6aa64e66824bc55135b2b8b9df42e9c96",
+  "onnx_sha256": "5f11754d92e5c76731202c7bab6d163e71eaff15257caa1c0cdeeb0a2531a30e",
+  "engine_on_gpu": true,
+  "gpu_compute_apps": "1, 636 MiB",
+  "engine_load_seconds": 5.35,
+  "first_move_seconds": 0.47,
+  "first_move_simulations": 114,
+  "fixed_2000": [
+    {
+      "batch": 32,
+      "simulations": 2000,
+      "sims_per_s": 734.9,
+      "net_rows_per_s": 4086.5,
+      "ms_per_move_mean": 2741,
+      "ms_per_move_max": 2939,
+      "moves": [
+        "d4f4",
+        "c5d4",
+        "e4d3",
+        "f8d6",
+        "a2b3",
+        "f7g8",
+        "g5f7",
+        "d3b5",
+        "a1a3",
+        "d8a5",
+        "h5f4",
+        "e8e7",
+        "e7e6",
+        "e4e5",
+        "f6d5",
+        "c7c5"
+      ]
+    },
+    {
+      "batch": 64,
+      "simulations": 2000,
+      "sims_per_s": 737.1,
+      "net_rows_per_s": 4103.4,
+      "ms_per_move_mean": 2745,
+      "ms_per_move_max": 2968,
+      "moves": [
+        "d4f4",
+        "c5d4",
+        "e4d3",
+        "f8d6",
+        "a2b3",
+        "f7g8",
+        "g5f7",
+        "d3b5",
+        "a1a3",
+        "d8a5",
+        "h5f4",
+        "e8e7",
+        "e7e6",
+        "e4e5",
+        "f6d5",
+        "c7c5"
+      ]
+    },
+    {
+      "batch": 128,
+      "simulations": 2000,
+      "sims_per_s": 739.5,
+      "net_rows_per_s": 4117.7,
+      "ms_per_move_mean": 2803,
+      "ms_per_move_max": 3085,
+      "moves": [
+        "d4f4",
+        "c5d4",
+        "e4d3",
+        "f8d6",
+        "a2b3",
+        "f7g8",
+        "g5f7",
+        "d3b5",
+        "a1a3",
+        "d8a5",
+        "h5f4",
+        "e8e7",
+        "e7e6",
+        "e4e5",
+        "f6d5",
+        "c7c5"
+      ]
+    }
+  ],
+  "timed": [
+    {
+      "budget_ms": 500,
+      "softmin_t": 0.0,
+      "batch": 128,
+      "simulations_mean": 409,
+      "simulations_min": 359,
+      "simulations_max": 454,
+      "ms_mean": 583,
+      "ms_max": 660
+    },
+    {
+      "budget_ms": 500,
+      "softmin_t": 0.03,
+      "batch": 128,
+      "simulations_mean": 418,
+      "simulations_min": 368,
+      "simulations_max": 461,
+      "ms_mean": 595,
+      "ms_max": 652
+    },
+    {
+      "budget_ms": 1000,
+      "softmin_t": 0.0,
+      "batch": 128,
+      "simulations_mean": 793,
+      "simulations_min": 690,
+      "simulations_max": 937,
+      "ms_mean": 1096,
+      "ms_max": 1163
+    },
+    {
+      "budget_ms": 1000,
+      "softmin_t": 0.03,
+      "batch": 128,
+      "simulations_mean": 781,
+      "simulations_min": 687,
+      "simulations_max": 835,
+      "ms_mean": 1093,
+      "ms_max": 1164
+    }
+  ],
+  "engine_stderr_tail": "",
+  "container_seconds": 192.88,
+  "call_seconds": 201.82
+}

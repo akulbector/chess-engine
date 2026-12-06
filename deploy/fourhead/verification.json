@@ -1,0 +1,333 @@
+{
+ "endpoint": "https://akul-bector--quiet-knight-fourhead-fourhead-move.us-east.modal.run",
+ "startup_s": 1.05,
+ "gpu_compute_apps": "1, 262 MiB",
+ "native": [
+  {
+   "request": {
+    "moves": []
+   },
+   "engine": "fourhead",
+   "move": "e2e4",
+   "rating": 1500,
+   "softmin_t": 0,
+   "simulations": 2005,
+   "simulations_setting": 2000,
+   "value": 0.9774426221847534,
+   "wdl": [
+    0.018286097794771194,
+    0.008542620576918125,
+    0.9731712937355042
+   ],
+   "nodes": 12022,
+   "elapsed_ms": 1803,
+   "budget_exhausted": false,
+   "host": "hosted"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "rating": 1200
+   },
+   "engine": "fourhead",
+   "move": "d2d4",
+   "rating": 1200,
+   "softmin_t": 0,
+   "simulations": 2017,
+   "simulations_setting": 2000,
+   "value": 0.9865283370018005,
+   "wdl": [
+    0.011256478726863861,
+    0.004430458415299654,
+    0.9843130707740784
+   ],
+   "nodes": 11981,
+   "elapsed_ms": 1501,
+   "budget_exhausted": false,
+   "host": "hosted"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "rating": 1200,
+    "softmin_t": 0.03
+   },
+   "engine": "fourhead",
+   "move": "d2d4",
+   "rating": 1200,
+   "softmin_t": 0.03,
+   "simulations": 2017,
+   "simulations_setting": 2000,
+   "value": 0.9864322543144226,
+   "wdl": [
+    0.011441655457019806,
+    0.004495586734265089,
+    0.9840627908706665
+   ],
+   "nodes": 12005,
+   "elapsed_ms": 1524,
+   "budget_exhausted": false,
+   "host": "hosted"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "rating": 2400,
+    "softmin_t": 0.1
+   },
+   "engine": "fourhead",
+   "move": "c2c3",
+   "rating": 2400,
+   "softmin_t": 0.1,
+   "simulations": 2016,
+   "simulations_setting": 2000,
+   "value": 0.7465835213661194,
+   "wdl": [
+    0.2440776228904724,
+    0.025119561702013016,
+    0.7308027744293213
+   ],
+   "nodes": 11928,
+   "elapsed_ms": 1473,
+   "budget_exhausted": false,
+   "host": "hosted"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "c7c5",
+     "g1f3",
+     "d7d6",
+     "d2d4",
+     "c5d4",
+     "f3d4",
+     "g8f6",
+     "b1c3",
+     "a7a6"
+    ],
+    "rating": 2000,
+    "softmin_t": 0.03
+   },
+   "engine": "fourhead",
+   "move": "c1g5",
+   "rating": 2000,
+   "softmin_t": 0.03,
+   "simulations": 2017,
+   "simulations_setting": 2000,
+   "value": 0.9327517151832581,
+   "wdl": [
+    0.05875227972865105,
+    0.018768392503261566,
+    0.9224793314933777
+   ],
+   "nodes": 12051,
+   "elapsed_ms": 1544,
+   "budget_exhausted": false,
+   "host": "hosted"
+  },
+  {
+   "request": {
+    "initial_fen": "7k/8/8/8/8/8/K7/R7 b - - 90 42",
+    "moves": [
+     "h8g7"
+    ],
+    "rating": 1500
+   },
+   "engine": "fourhead",
+   "move": "a1g1",
+   "rating": 1500,
+   "softmin_t": 0,
+   "simulations": 2028,
+   "simulations_setting": 2000,
+   "value": 0.9677923917770386,
+   "wdl": [
+    0.0022354822140187025,
+    0.05994432792067528,
+    0.9378201961517334
+   ],
+   "nodes": 11465,
+   "elapsed_ms": 1284,
+   "budget_exhausted": false,
+   "host": "hosted"
+  },
+  {
+   "request": {
+    "moves": [
+     "f2f3",
+     "e7e5",
+     "g2g4"
+    ],
+    "rating": 800
+   },
+   "engine": "fourhead",
+   "move": "d8h4",
+   "rating": 800,
+   "softmin_t": 0,
+   "simulations": 2017,
+   "simulations_setting": 2000,
+   "value": 1.0,
+   "wdl": [
+    0.0,
+    0.0,
+    1.0
+   ],
+   "nodes": 7714,
+   "elapsed_ms": 922,
+   "budget_exhausted": false,
+   "host": "hosted"
+  }
+ ],
+ "http": [
+  {
+   "request": {
+    "moves": []
+   },
+   "status": 200,
+   "round_trip_ms": 15335,
+   "engine": "fourhead",
+   "move": "e2e4",
+   "rating": 1500,
+   "softmin_t": 0,
+   "simulations": 2005,
+   "simulations_setting": 2000,
+   "value": 0.9774426221847534,
+   "wdl": [
+    0.018286097794771194,
+    0.008542620576918125,
+    0.9731712937355042
+   ],
+   "nodes": 12022,
+   "elapsed_ms": 1813,
+   "budget_exhausted": false,
+   "host": "hosted",
+   "engine_commit": "3f4c28d6aa64e66824bc55135b2b8b9df42e9c96",
+   "onnx_sha256": "5f11754d92e5c76731202c7bab6d163e71eaff15257caa1c0cdeeb0a2531a30e",
+   "worker": "ta-01M4XERJ3Q0154Z5KFMTSXS1FR"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "rating": 1200
+   },
+   "status": 200,
+   "round_trip_ms": 1617,
+   "engine": "fourhead",
+   "move": "d2d4",
+   "rating": 1200,
+   "softmin_t": 0,
+   "simulations": 2017,
+   "simulations_setting": 2000,
+   "value": 0.9865283370018005,
+   "wdl": [
+    0.011256478726863861,
+    0.004430458415299654,
+    0.9843130707740784
+   ],
+   "nodes": 11981,
+   "elapsed_ms": 1465,
+   "budget_exhausted": false,
+   "host": "hosted",
+   "engine_commit": "3f4c28d6aa64e66824bc55135b2b8b9df42e9c96",
+   "onnx_sha256": "5f11754d92e5c76731202c7bab6d163e71eaff15257caa1c0cdeeb0a2531a30e",
+   "worker": "ta-01M4XERJ3Q0154Z5KFMTSXS1FR"
+  },
+  {
+   "request": {
+    "moves": [
+     "e2e4",
+     "e7e5",
+     "g1f3",
+     "b8c6",
+     "f1c4",
+     "f8c5"
+    ],
+    "rating": 1200,
+    "softmin_t": 0.03
+   },
+   "status": 200,
+   "round_trip_ms": 1651,
+   "engine": "fourhead",
+   "move": "d2d4",
+   "rating": 1200,
+   "softmin_t": 0.03,
+   "simulations": 2017,
+   "simulations_setting": 2000,
+   "value": 0.9864322543144226,
+   "wdl": [
+    0.011441655457019806,
+    0.004495586734265089,
+    0.9840627908706665
+   ],
+   "nodes": 12005,
+   "elapsed_ms": 1506,
+   "budget_exhausted": false,
+   "host": "hosted",
+   "engine_commit": "3f4c28d6aa64e66824bc55135b2b8b9df42e9c96",
+   "onnx_sha256": "5f11754d92e5c76731202c7bab6d163e71eaff15257caa1c0cdeeb0a2531a30e",
+   "worker": "ta-01M4XERJ3Q0154Z5KFMTSXS1FR"
+  },
+  {
+   "request": {
+    "initial_fen": "7k/8/8/8/8/8/K7/R7 b - - 90 42",
+    "moves": [
+     "h8g7"
+    ],
+    "rating": 1500
+   },
+   "status": 200,
+   "round_trip_ms": 1448,
+   "engine": "fourhead",
+   "move": "a1g1",
+   "rating": 1500,
+   "softmin_t": 0,
+   "simulations": 2028,
+   "simulations_setting": 2000,
+   "value": 0.9677923917770386,
+   "wdl": [
+    0.0022354822140187025,
+    0.05994432792067528,
+    0.9378201961517334
+   ],
+   "nodes": 11465,
+   "elapsed_ms": 1298,
+   "budget_exhausted": false,
+   "host": "hosted",
+   "engine_commit": "3f4c28d6aa64e66824bc55135b2b8b9df42e9c96",
+   "onnx_sha256": "5f11754d92e5c76731202c7bab6d163e71eaff15257caa1c0cdeeb0a2531a30e",
+   "worker": "ta-01M4XERJ3Q0154Z5KFMTSXS1FR"
+  }
+ ],
+ "statuses": {
+  "unauthenticated": 401,
+  "invalid": 400
+ }
+}
