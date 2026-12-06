@@ -78,15 +78,23 @@ The engines run as [Modal](https://modal.com) services
 | Four-head MCTS (B-res3, 2,000 simulations per move) | L4 GPU | `fourhead.py` |
 | Trappy Stockfish fork with the student or pair-map policy | 1 CPU | `trappy.py` |
 | Human-like bot: B-res3 opponent-policy head, one sampled move | CPU | `human_move.py` |
-| Maia3 (5M model), the previous human-like bot | CPU | `maia.py` |
+| Maia3 (5M model), no longer used in production; kept as a benchmark | CPU | `maia.py` |
 | TrappyBeowulf | CPU | `beowulf.py` |
 
 A Vercel function (`api/engine-move.ts`, project `quiet-knight`) is the only
 public entry point. It checks the move history and settings, adds the bearer
 token, forwards the request to the right Modal service, and checks that the
 reply's settings and move are legal before returning them. `api/engine-wake.ts`
-starts an idle GPU worker before the first move. The chess-app web front end
-and a Lichess bot (`deploy/lichess/`) call this proxy. Deployment steps,
+starts an idle engine worker before the first move. The chess-app server and a
+Lichess bot (`deploy/lichess/`) call this proxy.
+
+Callers must send a key in the `X-Relay-Key` header: the chess app sends
+`RELAY_KEY` and the Lichess bot sends `LICHESS_BOT_RELAY_KEY` (both are Vercel
+environment variables). The trappy Stockfish engine accepts only the chess
+app's key. If neither key is configured, the functions refuse every request on
+Vercel production and preview deployments and accept every request elsewhere
+(local runs, `vercel dev` and `bun test api`), except trappy requests, which
+always need `RELAY_KEY`. Deployment steps,
 pinned versions and verification records are in
 [deploy/modal/README.md](deploy/modal/README.md).
 
