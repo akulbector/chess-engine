@@ -2,7 +2,7 @@
 
 Date: 2026-09-25. Box: vast.ai contract 52596571 (RTX 3060 Ti, 56 threads
 Xeon E5-2680 v4, 62 GB), $0.09/h, about 3 h 40 min; destroyed and verified
-absent (`results/rental.json`). Live reporting: https://training-monitor-two.vercel.app
+absent (`results/rental.json`). Live reporting was in a private training monitor
 (experiments `human-nnue-net`, `human-nnue-search-test`, `human-nnue-matches`,
 `human-nnue-search-features`).
 

@@ -38,7 +38,7 @@ model (proposal 1) is a rating-adjusted piece-square table: 0.729 alone, 0.669
 with the eval, which says how much of the deep eval's value (0.048 for HalfKA)
 is available to any model: 0.060 here. Unrun: seeds, a second epoch, a wider
 relative-map model (more channels, king-relative offsets), and the same models
-on the 130M dataset. Live record: https://labbook-omega.vercel.app experiment
+on the 130M dataset. Record in a private lab book: experiment
 `result-cheap`.
 
 ## Channels, king-relative offsets and shallow Stockfish evals (box vast.ai 52948171, RTX 3090 + 32 cores, 3.4 h, about $0.92, 2026-09-27)

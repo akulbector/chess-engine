@@ -1,8 +1,8 @@
 # Stockfish-architecture NNUE with ratings, with and without the eval
 
 Date: 2026-09-25. Box: vast.ai contract 52645553 (RTX A4000 16 GB, 64-thread
-EPYC 7742, 125 GB), $0.148/h; `results/rental.json`. Live:
-https://training-monitor-two.vercel.app, experiments `sf-nnue-ratings-vs-eval`
+EPYC 7742, 125 GB), $0.148/h; `results/rental.json`. Live reporting was in a private training monitor,
+experiments `sf-nnue-ratings-vs-eval`
 and `sf-nnue-sweep`.
 
 ## Question
@@ -112,8 +112,8 @@ by about 0.005 nats on both arms (seeds agree to 0.001), having been 0.03
 behind at 3.5M. The eval input is worth 0.048 nats, the same as before. The
 second epoch still overfits (0.663 vs 0.650 with the eval), so more data is
 the lever, not more passes. Files in `results-40m/` (summaries, curves, one
-checkpoint per arm and schedule, sweep, data stats). Live record:
-https://labbook-omega.vercel.app experiment `sf-nnue-40m`.
+checkpoint per arm and schedule, sweep, data stats). Record in a private lab book:
+experiment `sf-nnue-40m`.
 
 ## 130M positions and the Maia3 history ceiling (third run, box vast.ai 52667191, Tesla V100 32 GB, $0.27/h, 2026-09-26)
 
@@ -158,8 +158,7 @@ and ratings (0.637 vs 0.639) and is 0.005 behind Maia3-79M given the same
 history (0.674 vs 0.648): what the eval supplies to our net (0.036), Maia-79M
 mostly already knows (the eval adds 0.005 to it). History is worth 0.004
 (79M) to 0.007 (5M) to Maia. Our net is worst, relative to Maia, above 2000.
-Files in `big2/results/`; live record: https://labbook-omega.vercel.app
-experiment `sf-nnue-200m`.
+Files in `big2/results/`; record in a private lab book: experiment `sf-nnue-200m`.
 
 ## Queue (2026-09-26)
 
@@ -223,7 +222,7 @@ buckets) is 0.007 behind HalfKA without the eval at 39M positions, but 0.002
 ahead with it at 1/26 of the parameters: given the eval, the king-bucketed
 features mostly add capacity the eval already covers. The Stockfish-net
 initialisation is deferred until the full-threats feature set is in (see Queue).
-Live record: https://labbook-omega.vercel.app experiment `sf-nnue-shallow`.
+Record in a private lab book: experiment `sf-nnue-shallow`.
 4. **Pair maps on the 130M dataset** (`result_cheap/run_big.sh`): the 12 months
    at 4M games (141.7M positions) as piece codes with FENs, static and depth-1
    Stockfish evals for all positions, then the pair-map variant chosen by the

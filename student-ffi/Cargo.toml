@@ -2,6 +2,8 @@
 name = "student-ffi"
 version = "0.1.0"
 edition = "2024"
+license = "LicenseRef-Proprietary"
+publish = false
 
 # C ABI over the student (`chess-engine/src/student*.rs`) for the Stockfish
 # fork's `Trappy Policy student:<weights.stu>` backend.

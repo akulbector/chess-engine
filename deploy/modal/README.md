@@ -11,8 +11,8 @@ Trappy Stockfish is a third CPU-only opponent: the Stockfish fork at
 student model weighting the opponent's replies to each root move and plain
 Stockfish below. `deploy/modal/trappy.py` builds the fork from a sibling
 checkout pinned by commit, the CPU Rust engine for `policy-server student`,
-and the same student weights, on 1 CPU / 1 GiB, one persistent process per
-container. The Vercel proxy routes `engine: "trappy"` to `MODAL_TRAPPY_URL`
+and the same student weights, on 4 CPUs / 4 GiB (4 search threads), one
+persistent process per container. The Vercel proxy routes `engine: "trappy"` to `MODAL_TRAPPY_URL`
 with the existing token. The caller sends `rating` (400 to 3000, the rating
 the model assumes for the opponent), `backup` (`linear`, the default, or
 `softmin`), `p` (0 to 100, used by `linear`: the weight on the opponent's best

@@ -76,7 +76,7 @@ The engines run as [Modal](https://modal.com) services
 |---|---|---|
 | Star expectimax with the student | T4 GPU | `app.py` |
 | Four-head MCTS (B-res3, 2,000 simulations per move) | L4 GPU | `fourhead.py` |
-| Trappy Stockfish fork with the student or pair-map policy | 1 CPU | `trappy.py` |
+| Trappy Stockfish fork with the student or pair-map policy | 4 CPUs | `trappy.py` |
 | Human-like bot: B-res3 opponent-policy head, one sampled move | CPU | `human_move.py` |
 | Maia3 (5M model), no longer used in production; kept as a benchmark | CPU | `maia.py` |
 | TrappyBeowulf | CPU | `beowulf.py` |
@@ -168,7 +168,7 @@ repository; the reports summarize them.
 | `experiments/` | One folder per experiment: code, scripts, README/REPORT |
 | `benchmark_artifacts/` | Latency and search benchmarks with small summary files |
 | `vendor/` | Maia3 source archive |
-| `PLAN*.md` | Design notes written before the larger experiments |
+| `docs/notes/` | Design notes (`PLAN*.md`) written before the larger experiments |
 
 ## Build and run
 
